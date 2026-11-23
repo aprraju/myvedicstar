@@ -391,18 +391,19 @@ public interface IKundaliAlertRepository
 }
 
 /// <summary>
-/// KUN-17 (api#57) storage for report records. A port so the lifecycle is testable without a database.
+/// KUN-17 (api#57) storage for report records. Kept a port so the lifecycle can be tested without a database, and so
+/// the renderer and the store can be swapped independently.
 /// </summary>
 /// <remarks>
-/// Ownership is part of every query, not a check performed afterwards. A read for a report the account does not own must
-/// be indistinguishable from a read for one that does not exist - otherwise the endpoint becomes an existence oracle,
-/// which the tests assert at the level of the identical answer rather than the status code alone.
+/// Ownership is part of the query, not a check the caller performs afterwards: a read for a report the account does not
+/// own must be indistinguishable from a read for a report that does not exist, or the endpoint becomes an existence
+/// oracle.
 /// </remarks>
 public interface IKundaliReportStore
 {
     /// <summary>Creates the queued record for this account and profile, bound to <paramref name="sourceRevision"/>.
-    /// A record already present for the same profile and revision is returned unchanged, so a repeated request does not
-    /// produce a second report for one revision.</summary>
+    /// A record already present for the same profile and revision is returned unchanged, so a repeated request does
+    /// not produce a second report for one revision, and a repeated click does not start a second render.</summary>
     Task<KundaliReport> EnqueueAsync(Guid accountId, Guid profileId, KundaliReportRequest request,
         long sourceRevision, TimeProvider clock, CancellationToken token);
 
@@ -413,28 +414,31 @@ public interface IKundaliReportStore
     /// <summary>Every report for this owner and profile, newest first.</summary>
     Task<IReadOnlyList<KundaliReport>> ListAsync(Guid accountId, Guid profileId, CancellationToken token);
 
-    /// <summary>Writes a settled state once the document exists or the attempt failed.</summary>
+    /// <summary>Writes a settled state. Used by generation once the document exists or the attempt failed, so a report
+    /// that was never settled cannot read as still running.</summary>
     Task<KundaliReport> SettleAsync(Guid accountId, Guid profileId, Guid reportId, string status, string? downloadUrl,
         DateTimeOffset? downloadExpiresAtUtc, IReadOnlyList<KundaliReportFailure> failures, TimeProvider clock,
         CancellationToken token);
 }
 
+/// <summary>
 /// KUN-17 (api#57) document production. A port because the renderer is the one piece that needs a PDF library, and its
 /// licence review is separate from this contract change.
 /// </summary>
 /// <remarks>
-/// <para><b>Declared here because the merge order requires it.</b> PR #198 adds this same declaration along with the
-/// request validator; this PR lands the renderer and cannot compile without the contract it implements. Whichever of the
-/// two merges second drops its copy - the shapes are identical, so the second merge is a deletion and not a re-write.</para>
+/// Both sides of this merge declared the port: main's copy documents the shapes, and this branch's copy additionally
+/// refers to <see cref="KundaliReportFailureCodes"/>. Keeping one declaration - main's prose with the branch's
+/// vocabulary references - is the merge; a duplicated port would not compile.
 /// </remarks>
 public interface IKundaliReportRenderer
 {
     /// <summary>True when this host has a working renderer. False makes generation report
-    /// <c>renderer-unavailable</c> instead of pretending to generate.</summary>
+    /// <see cref="KundaliReportFailureCodes.RendererUnavailable"/> instead of pretending to generate.</summary>
     bool IsAvailable { get; }
 
     /// <summary>Renders the requested sections. Returns the sections that produced no content, which become
-    /// <c>section-empty</c> entries rather than disappearing: a short document must not imply a complete one.</summary>
+    /// <see cref="KundaliReportFailureCodes.SectionEmpty"/> entries rather than disappearing: a short document must not
+    /// imply a complete one.</summary>
     Task<KundaliReportRenderResult> RenderAsync(Guid accountId, Guid profileId, KundaliReportRequest request,
         long sourceRevision, CancellationToken token);
 }
@@ -445,3 +449,4 @@ public sealed record KundaliReportRenderResult(
     string? DocumentReference,
     IReadOnlyList<string> EmptySections,
     string? FailureCode);
+
