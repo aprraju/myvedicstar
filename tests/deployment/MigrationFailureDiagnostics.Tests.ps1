@@ -63,7 +63,10 @@ function global:az {
         # Two distinct reads arrive here. The polling read asks only for properties.status; the control-plane
         # diagnostic asks for a json object. Discriminate on that, because the branches mean different things:
         # a forbidden POLLING read is a hard error, while a forbidden DIAGNOSTIC read is the honest-degradation path.
-        if ($text -like '*--query*status*' ) { return $env:DIAG_STATUS }
+        # The polling read asks for 'properties.status' with --output tsv; the diagnostic asks for a json
+        # object. Discriminate on the output format, not on the word 'status' - the json query also contains
+        # 'status' and shadowed this branch on the first run (case 2c printed the no-detail fallback).
+        if ($text -like '*--output tsv*') { return $env:DIAG_STATUS }
         if ($env:DIAG_EXEC_FORBID -eq '1') {
             $global:LASTEXITCODE = 1
             Write-Output 'ERROR: Forbidden({"error":{"code":"AuthorizationFailed"}})'
