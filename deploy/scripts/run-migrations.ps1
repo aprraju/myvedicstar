@@ -112,9 +112,9 @@ function Write-MigrationControlPlaneState {
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $detail = & az containerapp job execution show --subscription $SubscriptionId --name $JobName ``
-            --resource-group $ResourceGroup --job-execution-name $Execution ``
-            --query '{status:properties.status, startTime:properties.startTime, endTime:properties.endTime}' ``
+        $detail = & az containerapp job execution show --subscription $SubscriptionId --name $JobName `
+            --resource-group $ResourceGroup --job-execution-name $Execution `
+            --query '{status:properties.status, startTime:properties.startTime, endTime:properties.endTime}' `
             --output json 2>&1
         $detailExit = $LASTEXITCODE
     }
@@ -175,7 +175,7 @@ for ($attempt = 0; $attempt -lt 120; $attempt++) {
         # this branch: the verdict is unchanged, only the explanation stops being discarded.
         Get-MigrationJobLogTail -SubscriptionId $SubscriptionId -ResourceGroup $ResourceGroup `
             -JobName $JobName -Execution $execution
-        Write-MigrationControlPlaneState -SubscriptionId $SubscriptionId -ResourceGroup $ResourceGroup ``
+        Write-MigrationControlPlaneState -SubscriptionId $SubscriptionId -ResourceGroup $ResourceGroup `
             -JobName $JobName -Execution $execution
         throw "Migration $execution $status. API deployment stopped. See the log and control-plane output above, in this step log."
     }
