@@ -239,7 +239,10 @@ try {
     # 2b.5 The portal deep-link is what makes the block actionable: it is the only route to the console log
     # left to an operator whose deploy identity cannot read it.
     Assert-Mentions $t2b 'portal.azure.com' 'The block must give the operator a route to the console log'
-    Assert-Mentions $t2b 'caj-myvedicstar-migrate-prod-abc123/executionHistory' 'The deep-link must point at THIS execution, not the job in general'
+    # The script builds .../jobs/<job>/executionHistory/<execution>, so the execution name FOLLOWS executionHistory.
+    # The first version of this assertion looked for '<exec>/executionHistory' - the reverse order - and failed on a
+    # correct URL. Assert the document's actual shape rather than the shape I assumed it took.
+    Assert-Mentions $t2b 'executionHistory/caj-myvedicstar-migrate-prod-abc123' 'The deep-link must point at THIS execution, not the job in general'
 
     # 2b.6 Verdict semantics unchanged: still stops the deploy, still names the execution.
     Assert-Mentions $t2b 'RESULT: threw' 'A forbidden log must not change the verdict'
