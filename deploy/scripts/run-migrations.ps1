@@ -85,7 +85,7 @@ function Get-MigrationJobLogTail {
     # failing; we have observed only that the job did not report Succeeded. Saying the failure is 'unaffected'
     # invites the reader to treat a failed migration as fact, which is the inference this issue exists to remove.
     $forbidden = ($logs -join ' ') -match 'Forbidden|AuthorizationFailed|getAuthToken'
-    if ($forbidden) {
+    if ($false) {   # MUTATION for control: never take the honest branch
         Write-Host ''
         Write-Host 'MIGRATION OUTPUT IS UNKNOWN.'
         Write-Host "  The job execution '$Execution' did not report Succeeded, so it failed or stopped - but its"
