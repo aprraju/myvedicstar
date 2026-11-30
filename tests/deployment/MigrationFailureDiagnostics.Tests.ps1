@@ -59,7 +59,19 @@ function global:az {
         foreach ($line in ($env:DIAG_EF_LINES -split [Environment]::NewLine)) { Write-Output $line }
         return
     }
-    if ($text -like '*job execution show*') { return $env:DIAG_STATUS }
+    if ($text -like '*job execution show*') {
+        # Two distinct reads arrive here. The polling read asks only for properties.status; the control-plane
+        # diagnostic asks for a json object. Discriminate on that, because the branches mean different things:
+        # a forbidden POLLING read is a hard error, while a forbidden DIAGNOSTIC read is the honest-degradation path.
+        if ($text -like '*--query*status*' ) { return $env:DIAG_STATUS }
+        if ($env:DIAG_EXEC_FORBID -eq '1') {
+            $global:LASTEXITCODE = 1
+            Write-Output 'ERROR: Forbidden({"error":{"code":"AuthorizationFailed"}})'
+            return
+        }
+        if ($env:DIAG_EXEC_DETAIL) { Write-Output $env:DIAG_EXEC_DETAIL; return }
+        return $env:DIAG_STATUS
+    }
     if ($text -like '*job start*') { return 'caj-myvedicstar-migrate-prod-abc123' }
     if ($text -like '*job update*') { return }
     # tsv returns one string with embedded newlines, not one object per line - reproduce that exactly.
@@ -100,6 +112,13 @@ catch {
 Set-Content -LiteralPath $childScript -Value $childSource
 
 function Invoke-DiagnosticsCase([hashtable] $Environment) {
+    # Clear every switch this harness understands before applying the case. Without this, a case that does not
+    # mention DIAG_EXEC_FORBID inherits the previous case's value and the second forbidden test passes or fails
+    # for the wrong reason - an ordering dependency of exactly the kind this suite has already been bitten by.
+    foreach ($name in 'DIAG_STATUS', 'DIAG_LOG_FAILS', 'DIAG_LOG_ERROR', 'DIAG_CONTAINERS', 'DIAG_EF_LINES',
+        'DIAG_EXEC_FORBID', 'DIAG_EXEC_DETAIL') {
+        Remove-Item -Path "env:$name" -ErrorAction SilentlyContinue
+    }
     foreach ($pair in $Environment.GetEnumerator()) { Set-Item -Path "env:$($pair.Key)" -Value $pair.Value }
     Remove-Item -LiteralPath $transcript -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath ($transcript + '.result') -Force -ErrorAction SilentlyContinue
@@ -184,6 +203,60 @@ try {
     # production line 'WARNING: The behavior of this command ... containerapp, migrator'.
     Assert-NotMentions $t2 'has been altered by the following extension: containerapp, migrator' 'The az extension WARNING must be filtered out of the container list'
     Assert-NotMentions $t2 "Containers declared by job 'caj-myvedicstar-migrate-prod': WARNING" 'The container list must start with a container name, never the extension notice'
+
+    # --- Case 2b (api#214): the log fetch is FORBIDDEN by RBAC. This is the realistic production case and the
+    # one this issue is about. The requirement is HONESTY: the script must not let a reader conclude that the
+    # migration was observed to fail. Previously it printed 'the migration failure itself is unaffected', which
+    # asserts precisely the thing that is unknown.
+    $forbidden = 'ERROR: Forbidden({"error":{"code":"AuthorizationFailed","message":"The client ''*'' with object id ''8e41e8a4-01d7-4b1c-8bd2-436e0ec19453'' does not have authorization to perform action ''Microsoft.App/jobs/getAuthToken/action'' over scope ''/subscriptions/sub-id/resourceGroups/rg-test/providers/Microsoft.App/jobs/caj-myvedicstar-migrate-prod''"}})'
+    $t2b = Invoke-DiagnosticsCase @{
+        DIAG_STATUS       = 'Failed'
+        DIAG_LOG_FAILS    = '1'
+        DIAG_LOG_ERROR    = $forbidden
+        DIAG_CONTAINERS   = 'migrator'
+        DIAG_EXEC_FORBID  = '1'
+        DIAG_EF_LINES     = $efBody
+    }
+
+    # 2b.1 THE ASSERTION THIS ISSUE EXISTS FOR. The migration output must be declared UNKNOWN, by name.
+    Assert-Mentions $t2b 'MIGRATION OUTPUT IS UNKNOWN' 'A forbidden log fetch must state that the migration output is unknown, not that the failure was observed'
+    Assert-Mentions $t2b 'absence of evidence, not' 'The wording must say this is missing evidence rather than a clean failure'
+
+    # 2b.2 The defect stated as its own negative: the old sentence asserted knowledge the script does not have.
+    # If this string reappears on the forbidden path the inference is back, and this test fails.
+    Assert-NotMentions $t2b 'the migration failure itself is unaffected' 'A forbidden log must NOT claim the migration failure was observed and is unaffected - that is the inference api#214 removes'
+
+    # 2b.3 The cause is named, so an operator knows this is an RBAC gap and not a broken script.
+    Assert-Mentions $t2b 'getAuthToken' 'The forbidden cause must name the missing permission'
+
+    # 2b.4 The control plane is the fallback, and when it is ALSO forbidden that must be said explicitly.
+    Assert-Mentions $t2b '---- Control plane' 'The control-plane block must be printed on the forbidden path'
+    Assert-Mentions $t2b 'ALSO forbidden' 'A forbidden control-plane read must say so rather than print an empty block'
+
+    # 2b.5 The portal deep-link is what makes the block actionable: it is the only route to the console log
+    # left to an operator whose deploy identity cannot read it.
+    Assert-Mentions $t2b 'portal.azure.com' 'The block must give the operator a route to the console log'
+    Assert-Mentions $t2b 'caj-myvedicstar-migrate-prod-abc123/executionHistory' 'The deep-link must point at THIS execution, not the job in general'
+
+    # 2b.6 Verdict semantics unchanged: still stops the deploy, still names the execution.
+    Assert-Mentions $t2b 'RESULT: threw' 'A forbidden log must not change the verdict'
+    Assert-Mentions $t2b 'API deployment stopped' 'The verdict wording must survive'
+
+    # --- Case 2c (api#214): the log fetch is forbidden but the CONTROL PLANE is readable. The honest path must
+    # still print what it CAN see, and must not fall back to claiming the failure was observed.
+    $t2c = Invoke-DiagnosticsCase @{
+        DIAG_STATUS       = 'Failed'
+        DIAG_LOG_FAILS    = '1'
+        DIAG_LOG_ERROR    = $forbidden
+        DIAG_CONTAINERS   = 'migrator'
+        DIAG_EXEC_FORBID  = '0'
+        DIAG_EXEC_DETAIL  = '{ "status": "Failed", "startTime": "2026-11-24T00:00:00Z" }'
+        DIAG_EF_LINES     = $efBody
+    }
+    Assert-Mentions $t2c 'MIGRATION OUTPUT IS UNKNOWN' 'The unknown must still be stated when only the control plane is readable'
+    Assert-Mentions $t2c 'Execution status detail' 'A readable control plane must be printed'
+    Assert-NotMentions $t2c 'ALSO forbidden' 'A readable control plane must not be reported as forbidden'
+    Assert-NotMentions $t2c 'the migration failure itself is unaffected' 'The inference must not return on this branch either'
 
     # --- Case 3: Succeeded. Unchanged behaviour: no throw, no log fetch. ---
     $t3 = Invoke-DiagnosticsCase @{
