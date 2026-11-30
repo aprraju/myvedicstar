@@ -80,8 +80,68 @@ function Get-MigrationJobLogTail {
             Write-Host "'$container' IS among them, so the container name is not the problem - the failure is the CLI call itself (see the message above)."
         }
     }
-    Write-Host 'Diagnostics above are unavailable; the migration failure itself is unaffected.'
+    # Api#214: THE CENTRAL HONESTY FIX. The previous wording - 'the migration failure itself is unaffected' -
+    # asserted the opposite of what is known. When the log cannot be read we have NOT observed the migration
+    # failing; we have observed only that the job did not report Succeeded. Saying the failure is 'unaffected'
+    # invites the reader to treat a failed migration as fact, which is the inference this issue exists to remove.
+    $forbidden = ($logs -join ' ') -match 'Forbidden|AuthorizationFailed|getAuthToken'
+    if ($forbidden) {
+        Write-Host ''
+        Write-Host 'MIGRATION OUTPUT IS UNKNOWN.'
+        Write-Host "  The job execution '$Execution' did not report Succeeded, so it failed or stopped - but its"
+        Write-Host '  console log (where the EF error names the migration and the failing statement) could not be read,'
+        Write-Host '  because this identity is not authorized for Microsoft.App/jobs/getAuthToken/action on this job.'
+        Write-Host '  Nothing here tells us WHICH migration failed or WHY. This is absence of evidence, not evidence'
+        Write-Host '  of a clean failure: do not read the verdict below as an observed migration error.'
+    }
+    else {
+        Write-Host 'Diagnostics above are unavailable; the migration failure itself is unaffected.'
+    }
+
     Write-Host "---- end of migration job log ($Execution) ----"
+    Write-Host ''
+}
+
+
+function Write-MigrationControlPlaneState {
+    # Api#214: what the CONTROL PLANE can tell us without the data-plane getAuthToken permission. Status comes from
+    # 'job execution show' (a management-plane read); if that is forbidden too we say so, rather than printing an
+    # empty block that reads as 'nothing to report'.
+    param([string] $SubscriptionId, [string] $ResourceGroup, [string] $JobName, [string] $Execution)
+
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $detail = & az containerapp job execution show --subscription $SubscriptionId --name $JobName `
+            --resource-group $ResourceGroup --job-execution-name $Execution `
+            --query '{status:properties.status, startTime:properties.startTime, endTime:properties.endTime}' `
+            --output json 2>&1
+        $detailExit = $LASTEXITCODE
+    }
+    finally { $ErrorActionPreference = $previous }
+
+    Write-Host ''
+    Write-Host '---- Control plane (readable without getAuthToken) ----'
+    if ($detailExit -eq 0 -and $detail) {
+        Write-Host 'Execution status detail:'
+        $detail | ForEach-Object { Write-Host "    $_" }
+    }
+    elseif (($detail -join ' ') -match 'Forbidden|AuthorizationFailed') {
+        Write-Host 'The control-plane read of the execution state is ALSO forbidden for this identity.'
+        Write-Host '  So neither the console log nor the management-plane detail is available here; the execution'
+        Write-Host "  name '$Execution' is the only fact this step can state."
+    }
+    else {
+        Write-Host "The control-plane read returned no detail (exit $detailExit). The Azure CLI said:"
+        if ($detail) { $detail | ForEach-Object { Write-Host "    $_" } }
+    }
+
+    # The console log is reachable in the portal with the operator's own credentials - the whole reason this link
+    # is printed INSTEAD of the log we are not permitted to fetch.
+    Write-Host ''
+    Write-Host 'Console log (open with YOUR credentials, not the deploy identity):'
+    Write-Host "    https://portal.azure.com/#resource/subscriptions/$SubscriptionId/resourceGroups/$ResourceGroup/providers/Microsoft.App/jobs/$JobName/executionHistory/$Execution"
+    Write-Host '---- end of control plane ----'
     Write-Host ''
 }
 
@@ -115,7 +175,9 @@ for ($attempt = 0; $attempt -lt 120; $attempt++) {
         # this branch: the verdict is unchanged, only the explanation stops being discarded.
         Get-MigrationJobLogTail -SubscriptionId $SubscriptionId -ResourceGroup $ResourceGroup `
             -JobName $JobName -Execution $execution
-        throw "Migration $execution $status. API deployment stopped. The failed job's log tail is printed above, in this step log."
+        Write-MigrationControlPlaneState -SubscriptionId $SubscriptionId -ResourceGroup $ResourceGroup `
+            -JobName $JobName -Execution $execution
+        throw "Migration $execution $status. API deployment stopped. See the log and control-plane output above, in this step log."
     }
     Start-Sleep -Seconds 5
 }
