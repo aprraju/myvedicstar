@@ -403,6 +403,12 @@ try {
     Assert-Mentions $t2g 'Every variable migrate.sh requires is named in the template' 'A complete template must be reported as complete'
     Assert-Mentions $t2g 'is therefore not the explanation for this failure' 'A complete template must rule out the missing-variable explanation'
     Assert-NotMentions $t2g 'NOT declared for' 'A complete template must not claim anything is missing'
+    # 2d.5 NO VALUE MAY EVER BE PRINTED. The stub sets every declared variable's value to 'v'; the leak this
+    # guards against is a future edit that prints $_.value instead of $_.name. An env list that leaked a
+    # secret would be worse than printing nothing, and these are often Key Vault references.
+    Assert-NotMentions $t2g 'value=' 'Env output must never include a variable value'
+    Assert-NotMentions $t2g 'Database__Host=' 'A name must not be printed with a value attached'
+    Write-Host '  ok   2d.5 env output prints names only, never values'
 
     # 2d.4 An identity object that is PRESENT BUT EMPTY. PowerShell's '$null -ne $obj' is true for {}, so a
     # nullness-only check would report 'none attached' for a job that has an identity - the worst version of
