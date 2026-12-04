@@ -57,8 +57,12 @@ function Get-MigrationJobLogTail {
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
+        # Api#214: this read is WIDENED, not added. 'job show' is the same call whose container-name answer is
+        # printed below, so asking for the template env and the identity costs no permission the step did not
+        # already use. That makes the missing-env question answerable from the failure path itself, on every
+        # future deploy, instead of needing a one-off investigation from a host with az.
         $declared = & az containerapp job show --subscription $SubscriptionId --name $JobName `
-            --resource-group $ResourceGroup --query 'properties.template.containers[].name' --output tsv 2>&1
+            --resource-group $ResourceGroup --output json 2>&1
         $declaredExit = $LASTEXITCODE
     }
     finally { $ErrorActionPreference = $previous }
@@ -66,13 +70,54 @@ function Get-MigrationJobLogTail {
     # it in @() therefore yields a single item, and a per-item '^WARNING:' filter then discards the whole
     # block - names included. That is exactly what happened in the first production run of this diagnostic
     # ('WARNING: ..., containerapp' then 'migrator' were one string). Split on newlines first, then filter.
-    $containerNames = @(if ($declaredExit -eq 0) {
-            (@($declared) | ForEach-Object { "$_" }) -split "`r?`n" |
-                ForEach-Object { $_.Trim() } |
-                Where-Object { $_ -and $_ -notmatch '^WARNING:' }
+    # The read is now json, which may still carry the extension notice on stderr. Strip any leading WARNING
+    # lines before parsing - the same class of bug that produced 'WARNING: ... containerapp, migrator'.
+    $declaredText = (@($declared) | ForEach-Object { "$_" }) -join "`n"
+    $declaredText = (@($declaredText -split "`r?`n") | Where-Object { $_ -and $_ -notmatch '^WARNING:' }) -join "`n"
+    $declaredJob = $null
+    if ($declaredExit -eq 0) { try { $declaredJob = $declaredText | ConvertFrom-Json } catch { $declaredJob = $null } }
+    $containerNames = @(if ($null -ne $declaredJob) {
+            foreach ($c in @($declaredJob.properties.template.containers)) { "$($c.name)" }
         })
     if ($containerNames.Count -gt 0) {
         Write-Host "Containers declared by job '$JobName': $($containerNames -join ', ')"
+        # Api#214: the env names the container will actually receive, and whether an identity is attached.
+        # A missing required variable explains a ~1s exit-2, which production did not show - so this is
+        # recorded as a fact about the template, not as a diagnosis. Names only: no values are printed,
+        # because some of these are references to secrets.
+        $contract = @('AZURE_CLIENT_ID', 'IDENTITY_ENDPOINT', 'IDENTITY_HEADER',
+            'Database__Host', 'Database__Name', 'Database__Username', 'Database__AppRoleName', 'Database__AppRoleObjectId')
+        $target = @($declaredJob.properties.template.containers) | Where-Object { "$($_.name)" -eq $container } | Select-Object -First 1
+        if ($target) {
+            $present = @($target.env | ForEach-Object { "$($_.name)" })
+            $absent = @($contract | Where-Object { $present -notcontains $_ })
+            Write-Host "Container '$container' env names declared: $($present -join ', ')"
+            if ($absent.Count -eq 0) {
+                Write-Host '  Every variable migrate.sh requires is named in the template. A startup abort on a'
+                Write-Host '  missing variable is therefore not the explanation for this failure.'
+            }
+            else {
+                Write-Host "  NOT declared for '$container': $($absent -join ', ')"
+                Write-Host '  Note: identity-provided values (IDENTITY_ENDPOINT, IDENTITY_HEADER) can be injected by'
+                Write-Host '  the platform without appearing here, so absence is not proof they are unavailable.'
+            }
+        }
+        # An identity property can be absent, null, or present-but-empty ({}). All three mean 'no identity',
+        # but ONLY the first two are null in PowerShell: '$null -ne $o' is TRUE for {} because ConvertFrom-Json
+        # produces an object. Testing nullness alone would print 'none attached' for a job that has one, which
+        # is the worst version of this bug. Read .type and treat an absent/empty type as no identity.
+        $identityProperty = $declaredJob.PSObject.Properties['identity']
+        $identityType = ''
+        if ($null -ne $identityProperty -and $null -ne $identityProperty.Value) {
+            $identityType = "$($identityProperty.Value.type)"
+        }
+        if ($identityType) {
+            Write-Host "Job identity: $identityType"
+        }
+        else {
+            Write-Host 'Job identity: none attached. The workload-identity endpoint cannot be provided to the container,'
+            Write-Host '  so a token fetch would fail regardless of RBAC.'
+        }
         if ($containerNames -notcontains $container) {
             Write-Host "'$container' is not among them; set MIGRATION_JOB_CONTAINER to one of the names above."
         }
