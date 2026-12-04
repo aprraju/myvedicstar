@@ -76,7 +76,6 @@ function Get-MigrationJobLogTail {
     # ('WARNING: ..., containerapp' then 'migrator' were one string). Split on newlines first, then filter.
     # The read is now json, which may still carry the extension notice on stderr. Strip any leading WARNING
     # lines before parsing - the same class of bug that produced 'WARNING: ... containerapp, migrator'.
-    Write-Host ('TRACE-DECLARED-LEN>>>' + ("$declared").Length + '<<<')
     $declaredText = (@($declared) | ForEach-Object { "$_" }) -join "`n"
     $declaredText = (@($declaredText -split "`r?`n") | Where-Object { $_ -and $_ -notmatch '^WARNING:' }) -join "`n"
     $declaredJob = $null
