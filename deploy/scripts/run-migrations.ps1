@@ -102,7 +102,15 @@ function Get-MigrationJobLogTail {
                 Write-Host '  the platform without appearing here, so absence is not proof they are unavailable.'
             }
         }
-        $identityType = if ($null -ne $declaredJob.identity) { "$($declaredJob.identity.type)" } else { '' }
+        # An identity property can be absent, null, or present-but-empty ({}). All three mean 'no identity',
+        # but ONLY the first two are null in PowerShell: '$null -ne $o' is TRUE for {} because ConvertFrom-Json
+        # produces an object. Testing nullness alone would print 'none attached' for a job that has one, which
+        # is the worst version of this bug. Read .type and treat an absent/empty type as no identity.
+        $identityProperty = $declaredJob.PSObject.Properties['identity']
+        $identityType = ''
+        if ($null -ne $identityProperty -and $null -ne $identityProperty.Value) {
+            $identityType = "$($identityProperty.Value.type)"
+        }
         if ($identityType) {
             Write-Host "Job identity: $identityType"
         }

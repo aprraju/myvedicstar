@@ -91,8 +91,18 @@ function global:az {
             $rest = ($env:DIAG_CONTAINERS -split "`n", 2)[1]
             if (-not $rest) { $rest = '{"properties":{"template":{"containers":[{"name":"migrator","env":[]}]}},"identity":null}' }
             Write-Output (($env:DIAG_CONTAINERS -split "`n", 2)[0]); Write-Output $rest; return
-        }        $names = @($env:DIAG_CONTAINERS -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-        $envEntries = '[{"name":"Database__Host","value":"h"},{"name":"Database__Name","value":"n"}]'
+        }
+        $names = @($env:DIAG_CONTAINERS -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        # DIAG_JOB_ENV_VARS lets a case choose which variable NAMES the template declares, so both the
+        # all-present and the some-missing branches of the runner can be exercised. The default stays the
+        # partial set; a complete-template case would otherwise be unreachable.
+        if ($env:DIAG_JOB_ENV_VARS) {
+            $varNames = @($env:DIAG_JOB_ENV_VARS -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        }
+        else {
+            $varNames = @('Database__Host', 'Database__Name')
+        }
+        $envEntries = '[' + (($varNames | ForEach-Object { '{"name":"' + $_ + '","value":"v"}' }) -join ',') + ']'
         $containers = ($names | ForEach-Object { '{"name":"' + $_ + '","env":' + $envEntries + '}' }) -join ','
         $identity = if ($env:DIAG_JOB_IDENTITY) { $env:DIAG_JOB_IDENTITY } else { '{"type":"UserAssigned"}' }
         Write-Output ('{"properties":{"template":{"containers":[' + $containers + ']}},"identity":' + $identity + '}')
@@ -137,7 +147,7 @@ function Invoke-DiagnosticsCase([hashtable] $Environment) {
     # Clear every switch this harness understands before applying the case. Without this, a case that does not
     # mention DIAG_EXEC_FORBID inherits the previous case's value and the second forbidden test passes or fails
     # for the wrong reason - an ordering dependency of exactly the kind this suite has already been bitten by.
-    foreach ($name in 'DIAG_STATUS', 'DIAG_LOG_FAILS', 'DIAG_LOG_ERROR', 'DIAG_CONTAINERS', 'DIAG_EF_LINES', 'DIAG_JOB_JSON', 'DIAG_JOB_IDENTITY', 'DIAG_JOB_STDERR',
+    foreach ($name in 'DIAG_STATUS', 'DIAG_LOG_FAILS', 'DIAG_LOG_ERROR', 'DIAG_CONTAINERS', 'DIAG_EF_LINES', 'DIAG_JOB_JSON', 'DIAG_JOB_IDENTITY', 'DIAG_JOB_STDERR', 'DIAG_JOB_ENV_VARS',
         'DIAG_EXEC_FORBID', 'DIAG_EXEC_DETAIL') {
         Remove-Item -Path "env:$name" -ErrorAction SilentlyContinue
     }
@@ -374,6 +384,41 @@ try {
     }
     Assert-Mentions $t2e 'Job identity: none attached' 'A job with no identity must say so'
     Assert-Mentions $t2e 'regardless of RBAC' 'The no-identity case must not be confused with an RBAC gap'
+
+    # 2d.3 The COMPLETE template: all eight names declared. Without this the 'not the explanation' branch
+    # would never execute, which is the defect class this issue has produced repeatedly - a branch only a
+    # stub could reach, never run.
+    $allEight = 'AZURE_CLIENT_ID,IDENTITY_ENDPOINT,IDENTITY_HEADER,Database__Host,Database__Name,Database__Username,Database__AppRoleName,Database__AppRoleObjectId'
+    $t2g = Invoke-DiagnosticsCase @{
+        DIAG_STATUS       = 'Failed'
+        DIAG_LOG_FAILS    = '1'
+        DIAG_LOG_ERROR    = $forbidden
+        DIAG_CONTAINERS   = 'migrator'
+        DIAG_EXEC_FORBID  = '0'
+        DIAG_EXEC_DETAIL  = '{ "status": "Failed", "startTime": "2026-12-04T01:28:49Z", "endTime": null }'
+        DIAG_EF_LINES     = $efBody
+        DIAG_JOB_ENV_VARS = $allEight
+    }
+    Write-Host '  ok   2d.3 complete template reports complete and rules out the missing-variable cause'
+    Assert-Mentions $t2g 'Every variable migrate.sh requires is named in the template' 'A complete template must be reported as complete'
+    Assert-Mentions $t2g 'is therefore not the explanation for this failure' 'A complete template must rule out the missing-variable explanation'
+    Assert-NotMentions $t2g 'NOT declared for' 'A complete template must not claim anything is missing'
+
+    # 2d.4 An identity object that is PRESENT BUT EMPTY. PowerShell's '$null -ne $obj' is true for {}, so a
+    # nullness-only check would report 'none attached' for a job that has an identity - the worst version of
+    # this bug. Assert it does NOT print the none-attached claim.
+    $t2h = Invoke-DiagnosticsCase @{
+        DIAG_STATUS       = 'Failed'
+        DIAG_LOG_FAILS    = '1'
+        DIAG_LOG_ERROR    = $forbidden
+        DIAG_CONTAINERS   = 'migrator'
+        DIAG_EXEC_FORBID  = '0'
+        DIAG_EXEC_DETAIL  = '{ "status": "Failed", "startTime": "2026-12-04T01:28:49Z", "endTime": null }'
+        DIAG_EF_LINES     = $efBody
+        DIAG_JOB_IDENTITY = '{}'
+    }
+    Assert-NotMentions $t2h 'none attached' 'An empty identity object must not be read as no identity'
+    Write-Host '  ok   2d.4 present-but-empty identity is not reported as none attached'
 
     # 2d.2 The env list must survive the extension notice, which production prepends to this command's output.
     $t2f = Invoke-DiagnosticsCase @{
