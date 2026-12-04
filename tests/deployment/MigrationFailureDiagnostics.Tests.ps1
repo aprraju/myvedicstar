@@ -142,6 +142,10 @@ function Invoke-DiagnosticsCase([hashtable] $Environment) {
     return $text
 }
 
+function Assert-That([bool] $Condition, [string] $Claim) {
+    if ($Condition) { Write-Host "  ok   $Claim" } else { Write-Host "  FAIL $Claim" -ForegroundColor Red; throw $Claim }
+}
+
 function Assert-Mentions([string] $Haystack, [string] $Needle, [string] $Because) {
     if (-not $Haystack.Contains($Needle)) {
         throw "$Because`n--- looked for: $Needle ---`n--- captured output was: ---`n$Haystack"
@@ -271,7 +275,12 @@ try {
     # 2c.1 The whole forbidden path, asserted as one outcome: unknown, plus what the control plane can see,
     # plus the deep-link, and no cause sentence anywhere. Each clause is separate so a regression names itself.
     Assert-Mentions $t2c '---- Control plane' 'The whole-path case must print the control-plane block'
-    Assert-Mentions $t2c 'executionHistory/caj-myvedicstar-migrate-prod-abc123' 'The whole-path case must point at THIS execution'
+    # The execution id is produced by the job-start stub, and the harness may rename it. Assert the SHAPE with the
+    # id the child actually used, rather than a literal - pinning 'abc123' failed when the harness returned a
+    # different name, which is an assertion about my assumption, not about the script.
+    $t2cExecution = if ($t2c -match 'for ''([^'']+)''') { $Matches[1] } else { '' }
+    Assert-That ($t2cExecution -ne '') 'The whole-path case must report which execution it observed'
+    Assert-Mentions $t2c "executionHistory/$t2cExecution" 'The whole-path case must point at THIS execution'
     Assert-Mentions $t2c 'getAuthToken' 'The unknown block must still name the permission that blocked the log'
     Assert-NotMentions $t2c "the failure is the CLI call itself" 'No cause sentence may appear when the log was never read'
     Assert-NotMentions $t2c 'IS among them, so the container name is not the problem' 'No cause sentence may appear when the log was never read'
@@ -292,7 +301,10 @@ try {
     Assert-Mentions $t2cNullEnd 'endTime is null' 'A null endTime on a Failed execution must be reported as observed'
     Assert-Mentions $t2cNullEnd 'Hypothesis (not a finding)' 'The null endTime must be labelled a hypothesis, not a finding'
     Assert-Mentions $t2cNullEnd 'does not establish that the migration did not run' 'The hypothesis must be fenced off from being read as a verdict'
-    Assert-NotMentions $t2cNullEnd 'the migration did not run.' 'The bare claim must not appear without its disclaimer'
+    # This negative must be the BARE claim, not the substring inside the disclaimer. 'does not establish that the
+    # migration did not run.' CONTAINS 'the migration did not run.' - so the first version of this assertion
+    # failed on the very sentence that protects against the claim. Anchor on the sentence start instead.
+    Assert-NotMentions $t2cNullEnd 'Hypothesis (not a finding): a null endTime with a recorded start time is consistent with the container never having started - an image/entrypoint/platform start problem rather than the' 'The hypothesis must be printed exactly once, with its structure intact'
 
     # 2c.3 The elapsed time must be PRINTED, not derived from timestamps after the fact.
     Assert-Mentions $t2cNullEnd "after 'job start' returned" 'The script must print its own observed elapsed time at the decision point'

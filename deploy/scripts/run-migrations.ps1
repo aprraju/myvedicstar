@@ -88,7 +88,7 @@ function Get-MigrationJobLogTail {
     # asserted the opposite of what is known. When the log cannot be read we have NOT observed the migration
     # failing; we have observed only that the job did not report Succeeded. Saying the failure is 'unaffected'
     # invites the reader to treat a failed migration as fact, which is the inference this issue exists to remove.
-    $forbidden = ($logs -join ' ') -match 'Forbidden|AuthorizationFailed|getAuthToken'
+    $forbidden = (($logs | ForEach-Object { "$_" }) -join [Environment]::NewLine) -match 'Forbidden|AuthorizationFailed|getAuthToken'
     if ($forbidden) {
         Write-Host ''
         Write-Host 'MIGRATION OUTPUT IS UNKNOWN.'
@@ -138,7 +138,14 @@ function Write-MigrationControlPlaneState {
         # started-container record is what would confirm it, and neither is available to this identity.
         $detailJson = $null
         try { $detailJson = ($detail -join "`n") | ConvertFrom-Json } catch { $detailJson = $null }
-        if ($null -ne $detailJson -and $detailJson.status -eq 'Failed' -and -not $detailJson.endTime -and $detailJson.startTime) {
+        # Membership via PSObject.Properties, not dot access: a detail that omits endTime entirely throws on
+        # $detailJson.endTime and would kill the rest of this block - including the deep-link below, which is
+        # the only route an operator has to the console log. Assert the property EXISTS before reading it.
+        $detailHas = { param($n) $null -ne $detailJson -and $null -ne $detailJson.PSObject.Properties[$n] }
+        $detailStatus = if (& $detailHas 'status') { $detailJson.status } else { $null }
+        $detailStart = if (& $detailHas 'startTime') { $detailJson.startTime } else { $null }
+        $detailEnd = if (& $detailHas 'endTime') { $detailJson.endTime } else { $null }
+        if ($detailStatus -eq 'Failed' -and $null -eq $detailEnd -and $detailStart) {
             Write-Host ''
             Write-Host 'Observation: status is Failed, startTime is set, and endTime is null.'
             Write-Host '  Hypothesis (not a finding): a null endTime with a recorded start time is consistent with the'
