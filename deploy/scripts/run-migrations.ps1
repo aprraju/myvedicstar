@@ -77,7 +77,11 @@ function Get-MigrationJobLogTail {
             Write-Host "'$container' is not among them; set MIGRATION_JOB_CONTAINER to one of the names above."
         }
         else {
-            Write-Host "'$container' IS among them, so the container name is not the problem - the failure is the CLI call itself (see the message above)."
+            # Api#214: the container name is confirmed present, and that is ALL this can say. The sentence that
+            # used to follow - 'the failure is the CLI call itself' - was an inference about the cause of a
+            # failure whose log we could not read; it appeared next to 'the container is fine', which the same
+            # evidence does not support either. Confirming a name is not diagnosing a failure.
+            Write-Host "'$container' is a declared container; that confirms the name only, not the cause of the failure."
         }
     }
     # Api#214: THE CENTRAL HONESTY FIX. The previous wording - 'the migration failure itself is unaffected' -
@@ -125,6 +129,22 @@ function Write-MigrationControlPlaneState {
     if ($detailExit -eq 0 -and $detail) {
         Write-Host 'Execution status detail:'
         $detail | ForEach-Object { Write-Host "    $_" }
+
+        # Api#214: an observation, labelled as one. In the production execution this block was added for, the
+        # detail read status=Failed with a valid startTime and endTime=null. That combination is consistent with
+        # a container that never reached a started state (image pull, entrypoint, platform start rejection) and
+        # with nothing else in this block; it is NOT consistent with a database rejecting a statement, which would
+        # normally have produced an endTime. Stated as a hypothesis because it is one: the console log or a
+        # started-container record is what would confirm it, and neither is available to this identity.
+        $detailJson = $null
+        try { $detailJson = ($detail -join "`n") | ConvertFrom-Json } catch { $detailJson = $null }
+        if ($null -ne $detailJson -and $detailJson.status -eq 'Failed' -and -not $detailJson.endTime -and $detailJson.startTime) {
+            Write-Host ''
+            Write-Host 'Observation: status is Failed, startTime is set, and endTime is null.'
+            Write-Host '  Hypothesis (not a finding): a null endTime with a recorded start time is consistent with the'
+            Write-Host '  container never having started - an image/entrypoint/platform start problem rather than the'
+            Write-Host '  database rejecting a statement. This does not establish that the migration did not run.'
+        }
     }
     elseif (($detail -join ' ') -match 'Forbidden|AuthorizationFailed') {
         Write-Host 'The control-plane read of the execution state is ALSO forbidden for this identity.'
@@ -165,11 +185,17 @@ if ($LASTEXITCODE) { throw "Cannot read migration job '$JobName' in subscription
 if ($LASTEXITCODE) { throw 'Migration job update failed.' }
 $execution = & az containerapp job start --subscription $SubscriptionId --name $JobName --resource-group $ResourceGroup --query name --output tsv
 if ($LASTEXITCODE -or -not $execution) { throw 'Migration job start failed.' }
+# Api#214: 'the step saw it about 19 seconds later' was DERIVED by subtracting timestamps in a log after the
+# fact. Print the script's own wall clock so the elapsed time is an observation in the log, not an inference.
+$observedAtStart = [DateTime]::UtcNow
 for ($attempt = 0; $attempt -lt 120; $attempt++) {
     $status = & az containerapp job execution show --subscription $SubscriptionId --name $JobName --resource-group $ResourceGroup --job-execution-name $execution --query properties.status --output tsv
     if ($LASTEXITCODE) { throw 'Migration status lookup failed.' }
     if ($status -eq 'Succeeded') { Write-Host "Migration $execution succeeded."; return }
     if ($status -in 'Failed', 'Stopped') {
+        $elapsedSeconds = [int][Math]::Round(([DateTime]::UtcNow - $observedAtStart).TotalSeconds, 0)
+        $observedAt = $observedAtStart.AddSeconds($elapsedSeconds).ToString('yyyy-MM-ddTHH:mm:ssZ')
+        Write-Host "Observed $status at $observedAt UTC, $elapsedSeconds s after 'job start' returned for '$execution'."
         # Api#214: the job's own stdout carries the EF error (migration name, failing statement, SQLSTATE),
         # and nothing in this script previously fetched it. Printing it before the throw is the whole point of
         # this branch: the verdict is unchanged, only the explanation stops being discarded.

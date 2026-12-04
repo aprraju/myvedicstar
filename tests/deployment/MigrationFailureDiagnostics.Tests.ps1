@@ -187,7 +187,12 @@ try {
     }
     Assert-Mentions $t2 'RESULT: threw' 'An unreadable log must not change the verdict'
     Assert-Mentions $t2 'Could not read logs for container' 'An unreadable log must be reported, not silently skipped'
-    Assert-Mentions $t2 "'migrator' IS among them" 'The fallback must say the guessed container is in fact declared, so the operator does not chase the wrong cause'
+    Assert-Mentions $t2 "'migrator' is a declared container" 'The fallback must confirm the guessed container is in fact declared'
+    # 2b.0 The inference that was DELETED. Confirming a container name does not diagnose a failure, and this
+    # sentence said it did - next to a mismatch message, either outcome then read as a conclusion about the
+    # cause. Assert its absence the way 2b.2 asserts absence of the older wording: if it comes back, this fails.
+    Assert-NotMentions $t2 "the failure is the CLI call itself" 'Naming a declared container must not be turned into a statement about the cause of the failure'
+    Assert-NotMentions $t2 "IS among them, so the container name is not the problem" 'The removed inference must not return in its original wording either'
     Assert-Mentions $t2 'API deployment stopped' 'The verdict wording must survive a diagnostics failure too'
 
     # The branch that failed in production, and that the previous version of this test did not cover:
@@ -263,6 +268,46 @@ try {
     Assert-Mentions $t2c 'Execution status detail' 'A readable control plane must be printed'
     Assert-NotMentions $t2c 'ALSO forbidden' 'A readable control plane must not be reported as forbidden'
     Assert-NotMentions $t2c 'the migration failure itself is unaffected' 'The inference must not return on this branch either'
+    # 2c.1 The whole forbidden path, asserted as one outcome: unknown, plus what the control plane can see,
+    # plus the deep-link, and no cause sentence anywhere. Each clause is separate so a regression names itself.
+    Assert-Mentions $t2c '---- Control plane' 'The whole-path case must print the control-plane block'
+    Assert-Mentions $t2c 'executionHistory/caj-myvedicstar-migrate-prod-abc123' 'The whole-path case must point at THIS execution'
+    Assert-Mentions $t2c 'getAuthToken' 'The unknown block must still name the permission that blocked the log'
+    Assert-NotMentions $t2c "the failure is the CLI call itself" 'No cause sentence may appear when the log was never read'
+    Assert-NotMentions $t2c 'IS among them, so the container name is not the problem' 'No cause sentence may appear when the log was never read'
+    Assert-NotMentions $t2c 'Diagnostics above are unavailable' 'The non-forbidden wording must not appear on the forbidden path'
+
+    # 2c.2 endTime null on a Failed execution: an OBSERVATION with a named hypothesis, and explicitly not a
+    # verdict. The phrase 'does not establish that the migration did not run' is what keeps it honest - assert
+    # it, so the sentence cannot be shortened into a conclusion later.
+    $t2cNullEnd = Invoke-DiagnosticsCase @{
+        DIAG_STATUS      = 'Failed'
+        DIAG_LOG_FAILS   = '1'
+        DIAG_LOG_ERROR   = $forbidden
+        DIAG_CONTAINERS  = 'migrator'
+        DIAG_EXEC_FORBID = '0'
+        DIAG_EXEC_DETAIL = '{ "status": "Failed", "startTime": "2026-11-30T04:30:12Z", "endTime": null }'
+        DIAG_EF_LINES    = $efBody
+    }
+    Assert-Mentions $t2cNullEnd 'endTime is null' 'A null endTime on a Failed execution must be reported as observed'
+    Assert-Mentions $t2cNullEnd 'Hypothesis (not a finding)' 'The null endTime must be labelled a hypothesis, not a finding'
+    Assert-Mentions $t2cNullEnd 'does not establish that the migration did not run' 'The hypothesis must be fenced off from being read as a verdict'
+    Assert-NotMentions $t2cNullEnd 'the migration did not run.' 'The bare claim must not appear without its disclaimer'
+
+    # 2c.3 The elapsed time must be PRINTED, not derived from timestamps after the fact.
+    Assert-Mentions $t2cNullEnd "after 'job start' returned" 'The script must print its own observed elapsed time at the decision point'
+    # 2c.4 An execution with a non-null endTime must NOT get the never-started hypothesis - it is specific to
+    # the null case, and printing it always would make it noise the next reader learns to skip.
+    $t2cEnded = Invoke-DiagnosticsCase @{
+        DIAG_STATUS      = 'Failed'
+        DIAG_LOG_FAILS   = '1'
+        DIAG_LOG_ERROR   = $forbidden
+        DIAG_CONTAINERS  = 'migrator'
+        DIAG_EXEC_FORBID = '0'
+        DIAG_EXEC_DETAIL = '{ "status": "Failed", "startTime": "2026-11-30T04:30:12Z", "endTime": "2026-11-30T04:32:00Z" }'
+        DIAG_EF_LINES    = $efBody
+    }
+    Assert-NotMentions $t2cEnded 'Hypothesis (not a finding)' 'A completed execution must not receive the never-started hypothesis'
 
     # --- Case 3: Succeeded. Unchanged behaviour: no throw, no log fetch. ---
     $t3 = Invoke-DiagnosticsCase @{

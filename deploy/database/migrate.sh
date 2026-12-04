@@ -1,6 +1,22 @@
 #!/bin/sh
 set -eu
 # Never enable shell tracing: the Entra token is a database password.
+# Preflight: collect EVERY missing variable and name them on one line. The per-variable ':?Required' checks
+# below abort on the FIRST one, so a job missing three variables reported one and stayed silent about two - which
+# reads as 'you fixed it' on the next run. Reads the same names with ${VAR:-} so it never trips 'set -u'.
+# Legibility only: this does not change what the script needs or when it exits.
+missing_vars=""
+for var in AZURE_CLIENT_ID IDENTITY_ENDPOINT IDENTITY_HEADER Database__Host Database__Name \
+           Database__Username Database__AppRoleName Database__AppRoleObjectId; do
+  eval "value=\${$var:-}"
+  if [ -z "$value" ]; then
+    missing_vars="$missing_vars $var"
+  fi
+done
+if [ -n "$missing_vars" ]; then
+  echo "migrate.sh: missing required environment variable(s):${missing_vars}" >&2
+  exit 2
+fi
 : "${AZURE_CLIENT_ID:?Required}"
 : "${IDENTITY_ENDPOINT:?Required}"
 : "${IDENTITY_HEADER:?Required}"
