@@ -79,6 +79,11 @@ function global:az {
     if ($text -like '*job update*') { return }
     # tsv returns one string with embedded newlines, not one object per line - reproduce that exactly.
     if ($text -like '*job show*') {
+        # Faithfulness matters: the runner makes TWO job show calls. The one at the top asks for --query id
+        # (tsv) and prints the result as the target; the diagnostic one asks for the whole document. A stub that
+        # ignored --query and always returned the full JSON made the target line print the JSON - including env
+        # VALUES. That was a stub defect, not a runner defect, and it is exactly what the canary caught.
+        if ($text -like '*--query id*') { Write-Output '/subscriptions/sub-id/resourceGroups/rg-test/providers/Microsoft.App/jobs/caj-myvedicstar-migrate-prod'; return }
         # Native az writes the extension notice to stderr, which the runner merges with 2>&1. Emit it THERE so the
         # test exercises the real capture, not a simplified stdout-only version.
         if ($env:DIAG_JOB_STDERR) { [Console]::Error.WriteLine($env:DIAG_JOB_STDERR) }
@@ -102,7 +107,10 @@ function global:az {
         else {
             $varNames = @('Database__Host', 'Database__Name')
         }
-        $envEntries = '[' + (($varNames | ForEach-Object { '{"name":"' + $_ + '","value":"v"}' }) -join ',') + ']'
+        # The value is a distinctive sentinel, not 'v'. If a future edit prints a VALUE instead of a name,
+        # 'LEAK-CANARY' appears in the step output and the canary assertion fails. A plain 'v' could appear
+        # inside unrelated prose and let a leak pass silently.
+        $envEntries = '[' + (($varNames | ForEach-Object { '{"name":"' + $_ + '","value":"LEAK-CANARY"}' }) -join ',') + ']'
         $containers = ($names | ForEach-Object { '{"name":"' + $_ + '","env":' + $envEntries + '}' }) -join ','
         $identity = if ($env:DIAG_JOB_IDENTITY) { $env:DIAG_JOB_IDENTITY } else { '{"type":"UserAssigned"}' }
         Write-Output ('{"properties":{"template":{"containers":[' + $containers + ']}},"identity":' + $identity + '}')
@@ -403,6 +411,11 @@ try {
     Assert-Mentions $t2g 'Every variable migrate.sh requires is named in the template' 'A complete template must be reported as complete'
     Assert-Mentions $t2g 'is therefore not the explanation for this failure' 'A complete template must rule out the missing-variable explanation'
     Assert-NotMentions $t2g 'NOT declared for' 'A complete template must not claim anything is missing'
+    # 2d.5 NO ENV VALUE MAY BE PRINTED. The stub gives every declared variable the value 'LEAK-CANARY'; if any
+    # future edit prints a value instead of a name, that sentinel reaches the step output and this fails. These
+    # entries include Key Vault references and a database password path, so a leak is worse than no list.
+    Assert-NotMentions $t2g 'LEAK-CANARY' 'No env VALUE may be printed, only names - the stub injects this sentinel as every value'
+    Write-Host '  ok   2d.5 env output prints names only, never values'
 
     # 2d.4 An identity object that is PRESENT BUT EMPTY. PowerShell's '$null -ne $obj' is true for {}, so a
     # nullness-only check would report 'none attached' for a job that has an identity - the worst version of
