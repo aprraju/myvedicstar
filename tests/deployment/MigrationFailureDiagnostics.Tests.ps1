@@ -78,7 +78,26 @@ function global:az {
     if ($text -like '*job start*') { return 'caj-myvedicstar-migrate-prod-abc123' }
     if ($text -like '*job update*') { return }
     # tsv returns one string with embedded newlines, not one object per line - reproduce that exactly.
-    if ($text -like '*job show*') { return $env:DIAG_CONTAINERS }
+    if ($text -like '*job show*') {
+        # Native az writes the extension notice to stderr, which the runner merges with 2>&1. Emit it THERE so the
+        # test exercises the real capture, not a simplified stdout-only version.
+        if ($env:DIAG_JOB_STDERR) { [Console]::Error.WriteLine($env:DIAG_JOB_STDERR) }
+        # The runner now reads the job as JSON and parses names/env/identity from it, so the stub must answer in
+        # that shape. DIAG_JOB_JSON lets a case supply the whole document; DIAG_CONTAINERS is kept for the
+        # WARNING-prefix case, which asserts the notice is stripped before parsing.
+        if ($env:DIAG_JOB_JSON) { Write-Output $env:DIAG_JOB_JSON; return }
+        if ($env:DIAG_CONTAINERS -like 'WARNING:*') {
+            # The notice prefixes the real output; reproduce that, not the notice alone.
+            $rest = ($env:DIAG_CONTAINERS -split "`n", 2)[1]
+            if (-not $rest) { $rest = '{"properties":{"template":{"containers":[{"name":"migrator","env":[]}]}},"identity":null}' }
+            Write-Output (($env:DIAG_CONTAINERS -split "`n", 2)[0]); Write-Output $rest; return
+        }        $names = @($env:DIAG_CONTAINERS -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        $envEntries = '[{"name":"Database__Host","value":"h"},{"name":"Database__Name","value":"n"}]'
+        $containers = ($names | ForEach-Object { '{"name":"' + $_ + '","env":' + $envEntries + '}' }) -join ','
+        $identity = if ($env:DIAG_JOB_IDENTITY) { $env:DIAG_JOB_IDENTITY } else { '{"type":"UserAssigned"}' }
+        Write-Output ('{"properties":{"template":{"containers":[' + $containers + ']}},"identity":' + $identity + '}')
+        return
+    }
     if ($args[0] -eq 'account') { return 'sub-id' }
     return
 }
@@ -118,7 +137,7 @@ function Invoke-DiagnosticsCase([hashtable] $Environment) {
     # Clear every switch this harness understands before applying the case. Without this, a case that does not
     # mention DIAG_EXEC_FORBID inherits the previous case's value and the second forbidden test passes or fails
     # for the wrong reason - an ordering dependency of exactly the kind this suite has already been bitten by.
-    foreach ($name in 'DIAG_STATUS', 'DIAG_LOG_FAILS', 'DIAG_LOG_ERROR', 'DIAG_CONTAINERS', 'DIAG_EF_LINES',
+    foreach ($name in 'DIAG_STATUS', 'DIAG_LOG_FAILS', 'DIAG_LOG_ERROR', 'DIAG_CONTAINERS', 'DIAG_EF_LINES', 'DIAG_JOB_JSON', 'DIAG_JOB_IDENTITY', 'DIAG_JOB_STDERR',
         'DIAG_EXEC_FORBID', 'DIAG_EXEC_DETAIL') {
         Remove-Item -Path "env:$name" -ErrorAction SilentlyContinue
     }
@@ -186,7 +205,8 @@ try {
         DIAG_STATUS     = 'Failed'
         DIAG_LOG_FAILS  = '1'
         DIAG_LOG_ERROR  = $logError
-        DIAG_CONTAINERS = "WARNING: The behavior of this command has been altered by the following extension: containerapp`nmigrator"
+        DIAG_JOB_STDERR  = 'WARNING: The behavior of this command has been altered by the following extension: containerapp'
+        DIAG_CONTAINERS  = 'migrator'
         DIAG_EF_LINES   = $efBody
     }
     Assert-Mentions $t2 'RESULT: threw' 'An unreadable log must not change the verdict'
@@ -320,6 +340,55 @@ try {
         DIAG_EF_LINES    = $efBody
     }
     Assert-NotMentions $t2cEnded 'Hypothesis (not a finding)' 'A completed execution must not receive the never-started hypothesis'
+
+    # --- Case 2d (api#214): the template env and identity are reported on the failure path, using the SAME
+    # job show the container-name answer already required. This is what makes the missing-env question
+    # answerable on a future deploy without anyone needing az access.
+    $t2d = Invoke-DiagnosticsCase @{
+        DIAG_STATUS       = 'Failed'
+        DIAG_LOG_FAILS    = '1'
+        DIAG_LOG_ERROR    = $forbidden
+        DIAG_CONTAINERS   = 'migrator'
+        DIAG_EXEC_FORBID  = '0'
+        DIAG_EXEC_DETAIL  = '{ "status": "Failed", "startTime": "2026-11-30T04:30:12Z", "endTime": null }'
+        DIAG_EF_LINES     = $efBody
+        DIAG_JOB_IDENTITY = '{"type":"UserAssigned"}'
+    }
+    Assert-Mentions $t2d 'env names declared' 'The failure path must report which env names the container declares'
+    Assert-Mentions $t2d 'Database__Host' 'A declared variable must appear in the list'
+    Assert-Mentions $t2d "NOT declared for 'migrator'" 'Variables the template omits must be named, not silently dropped'
+    Assert-Mentions $t2d 'IDENTITY_ENDPOINT' 'The identity-provided variables are the ones this check is for'
+    Assert-Mentions $t2d 'absence is not proof' 'A missing env name must not be reported as proof the value is unavailable'
+    Assert-Mentions $t2d 'Job identity: UserAssigned' 'The attached identity must be reported'
+
+    # 2d.1 No identity attached is the strongest available statement: the token fetch cannot work at all.
+    $t2e = Invoke-DiagnosticsCase @{
+        DIAG_STATUS       = 'Failed'
+        DIAG_LOG_FAILS    = '1'
+        DIAG_LOG_ERROR    = $forbidden
+        DIAG_CONTAINERS   = 'migrator'
+        DIAG_EXEC_FORBID  = '0'
+        DIAG_EXEC_DETAIL  = '{ "status": "Failed", "startTime": "2026-11-30T04:30:12Z", "endTime": null }'
+        DIAG_EF_LINES     = $efBody
+        DIAG_JOB_IDENTITY = 'null'
+    }
+    Assert-Mentions $t2e 'Job identity: none attached' 'A job with no identity must say so'
+    Assert-Mentions $t2e 'regardless of RBAC' 'The no-identity case must not be confused with an RBAC gap'
+
+    # 2d.2 The env list must survive the extension notice, which production prepends to this command's output.
+    $t2f = Invoke-DiagnosticsCase @{
+        DIAG_STATUS     = 'Failed'
+        DIAG_LOG_FAILS  = '1'
+        DIAG_LOG_ERROR  = $forbidden
+        DIAG_CONTAINERS = (('WARNING: The behavior of this command has been altered by the following extension: containerapp' + [Environment]::NewLine) + '{"properties":{"template":{"containers":[{"name":"migrator","env":[]}]}},"identity":null}')
+        DIAG_EF_LINES   = $efBody
+    }
+    Assert-Mentions $t2f 'Containers declared by job' 'The WARNING prefix must not stop the job read from being used'
+    # The notice legitimately appears ONCE: it is the az extension warning, passed through from stderr. What must
+    # not happen is it being parsed as part of the container list. Assert the list is clean, not that the string
+    # is absent from the whole step output - the first version of this assertion demanded the impossible.
+    Assert-NotMentions $t2f "Containers declared by job 'caj-myvedicstar-migrate-prod': WARNING" 'The extension notice must not be joined into the container list'
+    Assert-Mentions $t2f "Containers declared by job 'caj-myvedicstar-migrate-prod': migrator" 'The list must start with the real container name'
 
     # --- Case 3: Succeeded. Unchanged behaviour: no throw, no log fetch. ---
     $t3 = Invoke-DiagnosticsCase @{
