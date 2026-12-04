@@ -108,9 +108,9 @@ function global:az {
             $varNames = @('Database__Host', 'Database__Name')
         }
         # The value is a distinctive sentinel, not 'v'. If a future edit prints a VALUE instead of a name,
-        # 'LEAK-CANARY' appears in the step output and the canary assertion fails. A plain 'v' could appear
+        # 'LEAK-CANARY-4F2A' appears in the step output and the canary assertion fails. A plain 'v' could appear
         # inside unrelated prose and let a leak pass silently.
-        $envEntries = '[' + (($varNames | ForEach-Object { '{"name":"' + $_ + '","value":"LEAK-CANARY"}' }) -join ',') + ']'
+        $envEntries = '[' + (($varNames | ForEach-Object { '{"name":"' + $_ + '","value":"LEAK-CANARY-4F2A"}' }) -join ',') + ']'
         $containers = ($names | ForEach-Object { '{"name":"' + $_ + '","env":' + $envEntries + '}' }) -join ','
         $identity = if ($env:DIAG_JOB_IDENTITY) { $env:DIAG_JOB_IDENTITY } else { '{"type":"UserAssigned"}' }
         Write-Output ('{"properties":{"template":{"containers":[' + $containers + ']}},"identity":' + $identity + '}')
@@ -411,11 +411,11 @@ try {
     Assert-Mentions $t2g 'Every variable migrate.sh requires is named in the template' 'A complete template must be reported as complete'
     Assert-Mentions $t2g 'is therefore not the explanation for this failure' 'A complete template must rule out the missing-variable explanation'
     Assert-NotMentions $t2g 'NOT declared for' 'A complete template must not claim anything is missing'
-    # 2d.5 NO ENV VALUE MAY EVER BE PRINTED. The stub gives every declared variable the value 'LEAK-CANARY',
+    # 2d.5 NO ENV VALUE MAY EVER BE PRINTED. The stub gives every declared variable the value 'LEAK-CANARY-4F2A',
     # so if any future edit prints a value instead of a name the sentinel reaches the step output and this
     # fails. A weaker 'value=' check was here first; it could be satisfied by unrelated prose. These entries
     # include Key Vault references and a database password path, so a leak is worse than no list.
-    Assert-NotMentions $t2g 'LEAK-CANARY' 'No env VALUE may be printed, only names - the stub injects this sentinel as every value'
+    Assert-NotMentions $t2g 'LEAK-CANARY-4F2A' 'No env VALUE may be printed, only names - the stub injects this sentinel as every value'
     Write-Host '  ok   2d.5 env output prints names only, never values'
 
     # 2d.4 An identity object that is PRESENT BUT EMPTY. PowerShell's '$null -ne $obj' is true for {}, so a
