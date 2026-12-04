@@ -61,8 +61,12 @@ function Get-MigrationJobLogTail {
         # printed below, so asking for the template env and the identity costs no permission the step did not
         # already use. That makes the missing-env question answerable from the failure path itself, on every
         # future deploy, instead of needing a one-off investigation from a host with az.
-        $declared = & az containerapp job show --subscription $SubscriptionId --name $JobName `
-            --resource-group $ResourceGroup --output json 2>&1
+        # Capture ONLY the returned value. Assigning the result of a module function does not always stop the
+        # function's own Write-Output from also reaching the pipeline, so the raw JSON - which contains env
+        # VALUES, including Key Vault references - could be echoed into the CI log. That is the exact leak the
+        # canary test exists for. Pipe through Out-String into a variable and discard the pipeline output.
+        $declared = (& az containerapp job show --subscription $SubscriptionId --name $JobName `
+            --resource-group $ResourceGroup --output json 2>&1 | Out-String)
         $declaredExit = $LASTEXITCODE
     }
     finally { $ErrorActionPreference = $previous }
