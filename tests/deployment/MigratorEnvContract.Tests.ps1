@@ -16,11 +16,47 @@ $repoRoot = Resolve-Path (Join-Path $PSScriptRoot '../..')
 $migrateSh = Join-Path $repoRoot 'deploy/database/migrate.sh'
 if (-not (Test-Path $migrateSh)) { throw "migrate.sh not found at '$migrateSh'." }
 
-# The template lives in the Terraform repo. Read it from a fixture in this repo when a path override is not
-# supplied, so CI does not need the other repository checked out.
-$templatePath = $env:MIGRATOR_ENV_TEMPLATE
-if (-not $templatePath) { $templatePath = Join-Path $PSScriptRoot 'fixtures/migrator-env.prod.tf' }
-if (-not (Test-Path $templatePath)) { throw "Job template fixture not found at '$templatePath'." }
+# The template is Terraform-owned and lives in myvedicstar-infra. A hand-copied fixture here would be the very
+# drift this test exists to catch: copy the real map, let the real one change, and the test still passes.
+# So the real file is READ - from a checkout when MIGRATOR_ENV_TEMPLATE points at one, otherwise fetched from
+# the GitHub API at test time. There is no local copy of the template anywhere in this repo.
+
+function Get-TemplateText {
+    param([string] $Path)
+
+    if ($Path) {
+        if (-not (Test-Path $Path)) { throw "MIGRATOR_ENV_TEMPLATE points at '$Path', which does not exist." }
+        return Get-Content -LiteralPath $Path -Raw
+    }
+
+    # No checkout available: fetch the real file. A failure here is a FAILURE, not a skip - a silent skip is
+    # how a drift test stops testing anything.
+    $repo = if ($env:MIGRATOR_ENV_REPO) { $env:MIGRATOR_ENV_REPO } else { 'aprraju/myvedicstar-infra' }
+    $ref = if ($env:MIGRATOR_ENV_REF) { $env:MIGRATOR_ENV_REF } else { 'main' }
+    $filePath = 'terraform/environments/prod/main.tf'
+    # ${filePath} must be braced: PowerShell reads '$filePath?ref' as a variable named 'filePath?ref', which
+    # silently produced a URL ending in '=main' and a 404 that looked like a missing file.
+    $uri = "https://api.github.com/repos/$repo/contents/${filePath}?ref=$ref"
+
+    $headers = @{ 'Accept' = 'application/vnd.github+json' }
+    if ($env:GITHUB_TOKEN) { $headers['Authorization'] = "Bearer $($env:GITHUB_TOKEN)" }
+
+    try {
+        # The contents API returns base64 in .content when the raw media type is not requested. Decode it here
+        # rather than relying on an Accept header that some proxies strip.
+        $response = Invoke-RestMethod -Uri $uri -Headers $headers
+        if (-not $response.content) { throw 'the contents API returned no content field' }
+        $bytes = [Convert]::FromBase64String(($response.content -replace "\s", ''))
+        return [System.Text.Encoding]::UTF8.GetString($bytes)
+    }
+    catch {
+        throw "Could not fetch the real migrator_env from $repo@$ref ($filePath): $($_.Exception.Message). " +
+              'The contract test must compare against the deployed template, not a copy - check out the infra ' +
+              'repo and set MIGRATOR_ENV_TEMPLATE, or provide GITHUB_TOKEN for API access.'
+    }
+}
+
+$templateText = Get-TemplateText -Path $env:MIGRATOR_ENV_TEMPLATE
 
 function Get-RequiredVarsFromScript {
     param([string] $Path)
@@ -37,12 +73,11 @@ function Get-RequiredVarsFromScript {
 }
 
 function Get-DeclaredVarsFromTemplate {
-    param([string] $Path)
+    param([string] $Text)
 
-    $text = Get-Content -LiteralPath $Path -Raw
     # migrator_env = { NAME = value ... }. Keys are bare identifiers at line start inside the block.
     $block = [regex]::Match($text, 'migrator_env\s*=\s*\{(?<body>.*?)\n\s*\}', 'Singleline')
-    if (-not $block.Success) { throw "Could not find a migrator_env block in $Path." }
+    if (-not $block.Success) { throw 'Could not find a migrator_env block in the template.' }
 
     $body = $block.Groups['body'].Value
     $names = foreach ($line in ($body -split "`n")) {
@@ -63,7 +98,7 @@ function Assert-That {
 Write-Host 'Migrator env contract: script requirement vs job template (api#214)'
 
 $required = Get-RequiredVarsFromScript -Path $migrateSh
-$declared = Get-DeclaredVarsFromTemplate -Path $templatePath
+$declared = Get-DeclaredVarsFromTemplate -Text $templateText
 
 Write-Host ("  script requires ({0}): {1}" -f $required.Count, ($required -join ", "))
 Write-Host ("  template declares ({0}): {1}" -f $declared.Count, ($declared -join ", "))
