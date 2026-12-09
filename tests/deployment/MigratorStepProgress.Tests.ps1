@@ -87,6 +87,24 @@ try {
     # 3. THE LEAK GUARD. The token flows into PGPASSWORD; it must never appear in output.
     Assert-That ($r2.All -notmatch 'TOKEN-SENTINEL-XYZ') 'The acquired token must never be printed'
 
+    # 4a. THE ORDERING OF THE SIDECAR-CASE MESSAGE. A missing sidecar is explained by name; if the generic probe
+    #     also printed, a reader would stop at 'failed at step' plus a reachability line that is 'NOT reachable'
+    #     on every occurrence and relevant to nothing. The explanation must be the only thing shown.
+    $sixOnly = @{
+        AZURE_CLIENT_ID           = 'canary-client'
+        Database__Host            = '127.0.0.1'
+        Database__Name            = 'canary-db'
+        Database__Username        = 'canary-user'
+        Database__AppRoleName     = 'canary-role'
+        Database__AppRoleObjectId = 'canary-obj'
+    }
+    $rSidecar = Invoke-Migrate -Environment $sixOnly
+    Assert-That ($rSidecar.ExitCode -eq 3) 'A missing sidecar exits 3, distinct from the preflight abort (2)'
+    Assert-That ($rSidecar.All -match 'not running with') 'The sidecar case must be explained by name'
+    Assert-That ($rSidecar.All -notmatch 'failed at step') 'The sidecar case must NOT print the generic probe header first'
+    Assert-That ($rSidecar.All -notmatch 'port 5432') 'The sidecar case must NOT print a reachability line that is always false'
+    Assert-That ($rSidecar.All -notmatch 'missing required environment variable') 'The sidecar case must not read as a template bug'
+
     # 5. The token itself is the highest-value secret in this script: it IS the database password. The stub
     #    returns a distinctive value above, so its absence from output proves the token is never echoed -
     #    not just that the header is. Asserted separately from the header so the two can be seen to move
