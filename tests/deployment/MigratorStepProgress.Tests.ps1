@@ -86,6 +86,13 @@ try {
 
     # 3. THE LEAK GUARD. The token flows into PGPASSWORD; it must never appear in output.
     Assert-That ($r2.All -notmatch 'TOKEN-SENTINEL-XYZ') 'The acquired token must never be printed'
+
+    # 5. The token itself is the highest-value secret in this script: it IS the database password. The stub
+    #    returns a distinctive value above, so its absence from output proves the token is never echoed -
+    #    not just that the header is. Asserted separately from the header so the two can be seen to move
+    #    independently: a change that leaked the token would fail here and nowhere else.
+    Assert-That ($r2.Stdout -notmatch 'TOKEN-SENTINEL-XYZ') 'The token must not reach stdout either'
+    Assert-That ($r2.Stderr -notmatch 'TOKEN-SENTINEL-XYZ') 'The token must not reach stderr either'
     Assert-That ($r2.All -notmatch 'canary-hdr') 'The identity header value must never be printed'
 
     # 4. Reachability reporting must survive too, since it is the other half of the probe.

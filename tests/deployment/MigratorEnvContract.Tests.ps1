@@ -104,7 +104,12 @@ Write-Host ("  script requires ({0}): {1}" -f $required.Count, ($required -join 
 Write-Host ("  template declares ({0}): {1}" -f $declared.Count, ($declared -join ", "))
 
 # 1. The parse itself must be non-trivial, or every assertion below passes vacuously.
-Assert-That ($required.Count -ge 8) 'The script parse must find at least the eight known variables'
+# Six, and asserted EXACTLY rather than as a floor. A floor let 'eight' survive silently when two variables
+# left the contract; an exact count plus the per-name assertions below means any change to the contract
+# has to be made here deliberately.
+Assert-That ($required.Count -eq 6) 'The script parse must find exactly the six required variables'
+Assert-That ($required -notcontains 'IDENTITY_ENDPOINT') 'IDENTITY_ENDPOINT must not be required: the platform provides it'
+Assert-That ($required -notcontains 'IDENTITY_HEADER') 'IDENTITY_HEADER must not be required: the platform provides it'
 
 # 2. THE ASSERTION THIS FILE EXISTS FOR: nothing required may be missing from the template.
 foreach ($name in $required) {
