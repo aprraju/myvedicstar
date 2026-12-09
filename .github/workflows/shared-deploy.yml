@@ -55,6 +55,18 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      # Api#214: the migrator env contract test compares migrate.sh against the REAL Terraform map, which lives
+      # in the private myvedicstar-infra repo. A hand-copied fixture would be the drift being tested for, so the
+      # real file is checked out. Requires a token with read access to that repo (secret INFRA_REPO_TOKEN);
+      # without it the test fails loudly rather than skipping, because a silent skip is not a test.
+      - name: Check out the infrastructure repo (for the migrator env contract)
+        uses: actions/checkout@v4
+        with:
+          repository: aprraju/myvedicstar-infra
+          ref: main
+          token: ${{ secrets.INFRA_REPO_TOKEN }}
+          path: infra-repo
+          sparse-checkout: terraform/environments/prod
       - name: Test shared host
         run: dotnet test tests/MyVedicStar.Host.Tests.Integration/MyVedicStar.Host.Tests.Integration.csproj --configuration Release --logger trx --results-directory host-test-results
       - name: Verify deployment contract
@@ -71,6 +83,7 @@ jobs:
           # Api#214: the migrator must name WHICH step failed, and must never print a secret doing it.
           ./tests/deployment/MigratorStepProgress.Tests.ps1
           # Api#214: the job template must declare every variable migrate.sh requires - this drift went unseen for six days.
+          $env:MIGRATOR_ENV_TEMPLATE = './infra-repo/terraform/environments/prod/main.tf'
           ./tests/deployment/MigratorEnvContract.Tests.ps1
       - name: Verify combined publish
         run: dotnet publish src/MyVedicStar.API/MyVedicStar.API.csproj --configuration Release --no-restore --output combined-publish -p:UseAppHost=false
