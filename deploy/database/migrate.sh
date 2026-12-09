@@ -41,6 +41,11 @@ on_exit() {
     echo "migrate.sh: completed all steps (exit 0)"
     exit 0
   fi
+  # A missing sidecar is explained in its own message above; a reachability probe would add a line that is
+  # true and misleading, so it is skipped for that one cause.
+  if [ "${sidecar_missing:-0}" -eq 1 ]; then
+    exit "$status"
+  fi
   echo "---- migration step probe (on failure) ----"
   echo "  failed at step: $current_step"
   echo "  exit status:    $status"
@@ -68,6 +73,10 @@ echo "  [1/3] exchanging workload identity for a database token"
 # Present at runtime only when the container runs with a managed-identity sidecar. Their absence is not a
 # template bug, so it must not be reported as one: name the actual condition instead of exiting 2.
 if [ -z "${IDENTITY_ENDPOINT:-}" ] || [ -z "${IDENTITY_HEADER:-}" ]; then
+  # The explanation goes FIRST and the probe is suppressed: a database reachability line is irrelevant to a
+  # missing sidecar, and it is 'NOT reachable' every time this happens - a confidently-wrong detail of exactly
+  # the kind this issue exists to remove. The most important sentence must not be the last one.
+  sidecar_missing=1
   echo "migrate.sh: IDENTITY_ENDPOINT/IDENTITY_HEADER are not set - this container is not running with" >&2
   echo "  a managed-identity sidecar. The job needs a UserAssigned identity for the platform to provide them." >&2
   exit 3
