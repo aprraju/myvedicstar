@@ -104,5 +104,11 @@ $complete = Invoke-Migrate -Environment (New-CompleteEnvironment)
 Assert-That ($complete.ExitCode -ne 2) 'A complete environment passes the preflight'
 Assert-That ($complete.All -notmatch 'missing required environment variable') 'A complete environment reports no missing variable'
 
+# A preflight abort is its own complete diagnosis. The failure probe must NOT also run: a database
+# reachability line there would be true and irrelevant, the same noise removed from the sidecar case.
+# Pinned so nobody later 'fixes' the probe into firing on this path.
+Assert-That ($all.All -notmatch 'failed at step') 'A preflight abort must not print the failure probe header'
+Assert-That ($all.All -notmatch 'port 5432') 'A preflight abort must not print a database reachability line'
+
 if ($failed -gt 0) { throw "$failed preflight assertion(s) failed." }
 Write-Host 'Migrator startup preflight: all missing variables named on one line, each individually required, complete environment passes through.'
