@@ -43,6 +43,10 @@ on_exit() {
   fi
   # A missing sidecar is explained in its own message above; a reachability probe would add a line that is
   # true and misleading, so it is skipped for that one cause.
+  #                      ^ DECISION, not an accident: a PREFLIGHT abort (exit 2) never reaches the probe
+  #                        either, because the missing-variable line IS the whole diagnosis and a database
+  #                        reachability verdict there would be the same noise. Do not "fix" this by making
+  #                        the probe unconditional - add the case deliberately if that ever becomes wrong.
   if [ "${sidecar_missing:-0}" -eq 1 ]; then
     exit "$status"
   fi
