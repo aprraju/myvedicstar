@@ -62,13 +62,36 @@ BEGIN
 END
 $$;
 
+-- 3b. KUN-17 (api#57): KundaliReports.
+--     Named explicitly, not left to the loop above. GRANT ... ON ALL TABLES only covers tables that exist when it
+--     runs, and the loop's ALTER DEFAULT PRIVILEGES only covers tables a LATER migration creates. The alerts table
+--     proved that insufficient in the vedic-profiles outage: every test was green and the endpoint returned 500 on a
+--     permission error at runtime. An explicit grant that names the table cannot be missed by reading this script.
+DO $
+DECLARE
+  app_role text := current_setting('bootstrap.app_role');
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'myvedicstarkundali')
+     AND EXISTS (SELECT 1 FROM information_schema.tables
+                 WHERE table_schema = 'myvedicstarkundali' AND table_name = 'KundaliReports') THEN
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON myvedicstarkundali.%I TO %I', 'KundaliReports', app_role);
+  END IF;
+END
+$;
+
 -- 4. Schema-qualified DML re-grant for tables that exist BEFORE this script runs.
 --    The loop above also sets ALTER DEFAULT PRIVILEGES, which covers every table a later migration creates. That is
 --    insufficient in one case: a role that already existed was not covered by a default privilege set before the
 --    table was created, and GRANT ... ON ALL TABLES only sees tables that exist AT THE TIME IT RUNS. Re-running this
 --    grant after migrations therefore makes the app role's DML rights converge, whatever order the server was
 --    provisioned in. KUN-13's KundaliAlertPreferences table depends on this: without it the alerts endpoints return
---    500 with a permission error, which is exactly the failure the vedic-profiles outage produced.
+--    500 with a permission error, which is exactly the failure the vedic-profiles outage produced. KUN-15's
+--    KundaliInterpretations table (KUN-14, api#54) depends on it for the same reason: it is created by a later
+--    migration in myvedicstarkundali, and the interpretations read path queries it directly. An endpoint that
+--    returns 500 with a permission error after a clean deploy is this omission, and every test still passes.
+--
+--    KundaliAshtakootaComparisons table depends on it for the same reason: it is created by a later migration in
+--    myvedicstarkundali, and the GET comparisons route reads and writes it on every request.
 DO $$
 DECLARE
   s             text;
