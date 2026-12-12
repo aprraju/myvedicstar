@@ -567,6 +567,70 @@ namespace MyVedicStar.Kundali.Data.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MyVedicStar.Kundali.Data.KundaliVarshaphalEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Ayanamsa")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("ComputedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double?>("NatalSunSiderealLongitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("ReturnInstantUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("SourceRevision")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "ProfileId", "Year")
+                        .HasDatabaseName("IX_KundaliVarshaphal_UserProfileYear");
+
+                    b.HasIndex("UserId", "ProfileId", "SourceRevision", "Year")
+                        .IsUnique()
+                        .HasDatabaseName("UX_KundaliVarshaphal_UserProfileRevisionYear");
+
+                    b.ToTable("KundaliVarshaphal", "myvedicstarkundali", t =>
+                        {
+                            t.HasCheckConstraint("CK_KundaliVarshaphal_Instant", "(\"Status\" = 'ready' AND \"ReturnInstantUtc\" IS NOT NULL) OR (\"Status\" <> 'ready' AND \"ReturnInstantUtc\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_KundaliVarshaphal_Reason", "\"Reason\" IS NULL OR \"Reason\" IN ('natal-sun-unavailable', 'solar-return-not-found', 'not-enabled')");
+
+                            t.HasCheckConstraint("CK_KundaliVarshaphal_Reason_Status", "(\"Status\" = 'ready' AND \"Reason\" IS NULL) OR (\"Status\" <> 'ready' AND \"Reason\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_KundaliVarshaphal_SourceRevision", "\"SourceRevision\" > 0");
+
+                            t.HasCheckConstraint("CK_KundaliVarshaphal_Status", "\"Status\" IN ('ready', 'withheld', 'not-evaluated')");
+
+                            t.HasCheckConstraint("CK_KundaliVarshaphal_Year", "\"Year\" BETWEEN 1 AND 9999");
+                        });
+                });
+
             modelBuilder.Entity("MyVedicStar.Kundali.Data.KundaliAggregateEntity", b =>
                 {
                     b.HasOne("MyVedicStar.Kundali.Data.AccountReference", null)
@@ -640,6 +704,15 @@ namespace MyVedicStar.Kundali.Data.Persistence.Migrations
                 });
 
             modelBuilder.Entity("MyVedicStar.Kundali.Data.KundaliResultRevisionEntity", b =>
+                {
+                    b.HasOne("MyVedicStar.Kundali.Data.AccountReference", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MyVedicStar.Kundali.Data.KundaliVarshaphalEntity", b =>
                 {
                     b.HasOne("MyVedicStar.Kundali.Data.AccountReference", null)
                         .WithMany()

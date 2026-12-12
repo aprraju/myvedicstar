@@ -79,6 +79,22 @@ BEGIN
 END
 $;
 
+-- 3c. api#210: KundaliVarshaphal.
+--     Named explicitly for the same reason as KundaliReports above: GRANT ... ON ALL TABLES only covers tables that
+--     exist when it runs, and the loop's ALTER DEFAULT PRIVILEGES only covers tables a LATER migration creates. An
+--     explicit grant naming the table cannot be missed by reading this script.
+DO $
+DECLARE
+  app_role text := current_setting('bootstrap.app_role');
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'myvedicstarkundali')
+     AND EXISTS (SELECT 1 FROM information_schema.tables
+                 WHERE table_schema = 'myvedicstarkundali' AND table_name = 'KundaliVarshaphal') THEN
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON myvedicstarkundali.%I TO %I', 'KundaliVarshaphal', app_role);
+  END IF;
+END
+$;
+
 -- 4. Schema-qualified DML re-grant for tables that exist BEFORE this script runs.
 --    The loop above also sets ALTER DEFAULT PRIVILEGES, which covers every table a later migration creates. That is
 --    insufficient in one case: a role that already existed was not covered by a default privilege set before the

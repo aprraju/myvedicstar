@@ -152,4 +152,69 @@ public static class KundaliVarshaphalReasons
     /// <summary>The calculation engine produces no annual (solar-return) chart, so no annual facts exist to
     /// interpret.</summary>
     public const string EngineHasNoAnnualChart = "engine-has-no-annual-chart";
+
+    /// <summary>api#210: no natal sidereal solar longitude is available, so there is no return to find.</summary>
+    public const string NatalSunUnavailable = "natal-sun-unavailable";
+
+    /// <summary>api#210: the solar-return search found no crossing inside the requested calendar year.</summary>
+    public const string SolarReturnNotFound = "solar-return-not-found";
+
+    /// <summary>api#210: the annual chart is not enabled for this profile.</summary>
+    public const string NotEnabled = "not-enabled";
+
+    public static readonly IReadOnlyList<string> All =
+        [EngineHasNoAnnualChart, NatalSunUnavailable, SolarReturnNotFound, NotEnabled];
+}
+
+/// <summary>
+/// api#210: the status of one stored Varshaphal (annual chart) for a profile and year.
+/// </summary>
+/// <remarks>
+/// A closed set, and <c>Withheld</c> is deliberately distinct from <c>NotEvaluated</c>: the owner ruling requires that
+/// "we computed this and are not publishing it" never serialises the same way as "we never assessed it". A client that
+/// cannot tell those apart shows an empty annual chart where it should show a refusal, which is the exact failure the
+/// original NotAvailable path existed to prevent.
+/// </remarks>
+public static class KundaliVarshaphalStatuses
+{
+    /// <summary>The annual chart was computed and is published for this year.</summary>
+    public const string Ready = "ready";
+
+    /// <summary>The chart was computed, but publication is withheld (a refused claim or a capability boundary). The row
+    /// carries a reason; nothing is fabricated in its place.</summary>
+    public const string Withheld = "withheld";
+
+    /// <summary>Nothing was assessed for this year: a required input or the engine was absent.</summary>
+    public const string NotEvaluated = "not-evaluated";
+
+    public static readonly IReadOnlyList<string> All = [Ready, Withheld, NotEvaluated];
+
+    public static bool IsKnown(string? status) =>
+        status is not null && All.Contains(status, StringComparer.Ordinal);
+}
+
+/// <summary>
+/// api#210: one stored Varshaphal. Persisted per (profile, sourceRevision, year) and read back rather than recomputed,
+/// per the owner ruling.
+/// </summary>
+/// <remarks>
+/// <para><c>Year</c> is the calendar year the solar return was sought in - the owner fixed the return type as
+/// calendar-year, not a rolling 365-day window.</para>
+/// <para><c>ReturnInstantUtc</c> is null exactly when the row is not <c>ready</c>; there is no placeholder instant, for
+/// the same reason there is no placeholder text anywhere else in this contract.</para>
+/// </remarks>
+public sealed record KundaliVarshaphal(
+    Guid ProfileId,
+    long SourceRevision,
+    int Year,
+    string Status,
+    string? Reason,
+    DateTimeOffset? ReturnInstantUtc,
+    double? NatalSunSiderealLongitude,
+    string? Ayanamsa,
+    DateTimeOffset ComputedAtUtc,
+    Guid Id)
+{
+    /// <summary>A row the client may render as an annual chart.</summary>
+    public bool IsPublishable => Status == KundaliVarshaphalStatuses.Ready && ReturnInstantUtc is not null;
 }
