@@ -115,27 +115,53 @@ public sealed record KundaliShortReportPlan(
     /// rather than a selection rule.
     /// </remarks>
     public static KundaliShortReportPlan For(KundaliReportRequest request, Guid accountId, Guid profileId,
-        long sourceRevision, DateTimeOffset requestedAtUtc)
+        long sourceRevision, DateTimeOffset requestedAtUtc) =>
+        ForVariant(KundaliReportVariants.Short, request, accountId, profileId, sourceRevision, requestedAtUtc);
+
+    /// <summary>
+    /// The plan for any variant, over that variant's own contracted section set.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Why this is one implementation and not two.</b> The contract says short and detailed differ in <i>how much of a
+    /// section</i> is rendered, never in <i>which sections exist</i> (KundaliContracts.cs:133). The section SET differs by
+    /// variant and is already data (<see cref="KundaliReportSections.For"/>); the selection rule - intersect with the
+    /// request, in contract order, and state every unrendered published section with a reason - is identical. Writing
+    /// it twice is how the two variants would drift into disagreeing about withholding.
+    /// </para>
+    /// <para>
+    /// <b>The withheld reason is variant-specific and derived, not fixed.</b> A short report's withholding is advice to
+    /// ask for the detailed one; a detailed report's withholding is a limitation of the detailed variant itself, and
+    /// telling that caller to "request the detailed report" would be an instruction they have already followed.
+    /// </para>
+    /// </remarks>
+    public static KundaliShortReportPlan ForVariant(string variant, KundaliReportRequest request, Guid accountId,
+        Guid profileId, long sourceRevision, DateTimeOffset requestedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var shortSet = KundaliReportSections.Short;
+        var variantSet = KundaliReportSections.For(variant);
 
+        // An unknown variant has no contracted set, so it can select nothing. Returning a plan with no sections lets the
+        // renderer report `section-unsupported` rather than this factory inventing a renderable default for a variant the
+        // contract does not define.
         // Intersection in CONTRACT order, so two identical requests produce identical plans regardless of request order.
-        var rendered = shortSet
+        var rendered = variantSet
             .Where(section => request.Sections.Contains(section, StringComparer.Ordinal))
             .ToArray();
 
         // Every published section this variant does not render, stated with a reason rather than left to be inferred.
         var withheld = KundaliSections.All
-            .Where(section => !shortSet.Contains(section, StringComparer.Ordinal))
+            .Where(section => !variantSet.Contains(section, StringComparer.Ordinal))
             .Select(section => new KundaliReportFailure(section,
                 KundaliReportFailureCodes.SectionUnsupported,
-                "Not rendered by the short variant; request the detailed report for this section."))
+                variant == KundaliReportVariants.Short
+                    ? "Not rendered by the short variant; request the detailed report for this section."
+                    : $"Not rendered by the {variant} variant; this section is outside what any published variant renders."))
             .ToArray();
 
         return new KundaliShortReportPlan(accountId, profileId, sourceRevision,
-            Variant: KundaliReportVariants.Short,
+            Variant: variant,
             Sections: rendered,
             WithheldSections: withheld,
             EmptySections: [],

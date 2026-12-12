@@ -44,7 +44,21 @@ public static class KundaliBusinessRegistration
         // renderer reports renderer-unavailable rather than producing a report that will never settle. Composition
         // replaces them; neither fallback can fabricate a document.
         services.TryAddScoped<IKundaliReportStore, UnconfiguredReportStore>();
-        services.TryAddScoped<IKundaliReportRenderer, UnconfiguredReportRenderer>();
+
+        // Both variant renderers are always constructed, and the dispatcher routes by the request's variant. Registering
+        // one of them by variant instead would let a host omit the detailed renderer and fall through to the short one,
+        // so a caller asking for detailed would receive a short document that looks complete (api#57).
+        // The byte seam itself must be registered, or neither renderer can be constructed and the report route fails
+        // with a DI error instead of reporting renderer-unavailable. NoByteProducer inherits the refusal.
+        services.TryAddScoped<KundaliReportPdfBytes, NoByteProducer>();
+        services.TryAddScoped<KundaliShortReportRenderer>();
+        services.TryAddScoped<KundaliDetailedReportRenderer>();
+        services.TryAddScoped<IKundaliReportRenderer, KundaliVariantReportRenderer>();
+
+        // The refusal default stays registered as well: with no byte producer both renderers report IsAvailable false,
+        // and this composition is what makes that fact reachable. UnconfiguredReportRenderer remains the fallback for a
+        // host that replaces this block wholesale.
+        services.TryAddScoped<UnconfiguredReportRenderer>();
         return services;
     }
 }
