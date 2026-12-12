@@ -70,6 +70,26 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
     public AstronomyCapabilityReport GetCapabilities() => AstronomyCapabilities.Report();
 
     /// <summary>
+    /// Tropical longitude of one body at a Julian Day UT, mean equinox of date - the shape the product's
+    /// <c>IEphemeris</c> port needs (FR-06, AST-12 #77).
+    /// </summary>
+    /// <remarks>
+    /// This adds no second calculation route: it asks the same FR-02 planetary surface that AST-02 delivered
+    /// (<see cref="GetPlanetaryPosition"/>), so when those numerics arrive the port changes with them. A body the
+    /// engine does not support raises <see cref="AstronomyNotSupportedException"/> through that call; nothing is
+    /// approximated or substituted (D1).
+    /// </remarks>
+    public double GetTropicalLongitude(CelestialBody body, double julianDayUt)
+    {
+        var position = GetPlanetaryPosition(
+            PlanetaryRequest.Create(body, PositionCenter.Geocentric, PositionConvention.Apparent,
+                ZodiacConvention.Tropical, NodeConvention.Mean),
+            new JulianDayUt(julianDayUt));
+        return position.LongitudeDegrees;
+    }
+
+
+    /// <summary>
     /// Provenance for a result. The toolkit version is the one the image reports; when the host reports nothing this
     /// returns null rather than a constant, so the FR-08 inventory claim stays falsifiable (architect note 2).
     /// </summary>
@@ -128,8 +148,17 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
     {
         try
         {
-            SpiceNative.unload_c(string.Empty);
-            return true;
+            // Probe with a call that CANNOT abort. The previous probe called unload_c("") - an empty kernel name - which
+            // CSPICE treats as a SPICE(EMPTYSTRING) error and, with the default error action, terminates the process.
+            // Measured: a correctly built libcspice.so made the test host crash on the very call meant to detect it.
+            // A availability probe must never be able to kill the host it is probing.
+            //
+            // tkvrsn_c("TOOLKIT") returns the toolkit version string and takes no state and no file name, so a missing
+            // library raises DllNotFoundException here instead of a native abort.
+            // Pointer, not string: see the marshalling note in SpiceNative. Reading it is enough to prove the library
+            // loaded and exported the symbol; nothing is freed because CSPICE owns the buffer.
+            var version = System.Runtime.InteropServices.Marshal.PtrToStringUTF8(SpiceNative.tkvrsn_c("TOOLKIT"));
+            return !string.IsNullOrEmpty(version);
         }
         catch (DllNotFoundException) { return false; }
         catch (EntryPointNotFoundException) { return false; }

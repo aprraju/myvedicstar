@@ -14,6 +14,12 @@
     <ProjectReference Include="../MyVedicStar.Settings.Business/MyVedicStar.Settings.Business.csproj" />
     <PackageReference Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.6.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.12" />
+    <!-- Transitive floor, not a used API. JwtBearer 10.0.12 -> Microsoft.IdentityModel.Tokens 8.19.2 ->
+         Microsoft.Bcl.Cryptography 10.0.2, which sits inside CVE-2026-128145 (vulnerable >= 10.0.0, <= 10.0.15).
+         NuGet treats NU1903 as an error here (TreatWarningsAsErrors), so restore failed for every project that
+         reaches this chain. 10.0.16 is the first patched release. A direct reference is the supported way to
+         lift a transitive dependency. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="MyVedicStar.ApiProtection" Version="1.5.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />
