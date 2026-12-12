@@ -17,8 +17,12 @@ $ErrorActionPreference = 'Stop'
 $scriptPath = Join-Path $PSScriptRoot '../../deploy/database/migrate.sh'
 if (-not (Test-Path $scriptPath)) { throw "migrate.sh not found at '$scriptPath'." }
 
+# SIX, not eight. IDENTITY_ENDPOINT and IDENTITY_HEADER left the required contract because the Container
+# Apps managed-identity sidecar supplies them at runtime and their port is undocumented - requiring them
+# aborted on values the platform was always going to provide. They are still READ where used; a missing pair
+# now produces a named 'not running with a managed-identity sidecar' message, not a preflight exit 2.
 $requiredVars = @(
-    'AZURE_CLIENT_ID', 'IDENTITY_ENDPOINT', 'IDENTITY_HEADER',
+    'AZURE_CLIENT_ID',
     'Database__Host', 'Database__Name', 'Database__Username',
     'Database__AppRoleName', 'Database__AppRoleObjectId'
 )
@@ -82,15 +86,15 @@ foreach ($name in $requiredVars) {
     Assert-That ($one.ExitCode -eq 2) "Omitting $name alone exits 2"
     Assert-That ($names.Count -eq 1 -and $names[0] -match [regex]::Escape($name)) "Omitting $name alone names exactly that variable"
     # And names NOTHING ELSE: a preflight that lists every variable every time conveys no information.
-    Assert-That ($names[0] -notmatch 'IDENTITY_HEADER' -or $name -eq 'IDENTITY_HEADER') "Omitting $name does not report unrelated variables"
+    Assert-That ($names[0] -notmatch 'Database__Host' -or $name -eq 'Database__Host') "Omitting $name does not report unrelated variables"
 }
 
 # 3. A PARTIAL list, which is the case the per-variable checks never handled: with :?Required the script died on
 #    the first gap, so a job missing two variables reported one and looked fixed on the next run.
-$two = Invoke-Migrate -Environment (New-CompleteEnvironment -Omit @('Database__AppRoleName', 'IDENTITY_HEADER'))
+$two = Invoke-Migrate -Environment (New-CompleteEnvironment -Omit @('Database__AppRoleName', 'Database__Username'))
 $line = @($two.Stderr -split "`n" | Where-Object { $_ -match 'missing required environment variable' })[0]
 Assert-That ($two.ExitCode -eq 2) 'Two missing variables exits 2'
-Assert-That ($line -match 'Database__AppRoleName' -and $line -match 'IDENTITY_HEADER') 'Both missing variables are named together'
+Assert-That ($line -match 'Database__AppRoleName' -and $line -match 'Database__Username') 'Both missing variables are named together'
 Assert-That ($line -notmatch 'AZURE_CLIENT_ID') 'Present variables are not reported as missing'
 
 # 4. A COMPLETE environment must pass the preflight and fail LATER, on something that is not the preflight. This
@@ -99,6 +103,12 @@ Assert-That ($line -notmatch 'AZURE_CLIENT_ID') 'Present variables are not repor
 $complete = Invoke-Migrate -Environment (New-CompleteEnvironment)
 Assert-That ($complete.ExitCode -ne 2) 'A complete environment passes the preflight'
 Assert-That ($complete.All -notmatch 'missing required environment variable') 'A complete environment reports no missing variable'
+
+# A preflight abort is its own complete diagnosis. The failure probe must NOT also run: a database
+# reachability line there would be true and irrelevant, the same noise removed from the sidecar case.
+# Pinned so nobody later 'fixes' the probe into firing on this path.
+Assert-That ($all.All -notmatch 'failed at step') 'A preflight abort must not print the failure probe header'
+Assert-That ($all.All -notmatch 'port 5432') 'A preflight abort must not print a database reachability line'
 
 if ($failed -gt 0) { throw "$failed preflight assertion(s) failed." }
 Write-Host 'Migrator startup preflight: all missing variables named on one line, each individually required, complete environment passes through.'

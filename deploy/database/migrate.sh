@@ -4,7 +4,11 @@ set -eu
 # STATUS. No token, password, header or env VALUE is ever emitted - the LEAK-CANARY test enforces that.
 
 missing_vars=""
-for var in AZURE_CLIENT_ID IDENTITY_ENDPOINT IDENTITY_HEADER Database__Host Database__Name \
+# SIX required names. IDENTITY_ENDPOINT and IDENTITY_HEADER are NOT here: the Container Apps
+# managed-identity sidecar provides them at runtime, and their port is undocumented - so requiring them meant
+# aborting on a value the platform was always going to supply, and declaring them would have overridden the
+# real value with a guess. They are READ where used (below), not required here.
+for var in AZURE_CLIENT_ID Database__Host Database__Name \
            Database__Username Database__AppRoleName Database__AppRoleObjectId; do
   eval "value=\${$var:-}"
   if [ -z "$value" ]; then
@@ -16,8 +20,6 @@ if [ -n "$missing_vars" ]; then
   exit 2
 fi
 : "${AZURE_CLIENT_ID:?Required}"
-: "${IDENTITY_ENDPOINT:?Required}"
-: "${IDENTITY_HEADER:?Required}"
 : "${Database__Host:?Required}"
 : "${Database__Name:?Required}"
 : "${Database__Username:?Required}"
@@ -38,6 +40,15 @@ on_exit() {
   if [ "$status" -eq 0 ]; then
     echo "migrate.sh: completed all steps (exit 0)"
     exit 0
+  fi
+  # A missing sidecar is explained in its own message above; a reachability probe would add a line that is
+  # true and misleading, so it is skipped for that one cause.
+  #                      ^ DECISION, not an accident: a PREFLIGHT abort (exit 2) never reaches the probe
+  #                        either, because the missing-variable line IS the whole diagnosis and a database
+  #                        reachability verdict there would be the same noise. Do not "fix" this by making
+  #                        the probe unconditional - add the case deliberately if that ever becomes wrong.
+  if [ "${sidecar_missing:-0}" -eq 1 ]; then
+    exit "$status"
   fi
   echo "---- migration step probe (on failure) ----"
   echo "  failed at step: $current_step"
@@ -63,6 +74,17 @@ current_step='entra-token-exchange'
 echo "  [1/3] exchanging workload identity for a database token"
 # The curl binary is overridable ONLY so the test can install a stub without fighting PATH lookup. It defaults
 # to the real curl, so production behaviour is unchanged; nothing about the token flow differs.
+# Present at runtime only when the container runs with a managed-identity sidecar. Their absence is not a
+# template bug, so it must not be reported as one: name the actual condition instead of exiting 2.
+if [ -z "${IDENTITY_ENDPOINT:-}" ] || [ -z "${IDENTITY_HEADER:-}" ]; then
+  # The explanation goes FIRST and the probe is suppressed: a database reachability line is irrelevant to a
+  # missing sidecar, and it is 'NOT reachable' every time this happens - a confidently-wrong detail of exactly
+  # the kind this issue exists to remove. The most important sentence must not be the last one.
+  sidecar_missing=1
+  echo "migrate.sh: IDENTITY_ENDPOINT/IDENTITY_HEADER are not set - this container is not running with" >&2
+  echo "  a managed-identity sidecar. The job needs a UserAssigned identity for the platform to provide them." >&2
+  exit 3
+fi
 curl_bin=${MIGRATE_CURL:-curl}
 PGPASSWORD=$("$curl_bin" --fail --silent --show-error --get "$IDENTITY_ENDPOINT" \
   --data-urlencode 'resource=https://ossrdbms-aad.database.windows.net' \
