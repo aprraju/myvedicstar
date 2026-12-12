@@ -24,6 +24,7 @@ namespace MyVedicStar.Kundali.Business;
 /// </remarks>
 public abstract class KundaliReportPdfBytes
 {
+
     /// <summary>
     /// True when a real byte producer is configured. False makes the renderer report `renderer-unavailable`, which is a
     /// fact the caller can act on rather than a document that never arrives.
@@ -41,6 +42,24 @@ public abstract class KundaliReportPdfBytes
             + "unspecified and the licence review is not done. Implementing this seam is the whole of the remaining work, "
             + "and the plan handed to it is the complete description of the document to produce.");
 }
+
+/// <summary>
+/// The default byte-seam implementation: a host with no PDF producer registered.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Registered, not merely inherited.</b> Both variant renderers take <see cref="KundaliReportPdfBytes"/> as a
+/// constructor dependency, so a host that registers a renderer without registering the seam fails to <i>construct</i> it -
+/// a DI error at the report route rather than the honest <c>renderer-unavailable</c> the port exists to report. This type
+/// is that registration: it inherits the refusing <see cref="KundaliReportPdfBytes.CanProduceBytes"/> and
+/// <see cref="KundaliReportPdfBytes.ProduceAsync"/>, so registering it changes nothing about behaviour and everything
+/// about whether the renderers can be built at all.
+/// </para>
+/// <para>
+/// A real producer replaces this registration; it does not subclass it.
+/// </para>
+/// </remarks>
+public sealed class NoByteProducer : KundaliReportPdfBytes;
 
 /// <summary>
 /// Raised when the byte seam is reached with no producer behind it. Named so a test asserts the refusal specifically
