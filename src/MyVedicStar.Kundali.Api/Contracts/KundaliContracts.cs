@@ -94,6 +94,54 @@ public sealed record KundaliPreferencesResponse(string ChartStyle, long Revision
 /// <summary>Replace payload carries the revision required for optimistic concurrency.</summary>
 public sealed record SaveKundaliPreferencesRequest(string ChartStyle, long Revision);
 
+/// <summary>KUN-14 interpretations response (api#54). Mirrors the shared section one field per field so the wire shape
+/// cannot drift from the business contract.</summary>
+public sealed record KundaliInterpretationsResponse(
+    long SourceRevision,
+    string PromptVersion,
+    string ModelProvenance,
+    string Locale,
+    string InterpretationLabel,
+    IReadOnlyList<KundaliInterpretationResponse> Sections,
+    IReadOnlyList<KundaliUnsupportedResponse> Unsupported)
+{
+    public static KundaliInterpretationsResponse From(MyVedicStar.Kundali.Shared.KundaliInterpretationsSection value) =>
+        new(value.SourceRevision, value.PromptVersion, value.ModelProvenance, value.Locale, value.InterpretationLabel,
+            value.Sections.Select(KundaliInterpretationResponse.From).ToArray(),
+            value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray());
+}
+
+/// <summary>One domain: its status, its reason, and the factors the text rests on. <c>text</c> is null unless
+/// <c>status</c> is <c>ready</c>.</summary>
+public sealed record KundaliInterpretationResponse(
+    string Domain,
+    string Status,
+    string? Text,
+    IReadOnlyList<KundaliInterpretationFactorResponse> Factors,
+    string? Reason,
+    IReadOnlyList<string> UnknownFactorReferences)
+{
+    public static KundaliInterpretationResponse From(MyVedicStar.Kundali.Shared.KundaliInterpretationEntry value) =>
+        new(value.Domain, value.Status, value.Text,
+            value.Factors.Select(KundaliInterpretationFactorResponse.From).ToArray(),
+            value.Reason,
+            value.UnknownFactorReferences.ToArray());
+}
+
+/// <summary>One citable fact, by stable id.</summary>
+public sealed record KundaliInterpretationFactorResponse(string Id, string Description)
+{
+    public static KundaliInterpretationFactorResponse From(MyVedicStar.Kundali.Shared.KundaliInterpretationFactor value) =>
+        new(value.Id, value.Description);
+}
+
+/// <summary>KUN-14 varshaphal: the only shape the engine supports, which is not-available.</summary>
+public sealed record KundaliVarshaphalResponse(bool Available, string Reason)
+{
+    public static KundaliVarshaphalResponse From(MyVedicStar.Kundali.Shared.KundaliVarshaphalSection value) =>
+        new(value.Available, value.Reason);
+}
+
 /// <summary>The published capability boundary (ADR-0016 section 3), returned as data.</summary>
 public sealed record KundaliCapabilitiesResponse(
     int[] SupportedDivisionalCharts,
@@ -273,6 +321,69 @@ public sealed record KundaliAshtakavargaResponse(
         value.Sarva.ToArray(),
         KundaliAshtakavargaTotalsResponse.From(value.Totals),
         value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray());
+}
+
+/// <summary>
+/// KUN-15 comparison response. Mirrors the shared contract with no reshaping, so the UI receives exactly what the
+/// business layer decided - in particular the scored/indeterminate discriminator, which a DTO rewrite could silently
+/// flatten into a nullable number.
+/// </summary>
+/// <remarks>
+/// There is no threshold, verdict or "match" field. That is a contract decision, not an omission: the owner has left
+/// the minimum acceptable-match score open, so the API reports a score and declines to judge it.
+/// </remarks>
+public sealed record KundaliAshtakootaComparisonResponse(
+    string PairKey,
+    KundaliComparisonSideResponse ProfileA,
+    KundaliComparisonSideResponse ProfileB,
+    IReadOnlyList<KundaliAshtakootaCategoryResponse> Categories,
+    int Total,
+    int ScoredMaximum,
+    int Maximum,
+    string Certainty,
+    KundaliManglikComparisonResponse Manglik,
+    string RulesVersion)
+{
+    public static KundaliAshtakootaComparisonResponse From(
+        MyVedicStar.Kundali.Shared.KundaliAshtakootaComparison value) => new(
+        value.PairKey,
+        KundaliComparisonSideResponse.From(value.ProfileA),
+        KundaliComparisonSideResponse.From(value.ProfileB),
+        value.Categories.Select(KundaliAshtakootaCategoryResponse.From).ToArray(),
+        value.Total,
+        value.ScoredMaximum,
+        value.Maximum,
+        value.Certainty,
+        KundaliManglikComparisonResponse.From(value.Manglik),
+        value.RulesVersion);
+}
+
+public sealed record KundaliComparisonSideResponse(Guid ProfileId, long Revision)
+{
+    public static KundaliComparisonSideResponse From(MyVedicStar.Kundali.Shared.KundaliComparisonSide value) =>
+        new(value.ProfileId, value.Revision);
+}
+
+/// <summary>One koota. <c>Score</c> null means indeterminate and <c>Reason</c> then says why; both are never set.</summary>
+public sealed record KundaliAshtakootaCategoryResponse(
+    string Code,
+    string Name,
+    int Maximum,
+    int? Score,
+    string? Reason,
+    string? Side,
+    string Note)
+{
+    public static KundaliAshtakootaCategoryResponse From(
+        MyVedicStar.Kundali.Shared.KundaliAshtakootaCategory value) =>
+        new(value.Code, value.Name, value.Maximum, value.Score, value.Reason, value.Side, value.Note);
+}
+
+public sealed record KundaliManglikComparisonResponse(string StatusA, string StatusB, string Note)
+{
+    public static KundaliManglikComparisonResponse From(
+        MyVedicStar.Kundali.Shared.KundaliManglikComparison value) =>
+        new(value.StatusA, value.StatusB, value.Note);
 }
 
 public sealed record KundaliAshtakavargaTotalsResponse(
@@ -588,15 +699,13 @@ public sealed record KundaliReportResponse(
         value.Failures.Select(KundaliReportFailureResponse.From).ToArray());
 }
 
-/// <summary>Where a generation failure happened and what happened. The pair is the contract; the reason string is
-/// open, so an unrecognised reason still renders with its path instead of collapsing to silence.</summary>
-public sealed record KundaliReportFailureResponse(string Path, string Reason)
+/// <summary>Where a generation failure happened and what happened. `Code` is from the closed
+/// `KundaliReportFailureCodes` set so a client can translate it; `Detail` is diagnostic text that is never
+/// rendered to a user.</summary>
+public sealed record KundaliReportFailureResponse(string Section, string Code, string? Detail)
 {
     public static KundaliReportFailureResponse From(MyVedicStar.Kundali.Shared.KundaliReportFailure value) =>
-        new(value.Path, value.Reason);
-
-
-
+        new(value.Section, value.Code, value.Detail);
 }
 
 /// <summary>KUN-16 remedies (api#128). Every item is bound to the finding it addresses, with that finding's status.
