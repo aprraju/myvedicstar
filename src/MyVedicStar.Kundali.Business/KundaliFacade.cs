@@ -10,11 +10,19 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
     KundaliValidator validator, KundaliEngineVersions versions, IKundaliAstronomyMetadataReader metadataReader,
     IKundaliCalculationEngine calculationEngine, IKundaliDivisionalMapper divisionalMapper,
     IKundaliDignityRules dignityRules, IKundaliAshtakavargaRules ashtakavargaRules,
+    IKundaliAshtakootaRules ashtakootaRules,
     IKundaliShadbalaRules shadbalaRules,
     IKundaliYogaRules yogaRules,
+    IKundaliInterpretationNarrator interpreter,
     TimeProvider clock,
-    IKundaliResultCache cache) : IKundaliFacade
+    IKundaliResultCache cache,
+    IKundaliReportStore reportStore,
+    IKundaliReportRenderer reportRenderer) : IKundaliFacade
 {
+    /// <summary>How long a finished report remains downloadable. MaxValue means "until the profile is deleted", the
+    /// approved default; the download lease still caps each URL at its issue window.</summary>
+    private static readonly DateTimeOffset ReportLifetime = DateTimeOffset.MaxValue;
+
     public async Task<KundaliView> GetAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token)
     {
         var accountId = await profiles.GetRegisteredAccountIdAsync(user, token);
@@ -262,6 +270,66 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
 
         // An unrecognised sign name is a contract defect, not data: the engine and the shared vocabulary must agree.
         throw new ArgumentOutOfRangeException(nameof(sign), sign, "Unrecognised sign name from the calculation engine.");
+    }
+
+    /// <summary>
+    /// KUN-14 interpretations for one domain (api#54). Every domain in the closed set is returned with its own status
+    /// and reason: the requested one is narrated, the rest carry their own reason for not being narrated in this
+    /// response. A refusal to narrate never removes the domain from the payload.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Only published positions become factors.</b> A graha the engine withheld contributes nothing, so a domain
+    /// with no factors is reported <c>not-evaluated</c> with <c>input-missing</c> - "we did not have the inputs" - rather
+    /// than being narrated from a partial chart or withheld as if the product had declined.</para>
+    /// <para><b>Not-requested is not withheld.</b> A domain that was not asked for in this call is reported with the
+    /// <c>not-requested</c> reason under <c>not-evaluated</c>, because saying "withheld" about a domain nobody asked for
+    /// would invent an assessment that never happened.</para>
+    /// </remarks>
+    public async Task<KundaliInterpretationsSection> GetInterpretationsAsync(ClaimsPrincipal user, Guid profileId,
+        string? domain, CancellationToken token)
+    {
+        // An ABSENT domain means "no filter": every domain in the closed set is returned, un-narrated, with its own
+        // reason. A domain that IS supplied but is not in the closed set is a 400 - the two cases are deliberately not
+        // collapsed, because treating absent as unknown would break the plain route.
+        var domainSupplied = !string.IsNullOrWhiteSpace(domain);
+        if (domainSupplied && !KundaliInterpretationDomains.IsKnown(domain))
+            throw new ValidationException(KundaliErrors.InvalidInterpretationDomain);
+
+        var display = await ReadOwnedDisplayAsync(user, profileId, token);
+        var snapshot = await ReadOwnedSnapshotAsync(user, profileId, token);
+        var metadata = await metadataReader.GetAsync(user, token);
+
+        var engine = calculationEngine.Calculate(new KundaliEngineInput(
+            display.BirthDate, display.BirthTimeMode, display.BirthTime, display.Latitude, display.Longitude,
+            display.TimezoneId, metadata.Ayanamsa));
+
+        var published = (engine.GrahaPositions ?? [])
+            .Where(position => position.SiderealLongitude.HasValue && position.Sign is not null)
+            .Select(position => (position.Graha, position.Sign))
+            .ToArray();
+
+        var verdicts = new Dictionary<string, InterpretationVerdict>(StringComparer.Ordinal);
+        if (domainSupplied)
+        {
+            var factors = InterpretationFactors.For(domain!, published);
+            verdicts[domain!] = factors.Count == 0
+                ? InterpretationRule.NotEvaluated(domain!, KundaliInterpretationReasons.InputMissing)
+                : await interpreter.NarrateAsync(domain!, "en", snapshot.ProfileRevision, factors, token);
+        }
+
+        // Domains not narrated in this response say so individually; "not requested" is not "withheld", which would
+        // claim an assessment that never happened.
+        var missing = KundaliInterpretationDomains.All
+            .Where(other => !verdicts.ContainsKey(other))
+            .ToDictionary(other => other, _ => KundaliInterpretationReasons.NotRequested, StringComparer.Ordinal);
+
+        return InterpretationSection.Compose(
+            snapshot.ProfileRevision,
+            "en",
+            interpreter.PromptVersion,
+            interpreter.Fingerprint,
+            verdicts,
+            missing);
     }
 
     public KundaliCapabilityReport GetCapabilities() => KundaliCapabilities.Report();
@@ -724,6 +792,178 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
     private static void AddUnsupported(List<KundaliUnsupportedField> target, string path, string reason) =>
         target.Add(new KundaliUnsupportedField(path, reason));
 
+    /// <summary>
+    /// KUN-15: compares two owned profiles with Ashtakoota.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Order independence is proved, not assumed.</b> <paramref name="profileIdA"/> and
+    /// <paramref name="profileIdB"/> are sorted ordinally into a canonical pair BEFORE anything is computed, so A-to-B
+    /// and B-to-A produce the same pairKey, the same stored row and the same scores. Sorting at the edge is what makes
+    /// the cache identity a function of the pair rather than of the request.</para>
+    /// <para><b>Ownership is read per side.</b> Each profile is read as the authenticated principal, so a foreign id
+    /// fails identically to a missing one. Neither id is trusted from the path, and no owner id is accepted from the
+    /// client.</para>
+    /// <para><b>The threshold is absent.</b> This returns a score and never a verdict. See
+    /// <see cref="KundaliAshtakootaComparison"/> - the shape has no field a "match" judgement could occupy, which is a
+    /// stronger guarantee than an unwritten convention.</para>
+    /// </remarks>
+    public async Task<KundaliAshtakootaComparison> CompareAsync(ClaimsPrincipal user, Guid profileIdA,
+        Guid profileIdB, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        if (profileIdA == profileIdB)
+            throw new ValidationException(KundaliComparisonErrorCodes.SameProfile);
+
+        var accountId = await profiles.GetRegisteredAccountIdAsync(user, token);
+
+        // Canonical order first: everything downstream - pairKey, storage, the response's A/B labelling - depends on
+        // this, so it happens before a single profile read.
+        var (firstId, secondId) = profileIdA.CompareTo(profileIdB) <= 0
+            ? (profileIdA, profileIdB)
+            : (profileIdB, profileIdA);
+
+        var first = await ReadOwnedSnapshotAsync(user, firstId, token);
+        var second = await ReadOwnedSnapshotAsync(user, secondId, token);
+        var metadata = await metadataReader.GetAsync(user, token);
+
+        var pairKey = PairKey(firstId, secondId);
+
+        var cached = await repository.GetComparisonAsync(accountId, pairKey, first.ProfileRevision,
+            second.ProfileRevision, AshtakootaRulesVersion, token);
+        if (cached is not null)
+            return Deserialize(cached.PayloadJson);
+
+        var sideA = MoonSideOf(first, metadata.Ayanamsa);
+        var sideB = MoonSideOf(second, metadata.Ayanamsa);
+        var assessment = ashtakootaRules.Assess(sideA, sideB);
+
+        var categories = assessment.Categories
+            .Select(category => new KundaliAshtakootaCategory(category.Code, DisplayName(category.Code),
+                category.Maximum, category.Score, category.Reason, category.Side, category.Note))
+            .ToArray();
+
+        var scoredMaximum = assessment.Categories.Where(category => category.IsScored)
+            .Sum(category => category.Maximum);
+
+        var comparison = new KundaliAshtakootaComparison(
+            pairKey,
+            new KundaliComparisonSide(firstId, first.ProfileRevision),
+            new KundaliComparisonSide(secondId, second.ProfileRevision),
+            categories,
+            assessment.ScoredTotal,
+            // Never null, and 0 when nothing was scored: a caller that receives 0 can tell "nothing scored" from
+            // "36 points available and none earned" by looking at Certainty, rather than by inferring from absence.
+            scoredMaximum,
+            AshtakootaShape.MaximumTotal,
+            assessment.Certainty,
+            ManglikFor(first, second, metadata.Ayanamsa),
+            AshtakootaRulesVersion);
+
+        await repository.StoreComparisonAsync(accountId, new KundaliStoredComparison(pairKey, firstId, secondId,
+            first.ProfileRevision, second.ProfileRevision, AshtakootaRulesVersion, Serialize(comparison)), token);
+
+        return comparison;
+    }
+
+    /// <summary>The Ashtakoota rule version, taken from the engine so the stored identity tracks the tables.</summary>
+    private string AshtakootaRulesVersion => ashtakootaRules.RulesVersion;
+
+    /// <summary>Order-independent pair identity: both ids sorted ordinally and joined.</summary>
+    private static string PairKey(Guid first, Guid second) =>
+        string.Join(':', first.ToString("D"), second.ToString("D"));
+
+    /// <summary>
+    /// The Moon's sign and nakshatra for one side, or an unavailable side carrying the reason.
+    /// </summary>
+    /// <remarks>
+    /// The engine withholds a Moon position when the birth time is not exactly known, and Ashtakoota cannot invent one.
+    /// That absence is propagated with its own reason instead of being converted into index 0, which would silently be
+    /// Aries and Ashwini - a real-looking score for a Moon nobody measured.
+    /// </remarks>
+    private AshtakootaSide MoonSideOf(KundaliInputSnapshot snapshot, string ayanamsa)
+    {
+        if (snapshot.BirthTimeMode != BirthTimeMode.Known || snapshot.BirthTime is null)
+            return AshtakootaSide.Unavailable(AshtakootaReasons.BirthTimeUnknown);
+
+        try
+        {
+            var calculation = calculationEngine.Calculate(new KundaliEngineInput(snapshot.DateOfBirth,
+                snapshot.BirthTimeMode, snapshot.BirthTime, snapshot.Latitude, snapshot.Longitude,
+                snapshot.TimezoneId, ayanamsa));
+
+            if (calculation.SiderealMoonLongitude is not { } moon)
+                return AshtakootaSide.Unavailable(AshtakootaReasons.MoonPositionUnavailable);
+
+            var signIndex = (int)(moon / 30.0) % 12;
+            var nakshatraIndex = (int)(moon / (360.0 / 27.0)) % 27;
+            return AshtakootaSide.Of(signIndex, nakshatraIndex);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // A calculation failure for one side must not fail the comparison: the other seven categories that do not
+            // depend on that side's Moon are still answerable, and a partial comparison with a reason is more useful
+            // than a 500. The reason is recorded per category by the engine.
+            return AshtakootaSide.Unavailable(AshtakootaReasons.MoonPositionUnavailable);
+        }
+    }
+
+    /// <summary>
+    /// The Manglik comparison for the two profiles.
+    /// </summary>
+    /// <remarks>
+    /// Reported per side with a status, never as a combined verdict. Manglik is an assessment of each chart; whether two
+    /// Mangliks "cancel" is an interpretation the owner has not approved as API output, so no such field exists here.
+    /// </remarks>
+    private KundaliManglikComparison ManglikFor(KundaliInputSnapshot first, KundaliInputSnapshot second,
+        string ayanamsa) =>
+        new(ManglikStatusOf(first, ayanamsa), ManglikStatusOf(second, ayanamsa),
+            "Manglik status is reported per profile. No combined compatibility verdict is inferred from it.");
+
+    private string ManglikStatusOf(KundaliInputSnapshot snapshot, string ayanamsa)
+    {
+        if (snapshot.BirthTimeMode != BirthTimeMode.Known || snapshot.BirthTime is null)
+            return "indeterminate";
+
+        try
+        {
+            var calculation = calculationEngine.Calculate(new KundaliEngineInput(snapshot.DateOfBirth,
+                snapshot.BirthTimeMode, snapshot.BirthTime, snapshot.Latitude, snapshot.Longitude,
+                snapshot.TimezoneId, ayanamsa));
+            // The engine reports Manglik as an assessment with a status; an unvalidated reference is not "not manglik".
+            // Literal rather than a shared constant: Business does not reference the calculation project (the
+            // dependency runs inward), and importing one constant to reference a string is not worth a project edge.
+            return calculation.Gaps.Any(gap => gap.Reason == "unvalidated-reference")
+                ? "indeterminate"
+                : "known";
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return "indeterminate";
+        }
+    }
+
+    /// <summary>Display name for a koota code. Falls back to the code so a new koota is never rendered blank.</summary>
+    private static string DisplayName(string code) => code switch
+    {
+        "GrahaMaitri" => "Graha Maitri",
+        _ => code
+    };
+
+    private static string Serialize(KundaliAshtakootaComparison comparison) =>
+        System.Text.Json.JsonSerializer.Serialize(comparison,
+            new System.Text.Json.JsonSerializerOptions
+            {
+                PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
+            });
+
+    private static KundaliAshtakootaComparison Deserialize(string payload) =>
+        System.Text.Json.JsonSerializer.Deserialize<KundaliAshtakootaComparison>(payload,
+            new System.Text.Json.JsonSerializerOptions
+            {
+                PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
+            }) ?? throw new InvalidOperationException("A stored comparison payload was empty or invalid.");
+
     private async Task<KundaliProfileDisplay> ReadOwnedDisplayAsync(ClaimsPrincipal user, Guid profileId,
         CancellationToken token)
     {
@@ -1155,18 +1395,100 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
         public const string AfterInterval = "not-yet-active";
     }
 
-    /// <summary>KUN-17 report generation is not wired yet. This is an honest unsupported state, not a stub that
-    /// pretends: it refuses rather than returning a report that will never become ready, because a caller holding a
-    /// `queued` id that never settles cannot distinguish "slow" from "never implemented".</summary>
-    public Task<KundaliReport> RequestReportAsync(
-        ClaimsPrincipal user, Guid profileId, KundaliReportRequest request, CancellationToken token) =>
-        throw new NotSupportedException(
-            "Report generation is not configured in this host. KUN-17 delivery requires the report store and renderer.");
+    /// <summary>
+    /// KUN-17 (api#57) report request. The request is validated against both closed vocabularies before anything is
+    /// stored, the source revision is bound at request time, and generation runs inline so the caller never polls a
+    /// record that no one will ever settle.
+    /// </summary>
+    /// <remarks>
+    /// Validation precedes the store for a reason: a rejected section must cost nothing and must not leave a queued
+    /// record behind. The store de-duplicates on (profile, revision), so a re-request for the same revision is free
+    /// rather than a second render.
+    /// </remarks>
+    public async Task<KundaliReport> RequestReportAsync(
+        ClaimsPrincipal user, Guid profileId, KundaliReportRequest request, CancellationToken token)
+    {
+        var accountId = await profiles.GetRegisteredAccountIdAsync(user, token);
+        var snapshot = await ReadOwnedSnapshotAsync(user, profileId, token);
 
-    public Task<KundaliReport> GetReportAsync(
-        ClaimsPrincipal user, Guid profileId, Guid reportId, CancellationToken token) =>
-        throw new NotSupportedException(
-            "Report generation is not configured in this host. KUN-17 delivery requires the report store and renderer.");
+        var validated = KundaliReportRequestValidator.Validate(request);
+        var queued = await reportStore.EnqueueAsync(accountId, profileId, validated, snapshot.ProfileRevision,
+            clock, token);
+
+        return await ProduceAsync(accountId, queued, token);
+    }
+
+    /// <summary>
+    /// KUN-17 report read. A report the caller does not own is reported as missing, not forbidden: distinguishing the
+    /// two would confirm that a report id exists for someone else's profile.
+    /// </summary>
+    /// <remarks>
+    /// The download URL is issued here, not at generation: its expiry is the minimum of the issue window and the
+    /// report's own lifetime, and an instant baked in at generation would already be wrong when a caller asked.
+    /// </remarks>
+    public async Task<KundaliReport> GetReportAsync(
+        ClaimsPrincipal user, Guid profileId, Guid reportId, CancellationToken token)
+    {
+        var accountId = await profiles.GetRegisteredAccountIdAsync(user, token);
+        var stored = await reportStore.FindAsync(accountId, profileId, reportId, token)
+            ?? throw new ResourceNotFoundException(KundaliErrors.ReportNotFound);
+
+        return stored is { Status: KundaliReportStatus.Ready, DownloadUrl: not null }
+            ? stored with
+            {
+                DownloadExpiresAtUtc = KundaliReportDownloadLease.EffectiveExpiry(clock.GetUtcNow(), ReportLifetime)
+            }
+            : stored;
+    }
+
+    /// <summary>
+    /// Runs the renderer and settles the record. Every failure is a value from the closed
+    /// <see cref="KundaliReportFailureCodes"/> set - never an exception message - so nothing a renderer says can reach
+    /// a user as server prose.
+    /// </summary>
+    private async Task<KundaliReport> ProduceAsync(Guid accountId, KundaliReport queued, CancellationToken token)
+    {
+        if (!reportRenderer.IsAvailable)
+            return await SettleFailedAsync(accountId, queued, KundaliReportFailureCodes.RendererUnavailable, token);
+
+        KundaliReportRenderResult rendered;
+        try
+        {
+            // Rebuilt from the stored record rather than a caller's request object: what renders must be what was
+            // admitted, so a store's own copy is the only safe input here.
+            var admitted = new KundaliReportRequest(queued.Variant, queued.Sections);
+            rendered = await reportRenderer.RenderAsync(accountId, queued.ProfileId, admitted, queued.Revision,
+                token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            // A renderer that throws is a generation failure, not a server error the caller can act on. The exception
+            // message is deliberately not propagated: it is free text, and this contract has no field for free text.
+            return await SettleFailedAsync(accountId, queued, KundaliReportFailureCodes.GenerationFailed, token);
+        }
+
+        if (!rendered.Succeeded)
+            return await SettleFailedAsync(accountId, queued,
+                rendered.FailureCode ?? KundaliReportFailureCodes.GenerationFailed, token);
+
+        // Empty sections are reported alongside a ready document, so a caller can tell a short report from a complete
+        // one. They do not fail the report: the sections that DID render are still worth reading.
+        var failures = rendered.EmptySections
+            .Select(section => new KundaliReportFailure(section, KundaliReportFailureCodes.SectionEmpty))
+            .ToArray();
+
+        return await reportStore.SettleAsync(accountId, queued.ProfileId, queued.ReportId,
+            KundaliReportStatus.Ready, rendered.DocumentReference, null, failures, clock, token);
+    }
+
+    private Task<KundaliReport> SettleFailedAsync(Guid accountId, KundaliReport queued, string code,
+        CancellationToken token) =>
+        reportStore.SettleAsync(accountId, queued.ProfileId, queued.ReportId, KundaliReportStatus.Failed, null, null,
+            [new KundaliReportFailure(string.Empty, code)], clock, token);
 
 
     /// <summary>
