@@ -78,6 +78,24 @@ public interface IKundaliRepository
         CancellationToken token);
 
     /// <summary>
+    /// KUN-15: reads a stored comparison for its exact identity, or null when it has never been stored or has been
+    /// invalidated by a revision or rule-version move.
+    /// </summary>
+    /// <remarks>
+    /// The identity is the whole key on purpose. A lookup by pair alone would serve a comparison computed from
+    /// superseded revisions as if it were current, which is the wrong-answer failure this cache exists to avoid. There
+    /// is no TTL parameter: freshness is the identity, not elapsed time.
+    /// </remarks>
+    Task<KundaliStoredComparison?> GetComparisonAsync(Guid accountId, string pairKey, long revisionA,
+        long revisionB, string rulesVersion, CancellationToken token);
+
+    /// <summary>
+    /// KUN-15: stores a comparison under its identity. Idempotent: an existing row for the same identity is returned
+    /// unchanged rather than overwritten, so two concurrent requests cannot produce two disagreeing rows.
+    /// </summary>
+    Task StoreComparisonAsync(Guid accountId, KundaliStoredComparison comparison, CancellationToken token);
+
+    /// <summary>
     /// Applies one profile revision change to this module's state atomically (KUN-22): the aggregate's
     /// <c>ProfileRevision</c> is advanced (compare-and-swap on the previous value), the aggregate revision is bumped and
     /// the in-flight revision, if any, is abandoned with a reason code. <paramref name="cancelledRevisionIds"/> receives
@@ -192,6 +210,25 @@ public interface IKundaliResultCache
 }
 
 /// <summary>Plain engine input. Built from the owned snapshot; contains no identity and no settings lookups.</summary>
+/// <summary>
+/// A persisted Ashtakoota comparison, keyed by (pairKey, revisionA, revisionB, rulesVersion).
+/// </summary>
+/// <param name="PairKey">Order-independent pair identity.</param>
+/// <param name="ProfileAId">Lower-sorting profile id, the canonical first side.</param>
+/// <param name="ProfileBId">Higher-sorting profile id, the canonical second side.</param>
+/// <param name="RevisionA">Revision of the first side when the comparison was computed.</param>
+/// <param name="RevisionB">Revision of the second side.</param>
+/// <param name="RulesVersion">Rule table version.</param>
+/// <param name="PayloadJson">The serialised comparison payload, served verbatim.</param>
+public sealed record KundaliStoredComparison(
+    string PairKey,
+    Guid ProfileAId,
+    Guid ProfileBId,
+    long RevisionA,
+    long RevisionB,
+    string RulesVersion,
+    string PayloadJson);
+
 public sealed record KundaliEngineInput(
     DateOnly BirthDate,
     BirthTimeMode BirthTimeMode,
@@ -339,3 +376,59 @@ public interface IKundaliAlertRepository
     Task<IReadOnlyList<KundaliAlertPreference>> GetForDeliveryAsync(Guid accountId, Guid profileId,
         CancellationToken token);
 }
+
+/// <summary>
+/// KUN-17 (api#57) storage for report records. A port so the lifecycle is testable without a database.
+/// </summary>
+/// <remarks>
+/// Ownership is part of every query, not a check performed afterwards. A read for a report the account does not own must
+/// be indistinguishable from a read for one that does not exist - otherwise the endpoint becomes an existence oracle,
+/// which the tests assert at the level of the identical answer rather than the status code alone.
+/// </remarks>
+public interface IKundaliReportStore
+{
+    /// <summary>Creates the queued record for this account and profile, bound to <paramref name="sourceRevision"/>.
+    /// A record already present for the same profile and revision is returned unchanged, so a repeated request does not
+    /// produce a second report for one revision.</summary>
+    Task<KundaliReport> EnqueueAsync(Guid accountId, Guid profileId, KundaliReportRequest request,
+        long sourceRevision, TimeProvider clock, CancellationToken token);
+
+    /// <summary>The report, or null when it does not exist, is not owned by the account, or its profile was deleted.
+    /// The three cases are deliberately one answer.</summary>
+    Task<KundaliReport?> FindAsync(Guid accountId, Guid profileId, Guid reportId, CancellationToken token);
+
+    /// <summary>Every report for this owner and profile, newest first.</summary>
+    Task<IReadOnlyList<KundaliReport>> ListAsync(Guid accountId, Guid profileId, CancellationToken token);
+
+    /// <summary>Writes a settled state once the document exists or the attempt failed.</summary>
+    Task<KundaliReport> SettleAsync(Guid accountId, Guid profileId, Guid reportId, string status, string? downloadUrl,
+        DateTimeOffset? downloadExpiresAtUtc, IReadOnlyList<KundaliReportFailure> failures, TimeProvider clock,
+        CancellationToken token);
+}
+
+/// KUN-17 (api#57) document production. A port because the renderer is the one piece that needs a PDF library, and its
+/// licence review is separate from this contract change.
+/// </summary>
+/// <remarks>
+/// <para><b>Declared here because the merge order requires it.</b> PR #198 adds this same declaration along with the
+/// request validator; this PR lands the renderer and cannot compile without the contract it implements. Whichever of the
+/// two merges second drops its copy - the shapes are identical, so the second merge is a deletion and not a re-write.</para>
+/// </remarks>
+public interface IKundaliReportRenderer
+{
+    /// <summary>True when this host has a working renderer. False makes generation report
+    /// <c>renderer-unavailable</c> instead of pretending to generate.</summary>
+    bool IsAvailable { get; }
+
+    /// <summary>Renders the requested sections. Returns the sections that produced no content, which become
+    /// <c>section-empty</c> entries rather than disappearing: a short document must not imply a complete one.</summary>
+    Task<KundaliReportRenderResult> RenderAsync(Guid accountId, Guid profileId, KundaliReportRequest request,
+        long sourceRevision, CancellationToken token);
+}
+
+/// <summary>The renderer's outcome. <paramref name="EmptySections"/> is the honest list of what came back blank.</summary>
+public sealed record KundaliReportRenderResult(
+    bool Succeeded,
+    string? DocumentReference,
+    IReadOnlyList<string> EmptySections,
+    string? FailureCode);
