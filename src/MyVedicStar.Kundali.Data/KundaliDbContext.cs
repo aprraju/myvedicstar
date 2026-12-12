@@ -242,6 +242,50 @@ internal sealed class KundaliReportEntity
     public DateTimeOffset UpdatedAtUtc { get; set; }
 }
 
+/// <summary>
+/// api#210 one stored Varshaphal (annual chart) for a profile and calendar year.
+/// </summary>
+/// <remarks>
+/// <para><c>UserId</c> is on the row, not reached through the profile: reads are owner-scoped, and a query that filtered
+/// through a join would make "not mine" and "does not exist" different amounts of work - the existence-oracle shape this
+/// module has already had to avoid once.</para>
+/// <para>Persisted per year, per the owner ruling: one row per (UserId, ProfileId, Year), read back rather than
+/// recomputed per request.</para>
+/// </remarks>
+internal sealed class KundaliVarshaphalEntity
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public Guid ProfileId { get; set; }
+
+    /// <summary>The profile revision the natal facts came from, copied so an obsolete row never needs a join to prove
+    /// it is obsolete. Part of the identity: a new revision produces a new annual chart, not an edit of this one.</summary>
+    public long SourceRevision { get; set; }
+
+    /// <summary>The calendar year the solar return was sought in.</summary>
+    public int Year { get; set; }
+
+    /// <summary>One of <see cref="MyVedicStar.Kundali.Shared.KundaliVarshaphalStatuses"/>, verbatim.</summary>
+    public string Status { get; set; } = "";
+
+    /// <summary>Why the year is not ready. Null exactly when <see cref="Status"/> is <c>ready</c>, enforced by a check
+    /// constraint so the invariant lives in the schema as well as in the contract.</summary>
+    public string? Reason { get; set; }
+
+    /// <summary>The solar-return instant. Null exactly when the row is not ready - there is no placeholder instant.</summary>
+    public DateTimeOffset? ReturnInstantUtc { get; set; }
+
+    /// <summary>The natal sidereal solar longitude the return was computed against, stored so the row is auditable
+    /// without recomputing the natal chart.</summary>
+    public double? NatalSunSiderealLongitude { get; set; }
+
+    /// <summary>The ayanamsa the chart was cast in. Inherited from the natal chart per the owner ruling; recorded rather
+    /// than assumed, so a later change to the natal frame is visible instead of silently reinterpreting old rows.</summary>
+    public string? Ayanamsa { get; set; }
+
+    public DateTimeOffset ComputedAtUtc { get; set; }
+}
+
 internal sealed class AccountReference { public Guid Id { get; set; } }
 
 /// <summary>
@@ -277,6 +321,7 @@ internal sealed class KundaliDbContext(DbContextOptions<KundaliDbContext> option
     public DbSet<KundaliAlertPreferenceEntity> AlertPreferences => Set<KundaliAlertPreferenceEntity>();
     public DbSet<KundaliAshtakootaComparisonEntity> Comparisons => Set<KundaliAshtakootaComparisonEntity>();
     public DbSet<KundaliReportEntity> Reports => Set<KundaliReportEntity>();
+    public DbSet<KundaliVarshaphalEntity> Varshaphal => Set<KundaliVarshaphalEntity>();
     public DbSet<KundaliInterpretationEntity> Interpretations => Set<KundaliInterpretationEntity>();
 
     protected override void OnModelCreating(ModelBuilder model)
@@ -380,6 +425,43 @@ internal sealed class KundaliDbContext(DbContextOptions<KundaliDbContext> option
             // produce a second event, so consumers can be idempotent on the revision and still be correct.
             b.HasIndex(x => new { x.UserId, x.ProfileId, x.NewRevision }).IsUnique()
                 .HasDatabaseName("UX_KundaliProfileInvalidations_UserProfileRevision");
+        });
+
+        model.Entity<KundaliVarshaphalEntity>(b =>
+        {
+            b.ToTable("KundaliVarshaphal", table =>
+            {
+                // The closed sets, enforced by the database: a status or reason the contract does not define cannot be
+                // stored, so a reader can never meet a state the wire format cannot express.
+                table.HasCheckConstraint("CK_KundaliVarshaphal_Status",
+                    "\"Status\" IN ('ready', 'withheld', 'not-evaluated')");
+                table.HasCheckConstraint("CK_KundaliVarshaphal_Reason",
+                    "\"Reason\" IS NULL OR \"Reason\" IN ('natal-sun-unavailable', 'solar-return-not-found', 'not-enabled')");
+                table.HasCheckConstraint("CK_KundaliVarshaphal_SourceRevision", "\"SourceRevision\" > 0");
+                table.HasCheckConstraint("CK_KundaliVarshaphal_Year", "\"Year\" BETWEEN 1 AND 9999");
+                // A not-ready year explains itself and carries no instant; a ready year carries an instant and no stale
+                // explanation. Enforced here because persistence is where the distinction can come back wrong without
+                // anyone editing the contract.
+                table.HasCheckConstraint("CK_KundaliVarshaphal_Reason_Status",
+                    "(\"Status\" = 'ready' AND \"Reason\" IS NULL) OR (\"Status\" <> 'ready' AND \"Reason\" IS NOT NULL)");
+                table.HasCheckConstraint("CK_KundaliVarshaphal_Instant",
+                    "(\"Status\" = 'ready' AND \"ReturnInstantUtc\" IS NOT NULL) OR (\"Status\" <> 'ready' AND \"ReturnInstantUtc\" IS NULL)");
+            });
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Reason).HasMaxLength(64);
+            b.Property(x => x.Ayanamsa).HasMaxLength(32);
+            b.HasOne<AccountReference>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+
+            // One row per year per (profile, revision). A second write for the same identity is a duplicate rather than a
+            // second answer, so the database refuses it and the store reads the existing row.
+            b.HasIndex(x => new { x.UserId, x.ProfileId, x.SourceRevision, x.Year }).IsUnique()
+                .HasDatabaseName("UX_KundaliVarshaphal_UserProfileRevisionYear");
+
+            // The read path: a profile's years for one revision, newest year first.
+            b.HasIndex(x => new { x.UserId, x.ProfileId, x.Year })
+                .HasDatabaseName("IX_KundaliVarshaphal_UserProfileYear");
         });
 
         model.Entity<KundaliReportEntity>(b =>

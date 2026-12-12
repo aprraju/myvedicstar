@@ -18,6 +18,9 @@ public static class KundaliDataRegistration
         // KUN-17 (api#57): report persistence. Registered here, next to the repository it shares a DbContext with, so a
         // host that composes the Data layer gets a real store rather than the business layer's refusing fallback.
         services.AddScoped<IKundaliReportStore, KundaliReportStore>();
+        // api#210: annual-chart persistence. Registered beside the report store it shares a DbContext with, so a host
+        // that composes the Data layer gets a real store rather than a refusing fallback.
+        services.AddScoped<IKundaliVarshaphalStore, KundaliVarshaphalStore>();
         return services;
     }
 }
