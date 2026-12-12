@@ -115,6 +115,133 @@ internal sealed class KundaliAlertPreferenceEntity
     public DateTimeOffset UpdatedAtUtc { get; set; }
 }
 
+/// <summary>
+/// One stored Ashtakoota comparison between two profiles of the same account (KUN-15).
+/// </summary>
+/// <remarks>
+/// <para><b>The primary key is the cache identity, not a surrogate.</b> A comparison is a pure function of
+/// (pairKey, revisionA, revisionB, rulesVersion), so that tuple is the key. A surrogate id would allow two rows for
+/// one identity, which is a second answer to the same question waiting to disagree with the first.</para>
+/// <para><b><c>PairKey</c> is order-independent</b> - the two profile ids sorted ordinally and joined - so A-to-B and
+/// B-to-A are one row. The stored <c>ProfileAId</c>/<c>ProfileBId</c> are in that sorted order too, so the row reads the
+/// same way regardless of which direction was requested.</para>
+/// <para><b>No TTL column.</b> Freshness is a property of the identity: the row is replaced when a revision or the rule
+/// version moves, never because time passed. <c>CreatedAtUtc</c> exists for audit, not for expiry.</para>
+/// <para>Both revisions are stored because a single "revision" field could not express that the PLUS sides disagree
+/// about which snapshot was compared.</para>
+/// </remarks>
+internal sealed class KundaliAshtakootaComparisonEntity
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+
+    /// <summary>Order-independent key: both profile ids sorted ordinally and joined.</summary>
+    public string PairKey { get; set; } = "";
+
+    /// <summary>Lower sorting profile id; the pair's canonical first side.</summary>
+    public Guid ProfileAId { get; set; }
+
+    /// <summary>Higher sorting profile id; the pair's canonical second side.</summary>
+    public Guid ProfileBId { get; set; }
+
+    public long RevisionA { get; set; }
+    public long RevisionB { get; set; }
+
+    /// <summary>The Ashtakoota rule table version. Part of the identity: a table change invalidates the row.</summary>
+    public string RulesVersion { get; set; } = "";
+
+    /// <summary>The computed comparison, serialised. Read back and never recomputed from the row's columns.</summary>
+    public string PayloadJson { get; set; } = "";
+
+    public DateTimeOffset CreatedAtUtc { get; set; }
+}
+
+/// <summary>
+/// One interpretation domain stored for one (profile, source revision, locale) generation (KUN-14, api#54).
+/// </summary>
+/// <remarks>
+/// <para><b>Why a row per domain and not one JSON document.</b> The section contract enumerates the five domains
+/// precisely so that "not evaluated" and "withheld" stay separable from "absent". A single serialised blob can hold that
+/// distinction but cannot be queried for it, and the question this story has to answer - *was marriage withheld or never
+/// attempted?* - is a row question. One row per domain, with <c>Status</c> and <c>Reason</c> as real columns, makes the
+/// distinction a fact about the schema rather than about a parser.</para>
+/// <para><b>Status is stored as text, never as an enum ordinal.</b> The wire contract deliberately exposes text
+/// (<c>ready</c>, <c>withheld</c>, <c>not-evaluated</c>) so an unrecognised value cannot be promoted into the rendered
+/// set by a cast. Persisting the same text means the database cannot invent a state the contract does not define, and a
+/// constraint below refuses any value outside the closed set.</para>
+/// <para><b>Nothing here is derived from the payload at read time.</b> Text, reason, factors and the unknown-factor
+/// report are all stored, so a stored response cannot change meaning because a rule, prompt or catalogue moved.
+/// </para>
+/// </remarks>
+internal sealed class KundaliInterpretationEntity
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public Guid ProfileId { get; set; }
+
+    /// <summary>The Kundali result revision these interpretations were generated for.</summary>
+    public Guid RevisionId { get; set; }
+
+    /// <summary>The profile revision the facts came from, copied so an obsolete row never needs a join to prove it.
+    /// </summary>
+    public long SourceRevision { get; set; }
+
+    /// <summary>One of <see cref="MyVedicStar.Kundali.Shared.KundaliInterpretationDomains"/>. Column name is
+    /// <c>InterpretationDomain</c> because <c>Domain</c> is a reserved word in SQL and would need quoting forever.
+    /// </summary>
+    public string Domain { get; set; } = "";
+
+    /// <summary>The locale the prose is written in. Part of the identity: the same revision can be interpreted in more
+    /// than one language, and neither is a correction of the other.</summary>
+    public string Locale { get; set; } = "";
+
+    /// <summary>One of <see cref="MyVedicStar.Kundali.Shared.KundaliInterpretationStatuses"/>, verbatim.</summary>
+    public string Status { get; set; } = "";
+
+    /// <summary>Why the domain is not ready. Null exactly when <see cref="Status"/> is <c>ready</c>, enforced by a
+    /// check constraint so the invariant lives in the schema as well as in the contract.</summary>
+    public string? Reason { get; set; }
+
+    /// <summary>The interpretation prose, or null when the domain is not ready. Never a placeholder: a domain that is
+    /// not ready says why in <see cref="Reason"/> instead of producing text that looks like content.</summary>
+    public string? Text { get; set; }
+
+    /// <summary>The factors the prose was allowed to cite, serialised. Stored because the entry contract publishes them
+    /// to the client: recomputing them later would let a stored response silently lose its evidence.</summary>
+    public string FactorsJson { get; set; } = "[]";
+
+    /// <summary>Factors the model cited that do not exist in the input, serialised. Reported rather than dropped: this
+    /// is the quality signal that a prompt is inviting invention.</summary>
+    public string UnknownFactorReferencesJson { get; set; } = "[]";
+
+    public DateTimeOffset CreatedAtUtc { get; set; }
+}
+
+/// <summary>
+/// KUN-17 (api#57) one report request. Written before generation and settled after it, so a caller who polls always
+/// reads a row that exists rather than racing the renderer for one.
+/// </summary>
+/// <remarks>
+/// <c>UserId</c> is on the row, not only on a join: report reads are owner-scoped, and a query that filtered through the
+/// profile would make "not mine" and "does not exist" different amounts of work - a timing difference the
+/// 404-indistinguishability requirement exists to prevent.
+/// </remarks>
+internal sealed class KundaliReportEntity
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public Guid ProfileId { get; set; }
+    public string Variant { get; set; } = "";
+    public string Sections { get; set; } = "";
+    public string Status { get; set; } = "";
+    public long SourceRevision { get; set; }
+    public DateTimeOffset RequestedAtUtc { get; set; }
+    public DateTimeOffset? CompletedAtUtc { get; set; }
+    public string? DocumentReference { get; set; }
+    public string? FailuresJson { get; set; }
+    public DateTimeOffset UpdatedAtUtc { get; set; }
+}
+
 internal sealed class AccountReference { public Guid Id { get; set; } }
 
 /// <summary>
@@ -148,6 +275,9 @@ internal sealed class KundaliDbContext(DbContextOptions<KundaliDbContext> option
     public DbSet<KundaliPreferenceEntity> Preferences => Set<KundaliPreferenceEntity>();
     public DbSet<KundaliProfileInvalidationEntity> ProfileInvalidations => Set<KundaliProfileInvalidationEntity>();
     public DbSet<KundaliAlertPreferenceEntity> AlertPreferences => Set<KundaliAlertPreferenceEntity>();
+    public DbSet<KundaliAshtakootaComparisonEntity> Comparisons => Set<KundaliAshtakootaComparisonEntity>();
+    public DbSet<KundaliReportEntity> Reports => Set<KundaliReportEntity>();
+    public DbSet<KundaliInterpretationEntity> Interpretations => Set<KundaliInterpretationEntity>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -252,6 +382,39 @@ internal sealed class KundaliDbContext(DbContextOptions<KundaliDbContext> option
                 .HasDatabaseName("UX_KundaliProfileInvalidations_UserProfileRevision");
         });
 
+        model.Entity<KundaliReportEntity>(b =>
+        {
+            b.ToTable("KundaliReports", table =>
+            {
+                // The closed vocabularies, enforced at the last line of defence: a row that violates the contract cannot
+                // exist even if a future writer skips the business-layer validator.
+                table.HasCheckConstraint("CK_KundaliReports_Variant", "\"Variant\" IN ('short', 'detailed')");
+                table.HasCheckConstraint("CK_KundaliReports_Status",
+                    "\"Status\" IN ('queued', 'running', 'ready', 'failed')");
+                table.HasCheckConstraint("CK_KundaliReports_SourceRevision", "\"SourceRevision\" > 0");
+                table.HasCheckConstraint("CK_KundaliReports_CompletedAt",
+                    "(\"Status\" IN ('ready', 'failed') AND \"CompletedAtUtc\" IS NOT NULL) OR "
+                    + "(\"Status\" NOT IN ('ready', 'failed') AND \"CompletedAtUtc\" IS NULL)");
+            });
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Variant).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Sections).HasMaxLength(256).IsRequired();
+            b.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            b.Property(x => x.DocumentReference).HasMaxLength(512);
+            b.Property(x => x.SourceRevision).HasDefaultValue(0L);
+            b.HasOne<AccountReference>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+
+            // Owner-scoped reads are the only reads this table serves, so the index leads with the owner.
+            b.HasIndex(x => new { x.UserId, x.ProfileId, x.RequestedAtUtc })
+                .HasDatabaseName("IX_KundaliReports_UserProfileRequested");
+
+            // api#57: one report per (owner, profile, revision). A re-request returns the existing record instead of
+            // starting a second render.
+            b.HasIndex(x => new { x.UserId, x.ProfileId, x.SourceRevision }).IsUnique()
+                .HasDatabaseName("UX_KundaliReports_UserProfileRevision");
+        });
+
         model.Entity<KundaliAlertPreferenceEntity>(b =>
         {
             b.ToTable("KundaliAlertPreferences", table => table.HasCheckConstraint(
@@ -267,6 +430,75 @@ internal sealed class KundaliDbContext(DbContextOptions<KundaliDbContext> option
             // race that two concurrent requests would win together.
             b.HasIndex(x => new { x.UserId, x.ProfileId, x.EventType }).IsUnique()
                 .HasDatabaseName("UX_KundaliAlertPreferences_UserProfileEvent");
+        });
+
+        model.Entity<KundaliAshtakootaComparisonEntity>(b =>
+        {
+            b.ToTable("KundaliAshtakootaComparisons", table =>
+            {
+                table.HasCheckConstraint("CK_KundaliAshtakootaComparisons_Revisions",
+                    "\"RevisionA\" >= 0 AND \"RevisionB\" >= 0");
+                // The two sides must be distinct profiles: a self-comparison is a 400 at the edge and must never be a
+                // storable row, or a later read could serve it as a legitimate result.
+                table.HasCheckConstraint("CK_KundaliAshtakootaComparisons_DistinctProfiles",
+                    "\"ProfileAId\" <> \"ProfileBId\"");
+                // And the pair is stored in sorted order, so the same pair cannot occupy two rows.
+                table.HasCheckConstraint("CK_KundaliAshtakootaComparisons_SortedPair",
+                    "\"ProfileAId\" < \"ProfileBId\"");
+            });
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.PairKey).HasMaxLength(80).IsRequired();
+            b.Property(x => x.RulesVersion).HasMaxLength(64).IsRequired();
+            b.Property(x => x.PayloadJson).IsRequired();
+            b.HasOne<AccountReference>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+
+            // The cache identity, enforced by the database. A concurrent pair of requests computes the same answer twice
+            // and one wins the insert; neither can create a second row that would later disagree.
+            b.HasIndex(x => new { x.UserId, x.PairKey, x.RevisionA, x.RevisionB, x.RulesVersion }).IsUnique()
+                .HasDatabaseName("UX_KundaliAshtakootaComparisons_Identity");
+        });
+        model.Entity<KundaliInterpretationEntity>(b =>
+        {
+            b.ToTable("KundaliInterpretations", table =>
+            {
+                // The closed sets, enforced by the database. A status or reason the contract does not define cannot be
+                // stored, so a reader can never meet a state the wire format cannot express.
+                table.HasCheckConstraint("CK_KundaliInterpretations_Status",
+                    "\"Status\" IN ('ready', 'withheld', 'not-evaluated')");
+                table.HasCheckConstraint("CK_KundaliInterpretations_Domain",
+                    "\"InterpretationDomain\" IN ('career', 'marriage', 'wellbeing', 'finance', 'education')");
+                table.HasCheckConstraint("CK_KundaliInterpretations_SourceRevision",
+                    "\"SourceRevision\" > 0");
+                // The invariant the contract states in prose: a not-ready domain explains itself, a ready one does not
+                // carry a stale explanation. Enforced here because persistence is where the distinction can come back
+                // wrong without anyone editing the contract.
+                table.HasCheckConstraint("CK_KundaliInterpretations_Reason",
+                    "((\"Status\" = 'ready' AND \"Reason\" IS NULL) OR (\"Status\" <> 'ready' AND \"Reason\" IS NOT NULL))");
+                // Ready means there is text; not-ready means there is none. Without this, a withheld row could carry an
+                // empty string that a lax reader renders as content.
+                table.HasCheckConstraint("CK_KundaliInterpretations_Text",
+                    "((\"Status\" = 'ready' AND \"Text\" IS NOT NULL) OR (\"Status\" <> 'ready' AND \"Text\" IS NULL))");
+            });
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Domain).HasColumnName("InterpretationDomain").HasMaxLength(32).IsRequired();
+            b.Property(x => x.Locale).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Reason).HasMaxLength(64);
+            b.Property(x => x.FactorsJson).IsRequired();
+            b.Property(x => x.UnknownFactorReferencesJson).IsRequired();
+            b.HasOne<AccountReference>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+
+            // One row per domain per (profile, revision, locale). A second write for the same identity is a duplicate,
+            // not a correction: the unique index means a re-run cannot silently produce two rows that disagree, which
+            // is the list-level version of losing "withheld".
+            b.HasIndex(x => new { x.UserId, x.ProfileId, x.SourceRevision, x.Locale, x.Domain }).IsUnique()
+                .HasDatabaseName("UX_KundaliInterpretations_ProfileRevisionLocaleDomain");
+
+            // The read path is "everything for this profile at this revision and locale", so it gets its own index.
+            b.HasIndex(x => new { x.UserId, x.ProfileId, x.RevisionId, x.Locale })
+                .HasDatabaseName("IX_KundaliInterpretations_ProfileRevisionLocale");
         });
     }
 }

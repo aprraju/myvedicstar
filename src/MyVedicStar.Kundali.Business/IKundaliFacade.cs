@@ -102,7 +102,37 @@ public interface IKundaliFacade
     /// <summary>KUN-16 remedies (api#128). Only evaluated findings receive a remedy.</summary>
     Task<KundaliRemediesSection> GetRemediesAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token);
 
+    /// <summary>
+    /// KUN-14: evidence-based interpretations for one domain, or an explicit refusal (api#54).
+    /// </summary>
+    /// <param name="domain">The requested domain, or null/blank for no filter. A supplied value outside the closed set is
+    /// rejected in Business, not in the controller, so the rule has one home - and "absent" is never treated as
+    /// "unknown", because that would break the plain route.</param>
+    /// <remarks>
+    /// <para><b>The section always enumerates every domain.</b> The requested domain is the one that gets a full
+    /// interpretation attempt; the others are reported with their own status and reason rather than omitted, because a
+    /// caller reading a single-domain response would otherwise be unable to tell a withheld domain from an absent one.</para>
+    /// <para><b>Never a whole-Kundali error.</b> A narration failure is a status on this section; the calculation
+    /// sections of the same profile remain available.</para>
+    /// </remarks>
+    Task<KundaliInterpretationsSection> GetInterpretationsAsync(ClaimsPrincipal user, Guid profileId, string? domain,
+        CancellationToken token);
+
     KundaliCapabilityReport GetCapabilities();
+
+    /// <summary>
+    /// KUN-15: the Ashtakoota comparison of two owned profiles.
+    /// </summary>
+    /// <remarks>
+    /// <para>Both profiles must belong to the authenticated principal. A foreign or unknown profile id is a 404,
+    /// indistinguishable between the two, so this endpoint cannot become an ownership oracle. Naming the same profile
+    /// twice is a 400.</para>
+    /// <para><b>No verdict is returned.</b> The minimum acceptable-match threshold is an owner decision that is still
+    /// open. The response reports scores, a scored maximum and a certainty; it contains no field that could express
+    /// "good match", and no threshold is invented here to fill one.</para>
+    /// </remarks>
+    Task<KundaliAshtakootaComparison> CompareAsync(ClaimsPrincipal user, Guid profileIdA, Guid profileIdB,
+        CancellationToken token);
 
     /// <summary>KUN-17: request a report for the named sections. Returns the created report in `queued` state; the
     /// caller polls <see cref="GetReportAsync"/>. A report binds the source revision at request time.</summary>

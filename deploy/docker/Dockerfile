@@ -8,7 +8,6 @@
 # (environment variables and Key Vault secret references).
 
 ARG DOTNET_VERSION=10.0
-ARG NAIF_BASE=https://naif.jpl.nasa.gov/pub/naif
 
 # --- SPICE toolkit and kernels (api#173) ----------------------------------------------------------------
 # Fetched at BUILD time from a PINNED version (N0067), checksum-verified, then baked in. Nothing is downloaded at
@@ -18,16 +17,21 @@ ARG NAIF_BASE=https://naif.jpl.nasa.gov/pub/naif
 # that image is the toolkit-free consumer proof, and giving it a toolkit would make the D1 refusal test pass while
 # proving nothing.
 #
-# It needs a shell and curl; the runtime stage below is chiseled and has neither, and the script arrives through the
-# named build context "spice-scripts" so this file stays a consumer of the publish output.
+# It needs a shell and curl; the runtime stage below is chiseled and has neither. The script arrives in the ORDINARY
+# build context, under spice-scripts/ (api#193): it was a named build context until 'az acr build' rejected
+# --build-context outright, because named contexts are a docker buildx feature the CLI does not forward. The
+# directory keeps it out of the publish output proper, so this file still reads as a consumer of that output.
 FROM ubuntu:24.04 AS spice-fetch
-ARG NAIF_BASE
-RUN apt-get update \\
-    && apt-get install --yes --no-install-recommends curl ca-certificates ncompress \\
+# gcc is REQUIRED, not incidental (api#211): N0067 ships only STATIC archives, so provision-spice.sh relinks
+# cspice.a into libcspice.so with 'cc'. This image went without a compiler until the parse fix let the build reach
+# this RUN, and the first real run failed with 'line 86: cc: command not found' (run 45471760016). The CI job that
+# provisions the toolkit on a runner has gcc because GitHub's ubuntu image includes build-essential; this minimal
+# stage does not, so the dependency has to be stated here rather than inherited from a CI assumption.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends curl ca-certificates ncompress gcc libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /provision
-COPY --from=spice-scripts provision-spice.sh /provision/provision-spice.sh
-ENV NAIF_BASE=${NAIF_BASE}
+COPY spice-scripts/provision-spice.sh /provision/provision-spice.sh
 # Fails loudly on a checksum mismatch or a missing libcspice.so; never falls back to whatever the network returned.
 RUN bash /provision/provision-spice.sh /out
 
@@ -36,8 +40,8 @@ RUN bash /provision/provision-spice.sh /out
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION}-noble-chiseled-extra
 WORKDIR /app
 
-ENV ASPNETCORE_HTTP_PORTS=8080 \\
-    DOTNET_RUNNING_IN_CONTAINER=true \\
+ENV ASPNETCORE_HTTP_PORTS=8080 \
+    DOTNET_RUNNING_IN_CONTAINER=true \
     DOTNET_gcServer=1
 EXPOSE 8080
 
