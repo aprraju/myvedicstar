@@ -41,6 +41,39 @@ public sealed class KundaliDetailedReportRendererTests
     }
 
     [Fact]
+    public void The_variant_sets_are_allowed_to_differ_in_sections_and_do()
+    {
+        // api#57 contract inconsistency, resolved as option A: the section SPLIT is intended and the old doc comment
+        // ("never in which sections are available") was the error. This pins the intended shape so the prose and the
+        // data cannot drift back into contradiction. If someone later collapses Detailed to the short three, this fails
+        // and they must say so deliberately rather than discovering it from a comment.
+        Assert.Equal(3, KundaliReportSections.Short.Count);
+        Assert.Equal(9, KundaliReportSections.Detailed.Count);
+
+        // The six sections only detailed renders - named, because "Detailed has more" is not a checkable statement.
+        string[] detailedOnly =
+        [
+            KundaliSections.Charts, KundaliSections.Yogas, KundaliSections.Ashtakavarga,
+            KundaliSections.Bala, KundaliSections.Transits, KundaliSections.Interpretations
+        ];
+
+        foreach (var section in detailedOnly)
+        {
+            Assert.Contains(section, KundaliReportSections.Detailed);
+            Assert.DoesNotContain(section, KundaliReportSections.Short);
+
+            // The guarantee the old comment was really about still holds: a section a variant does not render is
+            // REFUSED at validation, never silently dropped from a report the caller asked for.
+            Assert.True(KundaliReportSections.IsDefined(section));
+            Assert.False(KundaliReportSections.IsSupported(KundaliReportVariants.Short, section));
+            Assert.True(KundaliReportSections.IsSupported(KundaliReportVariants.Detailed, section));
+        }
+
+        // No variant may render a section outside the published catalogue.
+        Assert.All(KundaliReportSections.AnyVariant, section => Assert.Contains(section, KundaliSections.All));
+    }
+
+    [Fact]
     public void The_detailed_set_contains_every_short_section()
     {
         // The subset relation is the contract's own claim, asserted from the data rather than restated in prose: a

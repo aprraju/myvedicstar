@@ -130,8 +130,25 @@ public static class KundaliSections
 }
 
 
-/// <summary>KUN-17 report variant. Short and detailed differ in how much of a section is rendered, never in which
-/// sections are available - so a variant can never silently drop a section the caller asked for.</summary>
+/// <summary>KUN-17 report variant. Short and detailed differ in WHICH sections they render and in how much of a
+/// section each one shows; the authority for both is <see cref="KundaliReportSections"/>.</summary>
+/// <remarks>
+/// <para>
+/// <b>Corrected (api#57 contract inconsistency).</b> This comment previously read "differ in how much of a section is
+/// rendered, never in which sections are available". That was contradicted by the table directly beneath it:
+/// <see cref="KundaliReportSections.Short"/> lists three sections and <see cref="KundaliReportSections.Detailed"/> nine,
+/// adding Charts, Yogas, Ashtakavarga, Bala, Transits and Interpretations. Six sections the comment said could not
+/// differ. The split is the intended behaviour - a "detailed" report that omitted Yogas and Ashtakavarga would not be
+/// detailed - so the comment was wrong, not the data.
+/// </para>
+/// <para>
+/// <b>What the original sentence was actually protecting, kept here because it is still true and still matters:</b> a
+/// variant must never silently DROP a section the caller asked for. A section the variant does not render is refused as
+/// unsupported at validation, and every published section a variant does not render is stated explicitly in that
+/// report's withheld list - never omitted in silence. The guarantee is about disclosure, not about the two sets being
+/// equal.
+/// </para>
+/// </remarks>
 public static class KundaliReportVariants
 {
     public const string Short = "short";
