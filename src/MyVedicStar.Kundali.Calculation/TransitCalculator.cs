@@ -98,6 +98,37 @@ public sealed class TransitCalculator(IGrahaPositionsProvider grahas, IAyanamsa 
     /// </summary>
     public int TransitSign(string graha, Instant instant) => SignIndex(SiderealLongitude(graha, instant));
 
+    /// <summary>
+    /// The slow graha's sidereal longitude and retrograde state at an instant, under the calculator's own ayanamsa.
+    /// Exposed as a pair because both come from the same position and a caller that had one but not the other would
+    /// have to recompute - or, worse, infer retrograde from a sign change, which is a different property.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The engine withheld the position; the caller reports the gap.</exception>
+    public (double Longitude, bool IsRetrograde) TransitPosition(string graha, Instant instant)
+    {
+        var julianDayUt = JulianDay.FromInstant(instant);
+        var wanted = Enum.Parse<Graha>(graha, ignoreCase: false);
+        var position = grahas.GetSiderealPositions(julianDayUt, ayanamsa.GetDegrees(julianDayUt))
+            .Single(entry => entry.Graha == wanted);
+
+        // Same rule as SiderealLongitude: a withheld value is not a zero, and the reason must reach the caller.
+        if (position.SiderealLongitude is not { } longitude)
+        {
+            throw new InvalidOperationException(
+                $"{graha} has no published sidereal longitude ({position.Status}: {position.Reason}).");
+        }
+
+        // Retrograde is the engine's own verdict from the finite difference of this same quantity. If it is withheld
+        // while the longitude is published we cannot state the motion, and inferring it would be inventing a value.
+        if (position.Retrograde is not { } retrograde)
+        {
+            throw new InvalidOperationException(
+                $"{graha} has a published longitude but no measured motion ({position.Status}: {position.Reason}).");
+        }
+
+        return (longitude, retrograde);
+    }
+
     private static SadeSatiPhaseWindow[][] GroupIntoIntervals(IReadOnlyList<SadeSatiPhaseWindow> phases)
     {
         var ordered = phases.OrderBy(phase => phase.StartUtc).ToArray();
