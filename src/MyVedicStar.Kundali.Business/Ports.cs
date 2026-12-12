@@ -310,13 +310,26 @@ public sealed record KundaliTransitQuery(KundaliEngineInput Input, DateTimeOffse
 /// following the reference instant.
 /// </summary>
 /// <param name="SadeSatiMoonSign">The natal Moon sign the phases were measured from, echoed so the interval is checkable.</param>
+/// <param name="SaturnLongitude">Sidereal longitude of Saturn at the reference instant, under the same ayanamsa as
+/// the sign. Null only when the engine withheld the position - in which case a gap names the reason, and the facade
+/// must report it as unsupported rather than passing a bare null.</param>
+/// <param name="SaturnIsRetrograde">True when Saturn's longitude is DECREASING at the reference instant. Derived from
+/// the motion, not inferred from a sign change: those are different properties, and a retrograde graha can change
+/// sign in either direction.</param>
+/// <param name="JupiterLongitude">Sidereal longitude of Jupiter at the reference instant, same rule as Saturn: null
+/// only when the engine withheld it, and then a gap names the reason.</param>
+/// <param name="JupiterIsRetrograde">True when Jupiter's longitude is decreasing at the reference instant.</param>
 public sealed record KundaliEngineTransits(
     string SaturnSign,
     IReadOnlyList<KundaliSignWindow> SaturnWindows,
     string JupiterSign,
     IReadOnlyList<KundaliSignWindow> JupiterWindows,
     KundaliEngineSadeSati? SadeSati,
-    IReadOnlyList<KundaliEngineGap> Gaps);
+    IReadOnlyList<KundaliEngineGap> Gaps,
+    double? SaturnLongitude = null,
+    bool? SaturnIsRetrograde = null,
+    double? JupiterLongitude = null,
+    bool? JupiterIsRetrograde = null);
 
 /// <summary>One ingress window as the engine produced it.</summary>
 public sealed record KundaliSignWindow(string Sign, DateTimeOffset StartUtc, DateTimeOffset EndUtc);

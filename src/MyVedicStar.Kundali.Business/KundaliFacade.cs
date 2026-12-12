@@ -1137,10 +1137,14 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
         foreach (var gap in transits.Gaps)
             AddUnsupported(unsupported, gap.Path, gap.Reason);
 
-        var saturn = new KundaliTransitGraha("Saturn", transits.SaturnSign, null, null,
-            transits.SaturnWindows.Select(ToWindow).ToArray());
-        var jupiter = new KundaliTransitGraha("Jupiter", transits.JupiterSign, null, null,
-            transits.JupiterWindows.Select(ToWindow).ToArray());
+        // Longitude and motion come from the engine. A null here means the engine WITHHELD the position - the gap
+        // list already names why, and the loop above turned it into an unsupported entry. Nothing is invented to
+        // fill the hole and nothing is dropped silently: a nullable field with a constant null producer is
+        // indistinguishable from a genuine engine gap, which is the defect these lines used to create.
+        var saturn = new KundaliTransitGraha("Saturn", transits.SaturnSign, transits.SaturnLongitude,
+            transits.SaturnIsRetrograde, transits.SaturnWindows.Select(ToWindow).ToArray());
+        var jupiter = new KundaliTransitGraha("Jupiter", transits.JupiterSign, transits.JupiterLongitude,
+            transits.JupiterIsRetrograde, transits.JupiterWindows.Select(ToWindow).ToArray());
 
         KundaliSadeSati? sadeSati = null;
         if (transits.SadeSati is { } interval)

@@ -34,30 +34,35 @@ internal sealed class KundaliTransitAdapter(TransitCalculator calculator, IKunda
 
         // Saturn drives both the ingress list and Sade Sati; Jupiter is independent. Separate blocks so a withheld
         // Jupiter position does not discard a valid Saturn answer - each gap is reported on its own.
-        var (saturnSign, saturnWindows) = GrahaTransits("Saturn", instant, gaps);
-        var (jupiterSign, jupiterWindows) = GrahaTransits("Jupiter", instant, gaps);
+        var saturn = GrahaTransits("Saturn", instant, gaps);
+        var jupiter = GrahaTransits("Jupiter", instant, gaps);
 
         var sadeSati = BuildSadeSati(query, instant, gaps);
 
-        return new KundaliEngineTransits(saturnSign, saturnWindows, jupiterSign, jupiterWindows, sadeSati, gaps);
+        return new KundaliEngineTransits(saturn.Sign, saturn.Windows, jupiter.Sign, jupiter.Windows, sadeSati, gaps,
+            saturn.Longitude, saturn.IsRetrograde, jupiter.Longitude, jupiter.IsRetrograde);
     }
 
-    private (string Sign, IReadOnlyList<KundaliSignWindow> Windows) GrahaTransits(string graha, NodaTime.Instant instant,
-        List<KundaliEngineGap> gaps)
+    private (string Sign, IReadOnlyList<KundaliSignWindow> Windows, double? Longitude, bool? IsRetrograde)
+        GrahaTransits(string graha, NodaTime.Instant instant, List<KundaliEngineGap> gaps)
     {
         try
         {
+            // Position first: the sign is derived from the same longitude here rather than looked up separately, so a
+            // reader cannot see a sign from one instant and a longitude from another.
+            var (longitude, isRetrograde) = calculator.TransitPosition(graha, instant);
             var sign = MyVedicStar.Kundali.Shared.KundaliSigns.NameOf(calculator.TransitSign(graha, instant));
             var windows = calculator.WindowsAround(graha, instant, WindowDays)
                 .Select(window => new KundaliSignWindow(window.Sign, window.StartUtc, window.EndUtc)).ToArray();
-            return (sign, windows);
+            return (sign, windows, longitude, isRetrograde);
         }
         catch (InvalidOperationException)
         {
             // The engine withholds a longitude whose accuracy is not yet claimed. A transit date derived from it would
-            // be an unproven number presented as a dated event.
+            // be an unproven number presented as a dated event. The gap names the reason and the caller turns it into
+            // an unsupported entry - the values stay null HERE because the engine, not the facade, withheld them.
             gaps.Add(new KundaliEngineGap(graha, KundaliEngineReasons.UnvalidatedReference));
-            return (string.Empty, []);
+            return (string.Empty, [], null, null);
         }
     }
 

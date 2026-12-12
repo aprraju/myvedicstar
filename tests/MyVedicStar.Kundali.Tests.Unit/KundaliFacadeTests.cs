@@ -47,6 +47,78 @@ public sealed class KundaliFacadeTests : IDisposable
         facade = provider.CreateScope().ServiceProvider.GetRequiredService<IKundaliFacade>();
     }
 
+    /// <summary>
+    /// api#224: the transit panel reported Saturn and Jupiter longitude and motion as a permanent "Not available".
+    /// The facade passed a hardcoded null, null into KundaliTransitGraha, so the values could not be anything else -
+    /// and a nullable field with a constant null producer is indistinguishable from a genuinely unsupported value.
+    /// </summary>
+    /// <remarks>
+    /// This asserts the FACADE wiring, not the engine arithmetic (TransitCalculatorTests covers that). Mutation:
+    /// restoring the hardcoded null, null turns both assertions red.
+    /// </remarks>
+    [Fact]
+    public async Task Transit_panel_reports_longitude_and_retrograde_for_Saturn_and_Jupiter()
+    {
+        // A REAL transit engine is injected: the container default withholds every position, so a test built on it
+        // would pass for the wrong reason (and fail, as this one did before the stub was added). The engine is made
+        // to supply positions and motion; the facade must carry them through rather than substituting null.
+        var engineProvider = KundaliTestProvider.Create()
+            .With(profiles)
+            .With(repository)
+            .With<TimeProvider>(new FixedClock())
+            .With(Substitute.For<IKundaliResultCache>())
+            .With<IKundaliCalculationEngine>(new TransitSupplyingEngine())
+            .With<IKundaliAshtakavargaRules>(new UnregisteredAshtakavargaRules())
+            .With<IKundaliShadbalaRules>(new UnregisteredShadbalaRules())
+            .With<IKundaliYogaRules>(new UnregisteredYogaRules())
+            .Build();
+        using var scope = engineProvider.CreateScope();
+        var transitFacade = scope.ServiceProvider.GetRequiredService<IKundaliFacade>();
+
+        profiles.GetDisplayAsync(user, profileId, Token).Returns(new KundaliProfileDisplay(
+            "Test Person", new DateOnly(1990, 3, 15), BirthTimeMode.Known,
+            new TimeOnly(6, 45), null, null, "London", 51.5m, -0.12m, "Europe/London"));
+
+        var section = await transitFacade.GetTransitsAsync(user, profileId, null, null, Token);
+
+        Assert.NotNull(section.Saturn);
+        Assert.NotNull(section.Jupiter);
+
+        // The engine reported a position; the facade must hand it on. Null here means the facade dropped a value it
+        // was given - the exact defect this issue describes.
+        Assert.Equal(TransitSupplyingEngine.SaturnLongitude, section.Saturn!.Longitude);
+        Assert.Equal(TransitSupplyingEngine.SaturnRetrograde, section.Saturn.IsRetrograde);
+        Assert.Equal(TransitSupplyingEngine.JupiterLongitude, section.Jupiter!.Longitude);
+        Assert.Equal(TransitSupplyingEngine.JupiterRetrograde, section.Jupiter.IsRetrograde);
+
+        // And the value agrees with the sign it is reported under, so the two are not independent answers.
+        Assert.Equal(section.Saturn.Sign,
+            MyVedicStar.Kundali.Shared.KundaliSigns.NameOf((int)(section.Saturn.Longitude!.Value / 30d)));
+        Assert.Equal(section.Jupiter.Sign,
+            MyVedicStar.Kundali.Shared.KundaliSigns.NameOf((int)(section.Jupiter.Longitude!.Value / 30d)));
+    }
+
+    /// <summary>Supplies fixed transit positions and motion so the facade has real values to carry or drop.</summary>
+    private sealed class TransitSupplyingEngine : IKundaliCalculationEngine
+    {
+        // 45 degrees = Taurus; 200 degrees = Libra. Chosen so the sign assertion is not trivially satisfied.
+        internal const double SaturnLongitude = 45.5;
+        internal const bool SaturnRetrograde = true;
+        internal const double JupiterLongitude = 200.25;
+        internal const bool JupiterRetrograde = false;
+
+        public KundaliEngineResult Calculate(KundaliEngineInput input) =>
+            throw new NotSupportedException("This test only exercises transits.");
+
+        public KundaliEngineDashaTimeline CalculateDashaTimeline(KundaliDashaQuery query) =>
+            throw new NotSupportedException("This test only exercises transits.");
+
+        public KundaliEngineTransits CalculateTransits(KundaliTransitQuery query) => new(
+            MyVedicStar.Kundali.Shared.KundaliSigns.NameOf((int)(SaturnLongitude / 30d)), [],
+            MyVedicStar.Kundali.Shared.KundaliSigns.NameOf((int)(JupiterLongitude / 30d)), [],
+            null, [], SaturnLongitude, SaturnRetrograde, JupiterLongitude, JupiterRetrograde);
+    }
+
     [Fact]
     public async Task Get_for_a_foreign_profile_returns_not_found_and_never_leaks_existence()
     {

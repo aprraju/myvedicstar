@@ -26,6 +26,54 @@ public sealed class TransitCalculatorTests
         new(new LinearGrahaProvider(startLongitude, DegreesPerDay), new ZeroAyanamsa());
 
     [Fact]
+    public void TransitPosition_reports_the_longitude_and_direct_motion()
+    {
+        var calculator = Calculator(startLongitude: 100.0);
+
+        var (longitude, isRetrograde) = calculator.TransitPosition("Saturn", Epoch);
+
+        Assert.Equal(100.0, longitude, 6);
+        Assert.False(isRetrograde);
+    }
+
+    [Fact]
+    public void TransitPosition_reports_retrograde_when_the_longitude_decreases()
+    {
+        // A NEGATIVE rate: the longitude is falling at the reference instant.
+        var calculator = new TransitCalculator(new LinearGrahaProvider(100.0, -0.05), new ZeroAyanamsa());
+
+        var (longitude, isRetrograde) = calculator.TransitPosition("Saturn", Epoch);
+
+        Assert.Equal(100.0, longitude, 6);
+        Assert.True(isRetrograde);
+    }
+
+    [Fact]
+    public void TransitPosition_retrograde_is_not_inferred_from_a_sign_change()
+    {
+        // 29.9 degrees moving FORWARD: the graha crosses into the next sign within a day, and a sign-change test
+        // would call that retrograde. It is direct motion and must report false - the property the issue names.
+        var calculator = Calculator(startLongitude: 29.9);
+
+        var (longitude, isRetrograde) = calculator.TransitPosition("Saturn", Epoch);
+        var (_, later) = calculator.TransitPosition("Saturn", Epoch.Plus(Duration.FromDays(5)));
+
+        Assert.Equal(29.9, longitude, 6);
+        Assert.False(isRetrograde);
+        Assert.False(later);
+    }
+
+    [Fact]
+    public void TransitPosition_refuses_a_withheld_position_rather_than_returning_zero()
+    {
+        // A zero longitude would be a fabricated observation; the caller must be able to tell "we do not know"
+        // from "it is at 0 degrees", so this throws and the facade turns it into a gap.
+        var calculator = new TransitCalculator(new WithholdingGrahaProvider(), new ZeroAyanamsa());
+
+        Assert.Throws<InvalidOperationException>(() => calculator.TransitPosition("Saturn", Epoch));
+    }
+
+    [Fact]
     public void A_window_starts_where_the_graha_enters_the_sign()
     {
         // Start at 29.5 degrees: 5.1 days to reach 30 degrees (Taurus) at 0.1 deg/day.
@@ -123,7 +171,9 @@ public sealed class TransitCalculatorTests
             return Enum.GetValues<Graha>().Select(graha =>
             {
                 var longitude = Normalize(startLongitude + (degreesPerDay * days));
-                return new GrahaPosition(graha, longitude, (int)(longitude / 30), longitude % 30, false,
+                // Retrograde is DERIVED from the motion this stub is given, not a constant: a stub that always
+                // says "not retrograde" cannot distinguish a correct implementation from one that hardcodes false.
+                return new GrahaPosition(graha, longitude, (int)(longitude / 30), longitude % 30, degreesPerDay < 0,
                     degreesPerDay, GrahaReasonCodes.Validated, null);
             }).ToArray();
         }
