@@ -55,9 +55,54 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
         ArgumentNullException.ThrowIfNull(request);
         if (!time.IsFinite) throw new ArgumentOutOfRangeException(nameof(time), "Julian Day must be finite.");
         EnsureAvailable();
-        throw new NotImplementedException(
-            "SPICE body-position numerics are completed in AST-04/AST-05 once the parity fixtures exist. This "
-            + "engine refuses rather than returning a substitute calculation.");
+
+        var seam = _configuration.TtSeam
+            ?? throw new SpiceUnavailableException(
+                "No TT conversion seam is configured, so the UTC->TT step of the SPICE time chain cannot run. "
+                + "Refusing rather than assuming delta-T is zero.");
+
+        // Convention mapping is a pure, separately tested concern (SpiceConventions). Nothing in this method chooses
+        // a frame, a time scale or an aberration argument: it applies the ones the conventions document fixes.
+        var target = SpiceConventions.TargetName(request.Body);
+        var observer = SpiceConventions.ObserverName(request.Center);
+        var abcorr = SpiceConventions.AberrationCorrection(request.Convention);
+        var et = SpiceConventions.EphemerisSeconds(new UtInstant(time.Value), seam);
+
+        var state = new double[6];
+        try
+        {
+            SpiceNative.spkezr_c(target, et, SpiceConventions.Frame, abcorr, observer, state, out var lightTime);
+            _ = lightTime;
+        }
+        catch (Exception ex) when (ex is not SpiceUnavailableException)
+        {
+            // CSPICE signals failure by aborting into its error handler; a managed exception here is the harness
+            // having caught it. Surface it as the typed dependency failure rather than an opaque runtime error.
+            throw new SpiceUnavailableException($"CSPICE spkezr failed for target '{target}': {ex.Message}", ex);
+        }
+
+        var (lonJ2000, latJ2000) = SpiceConventions.ToJ2000Ecliptic(state[0], state[1], state[2]);
+        var jdTt = new UtInstant(time.Value).ToTerrestrialTime(seam).JulianDay;
+        var lonOfDate = lonJ2000 + (SpiceConventions.PrecessionArcseconds(jdTt) / 3600.0);
+        if (lonOfDate < 0) lonOfDate += 360.0;
+        if (lonOfDate >= 360.0) lonOfDate -= 360.0;
+
+        var radius = Math.Sqrt((state[0] * state[0]) + (state[1] * state[1]) + (state[2] * state[2]));
+
+        // SIDEREAL IS NOT APPLIED HERE. A sidereal longitude needs the ayanamsa, which is a product concern that this
+        // provider does not own. Returning a tropical longitude under a sidereal request would be a silent wrong
+        // answer, so the request is refused rather than silently downgraded.
+        if (request.Zodiac == ZodiacConvention.Sidereal)
+            throw new AstronomyNotSupportedException(
+                "The SPICE provider returns tropical ecliptic-of-date longitudes; sidereal conversion is applied "
+                + "by the caller's ayanamsa, not here. Refusing rather than returning a tropical number as sidereal.");
+
+        return new PlanetaryPosition(
+            request.Body, request.Center, request.Convention, request.Zodiac,
+            lonOfDate, latJ2000, radius / SpiceConventions.AstronomicalUnitKm,
+            SpeedDegreesPerDay: double.NaN,
+            IsRetrograde: false,
+            request.NodeConvention, request.Ayanamsa);
     }
 
     public IReadOnlyList<PlanetaryPosition> GetPlanetaryPositions(IReadOnlyCollection<PlanetaryRequest> requests,

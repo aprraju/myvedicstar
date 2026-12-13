@@ -27,6 +27,16 @@ public sealed record SpiceConfiguration
     /// (leap seconds, planetary constants).</summary>
     public required IReadOnlyList<SpiceKernel> Kernels { get; init; }
 
+    /// <summary>
+    /// The seam through which UTC becomes TT for the SPICE time chain (conventions section 3).
+    /// </summary>
+    /// <remarks>
+    /// Absent by default. The provider refuses to compute without it rather than assuming delta-T is zero: a
+    /// 63.86 s error at J2000 is ~2.5 arcsec of solar motion, which is 2.5x the 1" target and would look like a
+    /// numerics defect while actually being a configuration omission.
+    /// </remarks>
+    public TtConversionSeam? TtSeam { get; init; }
+
     /// <summary>The kernel set this epic ships, with each kernel's <b>real</b> documented span.</summary>
     /// <remarks>
     /// DE440 covers 1550-01-01..2650-01-01. DE441 covers roughly -13200..17191, which <see cref="DateOnly"/> cannot
