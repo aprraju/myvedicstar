@@ -55,6 +55,7 @@ public sealed class KundaliCapabilityBoundaryTests
 
     [Theory]
     [InlineData(1799, 12, 31)]
+    [InlineData(2051, 1, 1)]
     [InlineData(2201, 1, 1)]
     [InlineData(1500, 6, 1)]
     public void Birth_dates_outside_the_supported_range_are_refused(int year, int month, int day)
@@ -65,7 +66,7 @@ public sealed class KundaliCapabilityBoundaryTests
     [Theory]
     [InlineData(1800, 1, 1)]
     [InlineData(2000, 6, 15)]
-    [InlineData(2200, 12, 31)]
+    [InlineData(2050, 12, 31)]
     public void Birth_dates_inside_the_supported_range_are_accepted(int year, int month, int day)
     {
         Assert.True(KundaliCapabilities.IsSupportedBirthDate(new DateOnly(year, month, day)));

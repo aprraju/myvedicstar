@@ -41,10 +41,10 @@ internal sealed class ParameterDocumentationTransformer : IOpenApiOperationTrans
                 "`Accept-Language` header. Unsupported languages fall back to the default language; untranslated text " +
                 "falls back field by field. The chosen language is returned in `language` and `Content-Language`.",
                 JsonValue.Create("en")),
-            ["date"] = ("Local calendar date at the location, `yyyy-MM-dd`, between 1900-01-01 and 2100-12-31.", JsonValue.Create("2026-09-29")),
+            ["date"] = ("Local calendar date at the location, `yyyy-MM-dd`, between 1800-01-01 and 2050-12-31.", JsonValue.Create("2026-09-29")),
             ["start"] = ("First local date of the range, `yyyy-MM-dd`.", JsonValue.Create("2026-09-29")),
             ["days"] = ("Number of consecutive days, 1–366.", JsonValue.Create(30)),
-            ["year"] = ("Gregorian year, 1900–2100.", JsonValue.Create(2026)),
+            ["year"] = ("Gregorian year, 1800–2050.", JsonValue.Create(2026)),
             ["month"] = ("Gregorian month, 1–12.", JsonValue.Create(9)),
             ["activity"] = (
                 "Activity key from `GET /api/v1/muhurta/activities`: `business`, `travel`, `property`, `vehicle`, `agreement`, " +

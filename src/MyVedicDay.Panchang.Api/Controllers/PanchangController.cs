@@ -113,7 +113,7 @@ public sealed class PanchangController(IPanchangFacade panchang, IFestivalFacade
 
     /// <summary>Panchang for a calendar month.</summary>
     /// <remarks>Returns every day of the Gregorian month (28–31 days) in date order.</remarks>
-    /// <param name="year">Gregorian year, 1900–2100.</param>
+    /// <param name="year">Gregorian year, 1800–2050.</param>
     /// <param name="month">Gregorian month, 1–12.</param>
     /// <param name="location">Location and tradition.</param>
     /// <param name="cancellationToken">Request cancellation.</param>
@@ -128,7 +128,7 @@ public sealed class PanchangController(IPanchangFacade panchang, IFestivalFacade
     /// Returns every day of the Gregorian year (365 or 366 days). The first request for a location calculates the
     /// whole year (a few hundred milliseconds); later requests for any part of it are served from cache.
     /// </remarks>
-    /// <param name="year">Gregorian year, 1900–2100.</param>
+    /// <param name="year">Gregorian year, 1800–2050.</param>
     /// <param name="location">Location and tradition.</param>
     /// <param name="cancellationToken">Request cancellation.</param>
     [HttpGet("year/{year:int}", Name = "GetPanchangYear")]
@@ -142,7 +142,7 @@ public sealed class PanchangController(IPanchangFacade panchang, IFestivalFacade
     /// Returns one day for the given local date at the location. The Panchang day runs from that date's sunrise to
     /// the next sunrise, so the last Tithi or Nakshatra listed usually ends on the following date.
     /// </remarks>
-    /// <param name="date">Local calendar date, `yyyy-MM-dd`, between 1900-01-01 and 2100-12-31.</param>
+    /// <param name="date">Local calendar date, `yyyy-MM-dd`, between 1800-01-01 and 2050-12-31.</param>
     /// <param name="location">Location and tradition.</param>
     /// <param name="cancellationToken">Request cancellation.</param>
     [HttpGet("{date}", Name = "GetPanchangForDate")]
