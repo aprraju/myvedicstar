@@ -163,8 +163,9 @@ public sealed class PanchangFacadeTests
     [Theory]
     [InlineData(2026, 13)]
     [InlineData(2026, 0)]
-    [InlineData(1899, 12)]
-    [InlineData(2101, 1)]
+    [InlineData(1799, 12)]
+    [InlineData(2051, 1)]
+    [InlineData(2099, 12)]
     public async Task Month_OutOfRange_ThrowsValidationException(int year, int month)
     {
         using var host = new BusinessTestHost(Instant.FromUtc(2026, 9, 28, 6, 0));

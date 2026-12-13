@@ -15,8 +15,8 @@
     "TrueNode"
   ],
   "dateSpanUtYears": {
-    "from": 1900,
-    "to": 2100
+    "from": 1800,
+    "to": 2050
   },
   "sites": [
     {
@@ -217,18 +217,18 @@
       "localDate": "2024-06-21"
     },
     {
-      "id": "delta-t-extreme-1900",
+      "id": "delta-t-extreme-1800",
       "latitudeDegrees": 48.857,
       "longitudeDegrees": 2.352,
       "timezone": "Europe/Paris",
-      "localDate": "1900-01-01"
+      "localDate": "1800-01-01"
     },
     {
-      "id": "delta-t-extreme-2100",
+      "id": "delta-t-extreme-2050",
       "latitudeDegrees": 48.857,
       "longitudeDegrees": 2.352,
       "timezone": "Europe/Paris",
-      "localDate": "2100-12-31"
+      "localDate": "2050-12-31"
     }
   ],
   "caseCounts": {

@@ -46,7 +46,7 @@ internal sealed class ApiDocumentTransformer(IConfiguration configuration) : IOp
           country it came from. The abbreviation follows daylight saving (CST in winter, CDT in summer). Show the display
           strings to users; use the ISO 8601 values for sorting and calculations, because abbreviations are ambiguous
           (IST is also used in Ireland and Israel).
-        * Supported dates: 1900-01-01 to 2100-12-31.
+        * Supported dates: 1800-01-01 to 2050-12-31.
 
         ## Daily guidance
         Every day includes `guidance`: simple consumer guidance for the selected tradition.

@@ -4,7 +4,7 @@ namespace MyVedicDay.Astronomy;
 /// ΔT = TT − UT, using the Espenak–Meeus polynomial expressions (NASA Five Millennium Canon of Solar Eclipses).
 /// </summary>
 /// <remarks>
-/// Within the supported range (1900–2100) the error is a few seconds of time, well inside the display precision
+/// Within the supported range (1800–2050) the error is a few seconds of time, well inside the display precision
 /// of Panchang periods. An ephemeris adapter backed by IERS data can replace this later.
 /// </remarks>
 internal static class DeltaT

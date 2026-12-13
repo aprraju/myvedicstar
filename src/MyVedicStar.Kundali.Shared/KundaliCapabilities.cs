@@ -29,7 +29,7 @@ public static class KundaliCapabilities
 
     /// <summary>Inclusive supported birth-date range. Instants outside it are refused, not extrapolated.</summary>
     public static readonly DateOnly MinimumSupportedBirthDate = new(1800, 1, 1);
-    public static readonly DateOnly MaximumSupportedBirthDate = new(2200, 12, 31);
+    public static readonly DateOnly MaximumSupportedBirthDate = new(2050, 12, 31);
 
     /// <summary>Rahu/Ketu are the mean lunar node. True-node positions are not produced.</summary>
     public const string LunarNodeConvention = "MeanNode";

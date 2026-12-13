@@ -11,14 +11,14 @@ public sealed class DateGateAgreementTests
 {
     private static readonly DateOnly BeforeFloor = new(1799, 12, 31);
     private static readonly DateOnly AtFloor = new(1800, 1, 1);
-    private static readonly DateOnly AtCeiling = new(2200, 12, 31);
-    private static readonly DateOnly AfterCeiling = new(2201, 1, 1);
+    private static readonly DateOnly AtCeiling = new(2050, 12, 31);
+    private static readonly DateOnly AfterCeiling = new(2051, 1, 1);
 
     [Theory]
     [InlineData(1799, 12, 31, false)]
     [InlineData(1800, 1, 1, true)]
-    [InlineData(2200, 12, 31, true)]
-    [InlineData(2201, 1, 1, false)]
+    [InlineData(2050, 12, 31, true)]
+    [InlineData(2051, 1, 1, false)]
     public void The_engine_gate_accepts_exactly_the_advertised_span(int year, int month, int day, bool serviceable)
     {
         var engine = new SpiceAstronomyEngine(SpiceConfiguration.Default);
@@ -31,8 +31,10 @@ public sealed class DateGateAgreementTests
     [Theory]
     [InlineData(1799, 12, 31)]
     [InlineData(1800, 1, 1)]
-    [InlineData(2200, 12, 31)]
-    [InlineData(2201, 1, 1)]
+    [InlineData(2050, 12, 31)]
+    [InlineData(2051, 1, 1)]
+    [InlineData(2099, 12, 31)]
+    [InlineData(2066, 1, 1)]
     [InlineData(5, 1, 1)]
     public void The_two_gates_cannot_disagree(int year, int month, int day)
     {

@@ -103,9 +103,16 @@ public sealed class HorizonsCorpusTests
         // follow it. That is a stated relationship rather than an assertion that one contains the other: the earlier
         // version of this test asserted containment and had to be rewritten when the two ranges diverged, which is the
         // assertion inventing a requirement the data never had.
-        Assert.True(ParityFixtures.From.Year < spec.Document.DateSpanUtYears.From,
-            "The parity fixtures are expected to reach earlier than the engine's supported range; if this changed, " +
-            "the corpus span decision should be revisited rather than the assertion relaxed.");
+        // api#282 narrowed the supported range to 1800-2050, so the fixtures no longer reach EARLIER than it: they
+        // start at the same year and only extend later. The direction of the old assertion was a property of the old
+        // range, not a requirement of the fixtures. What must still hold is that the fixtures are the wider span and
+        // are not narrower than the engine's claim.
+        Assert.True(ParityFixtures.From.Year <= spec.Document.DateSpanUtYears.From,
+            $"The parity fixtures start in {ParityFixtures.From.Year}, later than the engine's supported start " +
+            $"({spec.Document.DateSpanUtYears.From}); the upstream fixture set does not cover the claimed range.");
+        Assert.True(ParityFixtures.To.Year >= spec.Document.DateSpanUtYears.To,
+            $"The parity fixtures end in {ParityFixtures.To.Year}, earlier than the engine's supported end " +
+            $"({spec.Document.DateSpanUtYears.To}); the upstream fixture set does not cover the claimed range.");
     }
 
     [Fact]
