@@ -17,7 +17,7 @@ This is the only ground truth permitted. **The analytical Keplerian provider is 
 truth** (architect ruling, api#282) — it is the thing being replaced, so agreeing with it would prove nothing.
 
 Fixtures are checked in and tests never call the network. The existing harness
-`astronomy/planetary-validation-epochs.json` (35 rows: Mercury–Saturn × 7 epochs, 1900–2100) is **reused, not
+`astronomy/planetary-validation-epochs.json` (35 rows: Mercury–Saturn × 7 epochs sampled 1901..2099) is **reused, not
 duplicated**. Its `provenance` block already declares the query and is the normative statement; this document
 restates it so the SPICE side can be compared against the same definitions rather than a paraphrase.
 
@@ -29,14 +29,21 @@ restates it so the SPICE side can be compared against the same definitions rathe
 | **JPL DE440 kernel** | 1800-01-01 .. 2200-12-31 | `astronomy/FR-08-DEPENDENCY-INVENTORY.md:51` |
 | **JPL DE441 kernel** | extended; nominally begins before year 1, floored at what `DateOnly` can represent | same file, `:52` |
 | **Horizons reference rows** | the 7 epochs in the harness, 1901..2099 | `planetary-validation-epochs.json` |
-| **Product supported range** | 1900–2100 | api#282 scope |
+| **Product supported range** | **1800–2050** | owner ruling on api#282 — see the note below |
 
-**The product range sits inside both kernels' spans.** That is the reason a SPICE residual at 1901 or 2099 is
-allowed to be read as a real numeric error: there is no fit-range excuse available here, unlike the analytical
-side. On api#282's analytical investigation (PR #284) the two worst epochs sat outside JPL's element fit range
-(1800–2050) — so a large residual there was *not* evidence of an implementation defect. **No such reprieve
-applies to SPICE.** If a residual appears at the range edge under DE440/DE441, it is the numerics or the
-conventions, and must be investigated as such.
+### The kernel span does NOT widen the product range
+
+DE440's 1800–2200 is what the **file contains**. It is not what the product offers. The product supported range is
+**1800–2050** for every provider, SPICE included. **A reader must not conclude from this page that SPICE earns an
+extra 150 years** because its kernel reaches 2200: the range is a product decision applied at the same gate for
+both providers (`SpiceConfiguration.CoversDate` delegates to `AstronomyCapabilities.IsSupportedDate`), and a SPICE
+date outside 1800–2050 is refused exactly as an analytical one is.
+
+That matters for what a residual means. Because the product range (1800–2050) is now *identical* to JPL's
+analytical element fit range, the analytical side's old excuse is gone too: the previous note that the two worst
+epochs sat outside a 1800–2050 fit no longer describes a case the product can reach. Within the shipped range,
+**neither provider has a fit-range reprieve.** A residual at either edge is the numerics or the conventions, and
+must be investigated as such.
 
 This asymmetry is stated deliberately: it is the first thing a reader needs, and it changes what a number *means*.
 
@@ -170,6 +177,6 @@ the analytical provider, or that skips silently, does not establish this.
 
 ## 10. Open item that is NOT a convention
 
-Whether the shipped DE440/DE441 kernel set meets 1″ across the full 1900–2100 span is an empirical question this
+Whether the shipped DE440/DE441 kernel set meets 1″ across the product range **1800–2050** is an empirical question
 harness answers; it is not decided by this document. This document only guarantees that when the harness answers,
 it answers the same question on both sides.
