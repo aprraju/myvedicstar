@@ -37,6 +37,19 @@ public static class KundaliCapabilities
     /// <summary>Latitude convention for the ascendant: true sidereal (no refraction, no topocentric parallax).</summary>
     public const string AscendantConvention = "GeocentricTrueSidereal";
 
+    /// <summary>KUN-15 comparison capabilities. Declared as data rather than inferred from the presence of the
+    /// comparison endpoint, because a client may only claim what the boundary says: the UI gates its comparison surface
+    /// on this flag, so leaving it out would make the endpoint unusable through no fault of the endpoint.
+    /// <see cref="AshtakootaComparisonIndeterminateReasons"/> is published for the same reason as the unsupported lists
+    /// above - a caller renders "unavailable, and why" from the report instead of hard-coding reason strings.</summary>
+    public const bool PublishesAshtakootaComparison = true;
+
+    /// <summary>Machine-readable reasons a category can be indeterminate (see
+    /// <see cref="KundaliAshtakootaCategory.Reason"/>). Published so a client can map each reason to localized copy
+    /// without guessing at server vocabulary.</summary>
+    public static readonly IReadOnlyList<string> AshtakootaComparisonIndeterminateReasons =
+        ["birth-time-uncertainty", "missing-placement", "unsupported-input"];
+
     public static bool IsSupportedDivisional(int divisions) => SupportedDivisionalCharts.Contains(divisions);
     public static bool IsProvisionalDivisional(int divisions) => ProvisionalDivisionalCharts.Contains(divisions);
     public static bool IsSupportedBirthDate(DateOnly dateOfBirth) =>
@@ -52,6 +65,8 @@ public static class KundaliCapabilities
         AscendantConvention,
         MinimumSupportedBirthDate,
         MaximumSupportedBirthDate,
+        PublishesAshtakootaComparison,
+        AshtakootaComparisonIndeterminateReasons,
         [
             "D60 and divisionals finer than D9 are returned provisional only, with a boundary distance; they are never asserted as definitive.",
             "Shadbala Chesta Bala is not computed; any Shadbala total is partial and is not a classical required-rupas verdict.",
@@ -75,6 +90,11 @@ public sealed record KundaliCapabilityReport(
     string AscendantConvention,
     DateOnly MinimumSupportedBirthDate,
     DateOnly MaximumSupportedBirthDate,
+    /// <summary>True when the KUN-15 two-profile Ashtakoota comparison is served. Published as a flag so a client that
+    /// gates on capabilities can enable the surface from the boundary alone.</summary>
+    bool SupportsAshtakootaComparison,
+    /// <summary>The closed set of reasons an Ashtakoota category can be indeterminate.</summary>
+    IReadOnlyList<string> AshtakootaComparisonIndeterminateReasons,
     IReadOnlyList<string> UnsupportedCapabilities,
     /// <summary>The closed set of section ids a report can be asked for. Published so a client binds to these ids
     /// instead of asserting the server's structure; a report request naming anything outside this set is rejected
