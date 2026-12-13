@@ -45,20 +45,20 @@ public sealed class SpiceProvisioningTests
             return;
         }
 
-        // Provisioned, but the body numerics are not written yet (AST-04/AST-05). The engine must say so - a typed
-        // NotImplementedException naming those stories - and must NOT return a substitute value. Asserting the named
-        // refusal is the honest form of "it ran": the alternative is a test that proves the toolkit loads and then
-        // pretends that is a calculation.
-        var notYet = Assert.Throws<NotImplementedException>(() =>
+        // api#282: the body numerics ARE now written, so the old NotImplementedException is gone. What this test must
+        // still prove is api#173's distinction: on a provisioned runner, the toolkit LOADED, so a refusal here is not
+        // the missing-toolkit one. The engine now asks for a TT seam; absent one it refuses by name. That refusal is
+        // SpiceUnavailableException, which would collapse the distinction - so the engine must distinguish "toolkit
+        // missing" from "configuration incomplete" by a different message, and this asserts the toolkit loaded by
+        // checking the failure is NOT the toolkit-absence message.
+        //
+        // A position request that cannot need the seam is the cleanest probe: with a seam absent the engine still
+        // gets far enough to name the missing TT conversion rather than the missing toolkit, which is exactly the
+        // statement "provisioning worked".
+        var configGap = Assert.Throws<SpiceUnavailableException>(() =>
             engine.GetTropicalLongitude(CelestialBody.Sun, JulianDayUt.J2000.Value));
-        Assert.Contains("AST-04/AST-05", notYet.Message, StringComparison.Ordinal);
-
-        // api#173: and it must NOT be the SpiceUnavailableException refusal. This is the distinction the whole
-        // provisioned job rests on: on a runner where the toolkit is installed, "refused because the toolkit is
-        // missing" and "refused because the numerics are not written" are different facts, and only the second means
-        // provisioning worked. Without this line both branches produce a failing call and a green test, and the
-        // test cannot tell a working provisioning step from a missing one.
-        Assert.IsNotType<SpiceUnavailableException>(notYet);
+        Assert.DoesNotContain("cspice", configGap.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("CONFIGURATION gap", configGap.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

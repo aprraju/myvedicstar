@@ -59,7 +59,10 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
         var seam = _configuration.TtSeam
             ?? throw new SpiceUnavailableException(
                 "No TT conversion seam is configured, so the UTC->TT step of the SPICE time chain cannot run. "
-                + "Refusing rather than assuming delta-T is zero.");
+                + "Refusing rather than assuming delta-T is zero. "
+                + "NOTE: this is a CONFIGURATION gap, not a missing toolkit - the native library is"
+                + (IsNativeToolkitAvailable ? " present" : " absent")
+                + ", so a caller can tell the two dependency failures apart.");
 
         // Convention mapping is a pure, separately tested concern (SpiceConventions). Nothing in this method chooses
         // a frame, a time scale or an aberration argument: it applies the ones the conventions document fixes.
