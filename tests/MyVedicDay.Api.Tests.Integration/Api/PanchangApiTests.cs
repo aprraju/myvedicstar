@@ -321,7 +321,8 @@ public sealed class PanchangApiTests(ApiTestFactory factory) : IClassFixture<Api
     [InlineData("/api/v1/panchang/range?start=2026-01-01&days=0&latitude=17&longitude=78")]
     [InlineData("/api/v1/panchang/range?days=5&latitude=17&longitude=78")]
     [InlineData("/api/v1/panchang/month/2026/13?latitude=17&longitude=78")]
-    [InlineData("/api/v1/panchang/year/1800?latitude=17&longitude=78")]
+    [InlineData("/api/v1/panchang/year/1799?latitude=17&longitude=78")]
+    [InlineData("/api/v1/panchang/year/2099?latitude=17&longitude=78")]
     [InlineData("/api/v1/panchang/2026-02-30?latitude=17&longitude=78")]
     public async Task InvalidInput_ReturnsValidationProblemDetails(string url)
     {
