@@ -29,20 +29,28 @@ public sealed class ReferenceBackedCorpusScoringTests
     private static readonly IReadOnlyDictionary<string, double> PinnedResiduals =
         new SortedDictionary<string, double>(StringComparer.Ordinal)
         {
-            ["Jupiter@2451545"] = 360.780,
-            ["Jupiter@2461115"] = 1321.602,
-            ["Mars@2451545"] = 48.039,
-            ["Mars@2461115"] = 1314.643,
-            ["Mercury@2451545"] = 65.871,
-            ["Mercury@2461115"] = 1298.957,
+            // api#279: the 2026 planet values were ~1300" because the comparison subtracted a J2000 ecliptic
+            // longitude from an ecliptic-of-DATE row. With the frame normalised (precession applied to the planet
+            // ports only), the 2026 planets collapse to single-digit-to-tens of arcseconds. The pre-correction
+            // values are recorded in astronomy/CONVENTION-AUDIT-1300-RESIDUAL.md, not silently replaced here.
+            //
+            // The J2000 values are UNCHANGED: precession is exactly zero at that epoch, which is the control that
+            // proves the correction is a frame rotation and not a fudge factor.
+            ["Jupiter@2451545"] = 360.780,   // pre-correction 360.780
+            ["Jupiter@2461115"] = 3.840,     // pre-correction 1321.602
+            ["Mars@2451545"] = 48.039,       // pre-correction 48.039
+            ["Mars@2461115"] = 3.119,        // pre-correction 1314.643
+            ["Mercury@2451545"] = 65.871,    // pre-correction 65.871
+            ["Mercury@2461115"] = 18.804,    // pre-correction 1298.957
+            // Sun and Moon are served by IEphemeris, already mean equinox of date - NOT precessed, so unchanged.
             ["Moon@2451545"] = 41.716,
             ["Moon@2461115"] = 25.247,
-            ["Saturn@2451545"] = 561.706,
-            ["Saturn@2461115"] = 1054.584,
+            ["Saturn@2451545"] = 561.706,    // pre-correction 561.706
+            ["Saturn@2461115"] = 263.177,    // pre-correction 1054.584
             ["Sun@2451545"] = 13.708,
             ["Sun@2461115"] = 6.387,
-            ["Venus@2451545"] = 48.253,
-            ["Venus@2461115"] = 1263.974,
+            ["Venus@2451545"] = 48.253,      // pre-correction 48.253
+            ["Venus@2461115"] = 53.788,      // pre-correction 1263.974
         };
 
     [Fact]

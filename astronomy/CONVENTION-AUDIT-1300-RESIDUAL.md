@@ -93,3 +93,43 @@ record max/mean/RMS per planet. **No tolerance is changed and no numerics are wr
 
 *Sources: `PlanetEphemeris.cs` (IPlanetEphemeris remarks), `astronomy/MyVedicStar.Astronomy.Core/Reference/EclipticOfDate.cs`,
 `horizons-reference.json` (rows + provenance), `CorpusEvaluation.cs` (comparison path). Architect ruling: issue #279 comment 7678443715.*
+---
+
+## Slice 2 — the frame normalisation is now implemented in the comparison path
+
+The correction described above is applied in `CorpusEvaluation.EngineLongitude`: planet longitudes from
+`IPlanetEphemeris` are precessed J2000 → ecliptic of date by
+`EclipticOfDate.PrecessionArcseconds(julianDayUt) / 3600` — **the same function the reference generator uses**, so the
+two sides cannot be precessed by two implementations that disagree. Sun, Moon and Mean Node are **not** precessed: they
+are already of-date, and precessing them moved the Sun from −6.4″ to +1311″.
+
+### Residual distribution after normalisation (arcsec)
+
+Two epochs only (J2000, 2026) — this is a distribution over the committed rows, **not** a corpus sweep.
+
+| Body | JD 2451545 | JD 2461115 | max | mean | RMS |
+|---|---|---|---|---|---|
+| Mercury | 65.871 | 18.804 | **65.871** | 42.337 | 48.439 |
+| Venus | 48.253 | 53.788 | **53.788** | 51.020 | 51.096 |
+| Mars | 48.039 | 3.119 | **48.039** | 25.579 | 34.040 |
+| Jupiter | 360.780 | 3.840 | **360.780** | 182.310 | 255.124 |
+| Saturn | 561.706 | 263.177 | **561.706** | 412.442 | 438.620 |
+| Sun | 13.708 | 6.387 | **13.708** | 10.047 | 10.694 |
+| Moon | 41.716 | 25.247 | **41.716** | 33.481 | 34.479 |
+
+### What this does and does not establish
+
+**Does:** the 2026 planetary residuals are no longer dominated by a frame artefact. Mars went 1314.6″ → 3.1″ and
+Jupiter 1321.6″ → 3.8″, which removes the ~1300″ baseline defect the architect ruled on.
+
+**Does not:**
+- **No planet meets 1″.** Best case is Mars at 3.1″ at one epoch; the max column is still 48–562″.
+- **The J2000 column is unchanged** — precession is zero there, so those residuals are the analytical series' own error
+  and remain the thing Option 1 must explain.
+- **Two epochs is not a corpus sweep.** The architect's mandatory criteria include multiple epochs across the supported
+  range and 95th-percentile residuals; neither exists yet.
+- **No per-planet thresholds established**, no architectural approval sought.
+- **Saturn remains the worst body** at 263–562″. The provider's remarks document 400–600″ for Jupiter/Saturn, so this is
+  consistent with the known element-fit limitation rather than a residual frame error — but it is still an unmet target.
+
+**No tolerance was changed and no numerics were written.**

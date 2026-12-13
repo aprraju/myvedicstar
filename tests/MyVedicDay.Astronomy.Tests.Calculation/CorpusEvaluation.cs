@@ -1,5 +1,6 @@
 using MyVedicDay.Astronomy;
 using MyVedicStar.Astronomy.Core;
+using MyVedicStar.Astronomy.Reference;
 
 namespace MyVedicDay.Astronomy.Tests.Calculation;
 
@@ -210,19 +211,53 @@ public static class CorpusAccuracyHarness
     internal static double? EngineLongitudeForTesting(CelestialBody body, double julianDayUt) =>
         EngineLongitude(body, julianDayUt, new MeeusGrahaPositionsProvider(), new MeeusEphemeris());
 
+    /// <summary>
+    /// The engine's longitude for a body, normalised to the REFERENCE frame before comparison (api#279).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The frame normalisation is the whole correction.</b> <c>IPlanetEphemeris</c> documents the <b>J2000 ecliptic</b>;
+    /// the Horizons rows are <b>ecliptic of date</b>. Subtracting one from the other compared two different frames and
+    /// produced a ~1300" residual that was a measure of the measurement, not of the engine. Precession is ~50.3"/year,
+    /// so the discrepancy is 0" at J2000 and ~1318" by 2026.
+    /// </para>
+    /// <para>
+    /// <b>Planets only.</b> <see cref="IEphemeris"/> already documents <b>mean equinox of date</b> for the Sun and Moon,
+    /// so precessing THEM would be an over-correction - and measurably so: it moved the Sun's residual from -6.4" to
+    /// +1311". The Mean Node is likewise already of-date. Only the bodies served by <c>IPlanetEphemeris</c> receive the
+    /// rotation, which is exactly the asymmetry that revealed the bug.
+    /// </para>
+    /// <para>
+    /// This changes the COMPARISON, not the engine: no provider output is altered, and no tolerance is touched.
+    /// </para>
+    /// </remarks>
     private static double? EngineLongitude(CelestialBody body, double julianDayUt,
         MeeusGrahaPositionsProvider planets, IEphemeris sunMoon) => body switch
     {
+        // Already mean equinox of date - no precession.
         CelestialBody.Sun => sunMoon.GetSunLongitude(julianDayUt),
         CelestialBody.Moon => sunMoon.GetMoonLongitude(julianDayUt),
         CelestialBody.MeanNode => MeanLunarNode.MeanEquinoxLongitude(DeltaT.ToJulianEphemerisDay(julianDayUt)),
-        CelestialBody.Mercury => planets.TropicalLongitude(Graha.Mercury, julianDayUt),
-        CelestialBody.Venus => planets.TropicalLongitude(Graha.Venus, julianDayUt),
-        CelestialBody.Mars => planets.TropicalLongitude(Graha.Mars, julianDayUt),
-        CelestialBody.Jupiter => planets.TropicalLongitude(Graha.Jupiter, julianDayUt),
-        CelestialBody.Saturn => planets.TropicalLongitude(Graha.Saturn, julianDayUt),
+
+        // IPlanetEphemeris returns J2000; precess to the reference frame (ecliptic of date).
+        CelestialBody.Mercury => ToDate(planets.TropicalLongitude(Graha.Mercury, julianDayUt), julianDayUt),
+        CelestialBody.Venus => ToDate(planets.TropicalLongitude(Graha.Venus, julianDayUt), julianDayUt),
+        CelestialBody.Mars => ToDate(planets.TropicalLongitude(Graha.Mars, julianDayUt), julianDayUt),
+        CelestialBody.Jupiter => ToDate(planets.TropicalLongitude(Graha.Jupiter, julianDayUt), julianDayUt),
+        CelestialBody.Saturn => ToDate(planets.TropicalLongitude(Graha.Saturn, julianDayUt), julianDayUt),
         _ => null
     };
+
+    /// <summary>
+    /// Rotates a J2000 ecliptic longitude onto the ecliptic of date (api#279).
+    /// </summary>
+    /// <remarks>
+    /// Uses <see cref="EclipticOfDate.PrecessionArcseconds"/> - the SAME function the reference generator uses - so the
+    /// two sides of the comparison are precessed by one implementation rather than two that could disagree.
+    /// </remarks>
+    private static double ToDate(double j2000LongitudeDegrees, double julianDayUt) =>
+        AngleMath.NormalizeDegrees(
+            j2000LongitudeDegrees + (EclipticOfDate.PrecessionArcseconds(julianDayUt) / 3600.0));
 
     private static CorpusEvaluation Unscored(CorpusCase caseItem, CorpusCaseStatus status, string detail) =>
         new(caseItem, status, null, null, detail);
