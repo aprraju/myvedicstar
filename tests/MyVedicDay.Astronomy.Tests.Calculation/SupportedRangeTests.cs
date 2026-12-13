@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using NodaTime;
 using MyVedicDay.Astronomy;
 
@@ -17,7 +19,7 @@ namespace MyVedicDay.Astronomy.Tests.Calculation;
 /// <b>both</b> sides, the boundary years themselves, and the specific epochs the old over-claim made reachable.
 /// </para>
 /// </remarks>
-public sealed class SupportedRangeTests
+public sealed partial class SupportedRangeTests
 {
     [Fact]
     public void The_supported_range_is_exactly_the_element_fit_interval()
@@ -102,7 +104,7 @@ public sealed class SupportedRangeTests
 
         // And the source of every gate is the shared constant, not a literal.
         var gateFiles = new[] { "CalendarRangeBuilder.cs", "MuhurtaFacade.cs", "FestivalFacade.cs" };
-        var root = FindSourceRoot();
+        var root = Path.Combine(FindRepositoryRoot(), "src");
         foreach (var gate in gateFiles)
         {
             var path = Directory.EnumerateFiles(root, gate, SearchOption.AllDirectories).First();
@@ -115,38 +117,83 @@ public sealed class SupportedRangeTests
     [Fact]
     public void No_second_range_authority_declares_a_wider_span()
     {
-        // SupportedDates is the single authority. A duplicate constant elsewhere stating 2100 or 2200 would leave a
+        // SupportedDates is the single authority. A duplicate constant elsewhere stating a later year would leave a
         // hole the constant assertions above cannot see, because callers would follow the looser one.
-        var root = FindSourceRoot();
-        var offenders = Directory
+        //
+        // Two deliberate choices here, both of which the previous version got wrong:
+        //  1. The scan is rooted at the REPOSITORY root, not at src/. The widest declaration that ever existed
+        //     (AstronomyCapabilities.MaximumSupportedDate = 2200) lived in astronomy/, outside the src/ subtree,
+        //     so a src-rooted scan could not read the very file it was written to catch.
+        //  2. Offenders are detected BY VALUE, not by spelling. Grepping for the literal "MaxYear = 2100" misses
+        //     "MaximumSupportedDate = new(2200, 12, 31)" - the exact form the real offender used.
+        var root = FindRepositoryRoot();
+        var scanned = Directory
             .EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
                         && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")
                         && !path.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}"))
+            .Where(path => !IsTestOrFixtureFile(path))
+            .ToArray();
+
+        // The scan must actually reach outside src/, or this test can silently return to being blind after a
+        // directory move. Asserting the coverage is part of the guard, not decoration around it.
+        Assert.Contains(scanned, path => Path.GetFileName(path) == "AstronomyCapabilities.cs");
+        Assert.Contains(scanned, path => Path.GetFileName(path) == "KundaliCapabilities.cs");
+
+        var offenders = scanned
             .Where(path => Path.GetFileName(path) != "SupportedDates.cs")
-            .Where(path => File.ReadAllText(path) is var text
-                        && (text.Contains("MaxYear = 2100") || text.Contains("MaximumSupportedBirthDate = new(2200")))
+            .Where(path => DeclaredMaximumYear(File.ReadAllText(path)) is int year && year > SupportedDates.MaxYear)
             .Select(Path.GetFileName)
             .ToArray();
 
         Assert.True(offenders.Length == 0,
-            $"These files still declare a range wider than SupportedDates: {string.Join(", ", offenders)}.");
+            $"These files declare a range wider than SupportedDates.MaxYear ({SupportedDates.MaxYear}): "
+            + $"{string.Join(", ", offenders)}.");
     }
 
-    private static string FindSourceRoot()
+    /// <summary>
+    /// True for test projects and for fixture/reference spans, which are not product range claims: a fixture may
+    /// legitimately cover a wider span than the product supports, because it is data being compared, not a promise.
+    /// </summary>
+    private static bool IsTestOrFixtureFile(string path) =>
+        path.Contains($"{Path.DirectorySeparatorChar}tests{Path.DirectorySeparatorChar}")
+        || path.Contains(".Tests")
+        || Path.GetFileName(path) is "ParityFixtures.cs";
+
+    /// <summary>
+    /// Extracts the maximum year a file claims as a supported bound, by value. Recognises the declarations this
+    /// codebase actually uses, and returns null when the file makes no maximum-bound claim.
+    /// </summary>
+    private static int? DeclaredMaximumYear(string text)
+    {
+        var candidates = new List<int>();
+        foreach (Match match in MaximumBoundPattern().Matches(text))
+        {
+            if (int.TryParse(match.Groups["year"].Value, CultureInfo.InvariantCulture, out var year))
+            {
+                candidates.Add(year);
+            }
+        }
+
+        return candidates.Count == 0 ? null : candidates.Max();
+    }
+
+    [GeneratedRegex(@"Maximum(?:Supported|SupportedBirth)Date\s*=\s*new\s*\(\s*(?<year>\d{4})|\bMaxYear\s*=\s*(?<year>\d{4})")]
+    private static partial Regex MaximumBoundPattern();
+
+    private static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            var candidate = Path.Combine(directory.FullName, "src");
-            if (Directory.Exists(candidate))
+            if (Directory.Exists(Path.Combine(directory.FullName, ".git")))
             {
-                return candidate;
+                return directory.FullName;
             }
 
             directory = directory.Parent;
         }
 
-        throw new DirectoryNotFoundException("Could not locate src above the test binary.");
+        throw new DirectoryNotFoundException("Could not locate the repository root (a .git directory) above the test binary.");
     }
 }
