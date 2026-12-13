@@ -35,9 +35,22 @@ public interface IPlanetEphemeris
 
 /// <summary>
 /// Planet positions from the Keplerian elements and secular rates of Standish, "Keplerian Elements for Approximate
-/// Positions of the Major Planets" (JPL), table 1, fitted to 1800–2050. Errors are about 20″ for Venus and the Earth,
-/// 40″ for Mars and 400–600″ (0.1–0.2°) for Jupiter and Saturn, which is ample for combustion orbs of 8–17°.
+/// Positions of the Major Planets" (JPL), table 1, fitted to <b>1800–2050 AD</b>.
 /// </summary>
+/// <remarks>
+/// Nominal heliocentric-longitude errors over that fit interval are 15″ for Mercury, 20″ for Venus, 40″ for Mars,
+/// 400″ for Jupiter and 600″ for Saturn (api#282 — Saturn's figure, not a shared 400–600″ range: those are two
+/// different per-body numbers).
+/// <para>
+/// These are <b>typical values over the fit interval, not per-epoch bounds</b>, and they say nothing about epochs
+/// outside 1800–2050 — JPL warns the elements "are not valid outside the given time-interval". This product supports
+/// 1900–2100, so part of the supported span runs past the fit and residuals there can exceed the figures above with
+/// no documented bound. Verified against an independent implementation of the same elements in api#282: the residual
+/// belongs to the element series, not to how this class applies it.
+/// </para>
+/// <para>
+/// The figures remain ample for combustion orbs of 8–17°.
+/// </remarks>
 internal sealed class KeplerianPlanetEphemeris : IPlanetEphemeris
 {
     private const double RetrogradeStepDays = 0.5;
