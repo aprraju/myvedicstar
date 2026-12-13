@@ -43,11 +43,13 @@ public interface IPlanetEphemeris
 /// different per-body numbers).
 /// <para>
 /// These are <b>typical values over the fit interval, not per-epoch bounds</b>, and they say nothing about epochs
-/// outside 1800–2050 — JPL warns the elements "are not valid outside the given time-interval". This product supports
-/// 1900–2100, so part of the supported span runs past the fit and residuals there can exceed the figures above with
-/// no documented bound. That range is now narrowed to the fit interval (see <see cref="SupportedDates"/>), so dates
-/// outside it are refused rather than extrapolated. Verified against an independent implementation of the same elements in api#282: the residual
-/// belongs to the element series, not to how this class applies it.
+/// outside 1800–2050 — JPL warns the elements "are not valid outside the given time-interval", where residuals have no
+/// documented bound. The product's supported range is therefore exactly this fit interval (see
+/// <see cref="SupportedDates"/>), and dates outside it are refused rather than extrapolated.
+/// </para>
+/// <para>
+/// Verified against an independent implementation of the same elements in api#282: the residual belongs to the element
+/// series, not to how this class applies it.
 /// </para>
 /// <para>
 /// The figures remain ample for combustion orbs of 8–17°.
