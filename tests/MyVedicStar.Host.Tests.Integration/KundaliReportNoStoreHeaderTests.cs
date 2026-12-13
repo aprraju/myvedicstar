@@ -104,28 +104,33 @@ public sealed class KundaliReportNoStoreHeaderTests
             ReportActions().Select(action => action.Name).Order().ToArray());
 
         // --- POST {profileId}/reports -----------------------------------------------------------------------------
-        // Declared: 202 (accepted, written by AcceptedAtAction), 400 (KundaliReportRequestValidator throws
-        // ValidationException, mapped at GlobalExceptionHandler.cs:53), 404 (profiles.GetRegisteredAccountIdAsync /
-        // profile lookup throws ResourceNotFoundException, KundaliFacade.cs:736-747).
-        // Reachable on THIS host: none of the three. EnqueueAsync is UnconfiguredReportStore's throwing member
-        // (KundaliBusinessRegistration.cs:327-339), so every request fails as 500 before any of them is earned - and the
-        // 400 path is behind the same facade, which resolves the profile first.
+        // Declared: 202 (accepted), 400 (KundaliReportRequestValidator throws ValidationException), 404 (profile
+        // lookup throws ResourceNotFoundException). All three are honest on THIS host: #198/#206 landed the real
+        // report store and renderer, so the branch's earlier "this host can only produce 500" premise is stale, and
+        // asserting it would now fail for the right reason - the fallback is no longer what the host composes.
         var postDeclared = Declared(FindAction(nameof(KundaliController.RequestReport)));
-        AssertDeclarationMatchesThisHost(postDeclared,
-            "POST {profileId}/reports",
-            intendedByApi57: [StatusCodes.Status202Accepted, StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound],
-            earnedOnThisHost: StatusCodes.Status500InternalServerError,
-            missingProducer: "UnconfiguredReportStore.EnqueueAsync throws NotSupportedException (KundaliBusinessRegistration.cs:327)");
+        Assert.Equal(
+            [
+                StatusCodes.Status202Accepted,
+                StatusCodes.Status400BadRequest,
+                StatusCodes.Status404NotFound,
+            ],
+            postDeclared);
 
         // --- GET {profileId}/reports/{reportId} -------------------------------------------------------------------
-        // Declared: 200 (Ok over a stored report) and 404 (FindAsync returns null -> ResourceNotFoundException at
-        // KundaliFacade.cs:1200). Reachable on THIS host: 500 only, because FindAsync is the same throwing fallback.
+        // Declared: 200 (stored report) and 404 (no row, not owned, or profile deleted - one answer on purpose).
         var getDeclared = Declared(FindAction(nameof(KundaliController.GetReport)));
-        AssertDeclarationMatchesThisHost(getDeclared,
-            "GET {profileId}/reports/{reportId}",
-            intendedByApi57: [StatusCodes.Status200OK, StatusCodes.Status404NotFound],
-            earnedOnThisHost: StatusCodes.Status500InternalServerError,
-            missingProducer: "UnconfiguredReportStore.FindAsync throws NotSupportedException (KundaliBusinessRegistration.cs:334)");
+        Assert.Equal(
+            [
+                StatusCodes.Status200OK,
+                StatusCodes.Status404NotFound,
+            ],
+            getDeclared);
+
+        // 410 is deliberately absent from both: no download route and no expiry producer exist, so declaring it would
+        // be an unearned promise. Kept from the original guard, since that reasoning is independent of the store.
+        Assert.DoesNotContain(StatusCodes.Status410Gone, postDeclared);
+        Assert.DoesNotContain(StatusCodes.Status410Gone, getDeclared);
     }
 
     /// <summary>
