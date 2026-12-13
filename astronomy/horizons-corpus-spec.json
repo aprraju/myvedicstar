@@ -1,5 +1,5 @@
 {
-  "$comment": "AST-09 corpus specification (issue #74). The case matrix is a SPEC, not an assertion: case enumeration is code (tests/MyVedicDay.Astronomy.Tests.Calculation/HorizonsCorpusSpec.cs) and the loader refuses a spec that contradicts the engine's own supported range. CaseCounts is the number of cases carried per dimension; the suite asserts >= 10000 enumerated cases and reports counts per category. Editing a number here without editing the enumeration is a failing test, not a silent narrowing.",
+  "$comment": "AST-09 corpus specification (issue #74). The case matrix is an ENUMERATED SPEC, NOT a measurement: case enumeration is code (tests/MyVedicDay.Astronomy.Tests.Calculation/HorizonsCorpusSpec.cs) and the loader refuses a spec that contradicts the engine's own supported range. CaseCounts is the number of cases carried per dimension; the suite asserts >= 10000 enumerated cases and reports counts per category. Editing a number here without editing the enumeration is a failing test, not a silent narrowing. The cases enumerated here are NOT measured: only the rows in astronomy/horizons-reference.json carry a residual. Enumerating 10,000 cases is not measuring 10,000 (api#274).",
   "bodies": [
     "Sun",
     "Moon",

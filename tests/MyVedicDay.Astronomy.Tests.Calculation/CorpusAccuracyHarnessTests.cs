@@ -256,4 +256,62 @@ public sealed class CorpusAccuracyHarnessTests
         Assert.Equal("DE441", reference.Provenance.EphemerisSource);
         Assert.NotEmpty(reference.Provenance.RetrievedUtc);
     }
+
+    [Fact]
+    public void The_enumerated_case_count_is_never_reported_as_measured_coverage()
+    {
+        // api#274: the conflation this gate exists to make impossible. The corpus spec ENUMERATES 10,000 cases; the
+        // committed Horizons set MEASURES 14 rows. Both were called "corpus", and a reader who saw 10,000 and stopped
+        // was told nothing true about accuracy. The reporting layer already separates the two; this asserts the
+        // separation holds, so a future change cannot quietly start calling the enumeration a measurement.
+        var measuredRows = HorizonsAccuracyTests.HorizonsReference
+            .Load(HorizonsCorpusTests.FindSolutionRoot()).Rows.Count;
+        var enumerated = CorpusAccuracyHarness.All.Count;
+
+        // The two numbers are different by orders of magnitude, and the gate states both rather than asserting an
+        // inequality, so a failure tells the reader which number moved.
+        Assert.True(enumerated >= 10_000,
+            $"The enumeration must still carry the 10,000 contracted cases; it carries {enumerated}.");
+        Assert.True(measuredRows < enumerated,
+            $"Measured rows ({measuredRows}) must be fewer than enumerated cases ({enumerated}) until every case has a " +
+            "committed reference. Equal counts would mean the spec's generated instants were silently replaced by " +
+            "the measured set, which would hide how little is actually measured.");
+
+        // The report must lead with the measured count, never with the corpus size alone.
+        var report = CorpusEvaluationReport.Render(CorpusAccuracyHarness.All);
+        Assert.Contains($"Compared against an independent reference: {CorpusAccuracyHarness.All.Count(e => e.WasCompared)}",
+            report, StringComparison.Ordinal);
+        Assert.Contains("Not measured:", report, StringComparison.Ordinal);
+
+        // And the word "corpus" alone must not appear as a coverage claim: the report says "Total cases", which is the
+        // enumeration, and separately states how many were compared.
+        Assert.DoesNotContain("corpus coverage:", report, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void The_reference_artefacts_are_named_so_enumeration_cannot_be_mistaken_for_measurement()
+    {
+        // api#274: naming is the cheapest durable fix. The measured file is "reference"; the enumerated matrix is
+        // "corpus-spec". A file called "corpus" holding 14 rows would invite exactly the misreading.
+        var root = HorizonsCorpusTests.FindSolutionRoot();
+        var measuredPath = Path.Combine(root, "astronomy", "horizons-reference.json");
+        var enumeratedPath = Path.Combine(root, "astronomy", "horizons-corpus-spec.json");
+
+        Assert.True(File.Exists(measuredPath), $"Missing measured artefact: {measuredPath}");
+        Assert.True(File.Exists(enumeratedPath), $"Missing enumerated artefact: {enumeratedPath}");
+
+        // The enumerated artefact must SAY it is a spec and not a measurement, in its own data.
+        var spec = File.ReadAllText(enumeratedPath);
+        Assert.Contains("\"$comment\"", spec, StringComparison.Ordinal);
+        // api#274: the phrase this originally pinned ("SPEC, not an assertion") was itself the conflation - a spec is
+        // still not a measurement, and the wording let a reader see "spec" and stop before asking what was measured.
+        // The artefact must now say that it is enumerated and NOT measured, and must name the artefact that measures.
+        Assert.Contains("ENUMERATED SPEC, NOT a measurement", spec, StringComparison.Ordinal);
+        Assert.Contains("horizons-reference.json", spec, StringComparison.Ordinal);
+        Assert.Contains("Enumerating 10,000 cases is not measuring 10,000", spec, StringComparison.Ordinal);
+
+        // And the measured artefact must state its row provenance rather than implying a corpus.
+        var reference = File.ReadAllText(measuredPath);
+        Assert.Contains("DE441", reference, StringComparison.Ordinal);
+    }
 }
