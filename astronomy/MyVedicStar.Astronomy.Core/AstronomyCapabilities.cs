@@ -29,7 +29,7 @@ public static class AstronomyCapabilities
     /// <summary>The product's promised date span. A test asserts the shipped kernel configuration actually covers
     /// it, so the promise cannot drift away from the configuration.</summary>
     public static readonly DateOnly MinimumSupportedDate = new(1800, 1, 1);
-    public static readonly DateOnly MaximumSupportedDate = new(2200, 12, 31);
+    public static readonly DateOnly MaximumSupportedDate = new(2050, 12, 31);
 
     public static bool IsSupportedBody(CelestialBody body) => SupportedBodies.Contains(body);
     public static bool IsSupportedDate(DateOnly date) =>
@@ -37,7 +37,7 @@ public static class AstronomyCapabilities
 
     public static IReadOnlyList<string> UnsupportedCapabilities { get; } =
     [
-        "Dates outside 1800-01-01..2200-12-31 are refused, not extrapolated.",
+        "Dates outside 1800-01-01..2050-12-31 are refused, not extrapolated.",
         "No satellite, asteroid or comet positions.",
         "No runtime kernel download: kernels are supplied by the host image or mounted read-only.",
         "Ayanamsa Raman and Krishnamurti are exposed by the engine API but are not product defaults until a separate owner decision.",

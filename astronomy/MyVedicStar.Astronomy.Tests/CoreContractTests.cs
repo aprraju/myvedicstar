@@ -69,7 +69,7 @@ public sealed class CoreContractTests
         Assert.Contains(NodeConvention.True, report.SupportedNodeConventions);
         Assert.Contains(NodeConvention.Mean, report.SupportedNodeConventions);
         Assert.Equal(new DateOnly(1800, 1, 1), report.MinimumSupportedDate);
-        Assert.Equal(new DateOnly(2200, 12, 31), report.MaximumSupportedDate);
+        Assert.Equal(new DateOnly(2050, 12, 31), report.MaximumSupportedDate);
 
         // Absence must never be read as support: the unsupported list is explicit and non-empty.
         Assert.NotEmpty(report.UnsupportedCapabilities);
@@ -80,8 +80,10 @@ public sealed class CoreContractTests
     [Theory]
     [InlineData(1799, 12, 31, false)]
     [InlineData(1800, 1, 1, true)]
-    [InlineData(2100, 6, 15, true)]
-    [InlineData(2200, 12, 31, true)]
+    [InlineData(2049, 6, 15, true)]
+    [InlineData(2066, 1, 1, false)]
+    [InlineData(2099, 12, 31, false)]
+    [InlineData(2050, 12, 31, true)]
     [InlineData(2201, 1, 1, false)]
     public void Supported_date_span_is_enforced(int year, int month, int day, bool supported) =>
         Assert.Equal(supported, AstronomyCapabilities.IsSupportedDate(new DateOnly(year, month, day)));
