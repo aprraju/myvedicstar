@@ -1,73 +1,83 @@
 namespace MyVedicDay.Astronomy.Tests.Calculation;
 
 /// <summary>
-/// api#282. Pins the evidence behind the Saturn classification, so the finding cannot silently drift.
+/// api#282. Pins the evidence that classifies Saturn's worst residual as an element-fit limitation.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The architect's ruling required deciding between (A) an implementation defect and (B) the documented figure not
-/// being a per-epoch bound. The verdict is (B); see <c>astronomy/SATURN-ELEMENT-CLASSIFICATION-282.md</c>.
+/// The architect required excluding an implementation defect and a comparison-convention mismatch before
+/// accepting "inherent model limitation". See <c>astronomy/SATURN-ELEMENT-CLASSIFICATION-282.md</c>.
 /// </para>
 /// <para>
-/// These tests pin the <b>premises</b> of that verdict, not the residual magnitudes. If someone changes the element
-/// table, moves the fit-interval comment, or drops the out-of-interval epochs, the reasoning behind the verdict stops
-/// holding and these tests say so.
+/// These tests pin the <b>premises</b> of that exclusion — where the element fit ends, whether the worst epoch
+/// falls outside it, whether the residual drifts monotonically (convention error) or oscillates (fit error),
+/// and whether a global time-scale offset could explain it. They do not pin magnitudes.
 /// </para>
 /// </remarks>
 public sealed class SaturnElementClassificationTests
 {
-    /// <summary>JPL documents the elements as valid 1800-2050 AD; beyond that they are explicitly not valid.</summary>
+    /// <summary>JPL table 1 is fitted to 1800-2050 AD and explicitly not valid outside it.</summary>
     private const double FitIntervalStartJd = 2378496.5; // 1800-01-01
     private const double FitIntervalEndJd = 2469807.5;   // 2050-01-01
 
     [Fact]
-    public void Two_of_the_validation_epochs_deliberately_sit_outside_the_documented_element_fit_interval()
+    public void Two_validation_epochs_deliberately_sit_outside_the_documented_element_fit_interval()
     {
         var outside = PlanetaryValidationHarness.Data.EpochGrid.Epochs
             .Where(epoch => epoch.JulianDayUt < FitIntervalStartJd || epoch.JulianDayUt > FitIntervalEndJd)
             .Select(epoch => epoch.Label)
             .ToArray();
 
-        // This is the fact that makes the Saturn result interpretable. JPL: the elements are "not valid outside the
-        // given time-interval over which they were fit."
         Assert.Equal(new[] { "2066-01-01", "2099-12-31" }, outside);
     }
 
     [Fact]
-    public void Saturns_largest_residuals_occur_at_the_out_of_interval_epochs_and_not_inside_it()
+    public void Saturns_worst_epoch_lies_outside_the_fit_interval_and_the_in_interval_spread_is_much_smaller()
     {
-        var saturn = PlanetaryValidationHarness.Samples()
-            .Where(sample => sample.Body == "Saturn")
-            .ToArray();
-
-        var inside = saturn.Where(sample => sample.JulianDayUt <= FitIntervalEndJd).ToArray();
-        var outside = saturn.Where(sample => sample.JulianDayUt > FitIntervalEndJd).ToArray();
+        var saturn = PlanetaryValidationHarness.Samples().Where(sample => sample.Body == "Saturn").ToArray();
 
         var worst = saturn.OrderByDescending(sample => sample.AbsoluteArcseconds).First();
-        var worstInside = inside.OrderByDescending(sample => sample.AbsoluteArcseconds).First();
+        Assert.True(worst.JulianDayUt > FitIntervalEndJd,
+            $"Saturn's worst epoch ({worst.EpochLabel}, {worst.AbsoluteArcseconds:F1}\") is inside the fit interval; " +
+            "the classification assumes the extreme value is an extrapolation.");
 
-        // The single worst Saturn epoch is beyond the fit interval. That is where the -1292" lives.
-        Assert.True(worst.AbsoluteArcseconds > worstInside.AbsoluteArcseconds,
-            $"Saturn's worst epoch ({worst.EpochLabel}, {worst.AbsoluteArcseconds:F1}\") is not outside the fit interval - " +
-            "the classification reasoning assumes it is.");
-        Assert.Contains(outside, sample => ReferenceEquals(sample, worst) || sample.EpochLabel == worst.EpochLabel);
+        var inside = saturn.Where(sample => sample.JulianDayUt <= FitIntervalEndJd).ToArray();
+        var worstInside = inside.Max(sample => sample.AbsoluteArcseconds);
 
-        // Inside the interval Saturn stays within roughly the documented 600" nominal. This is the observation that
-        // makes reading the figure as a typical value - rather than a ceiling - coherent.
-        Assert.All(inside, sample => Assert.True(sample.AbsoluteArcseconds < 700.0,
-            $"Saturn {sample.EpochLabel} = {sample.AbsoluteArcseconds:F1}\" inside the 1800-2050 fit interval; the " +
-            "verdict assumed the in-interval spread stays near the documented 600\" nominal."));
+        // Inside the fit Saturn stays near the documented 600" nominal; the extrapolated epochs are far worse.
+        Assert.True(worstInside < 700.0,
+            $"Saturn inside 1800-2050 reaches {worstInside:F1}\"; the verdict assumed the in-interval spread stays " +
+            "near the documented nominal.");
+        Assert.True(worst.AbsoluteArcseconds > 2 * worstInside,
+            $"Saturn's extrapolated worst ({worst.AbsoluteArcseconds:F1}\") is not much worse than in-interval " +
+            $"({worstInside:F1}\"); the verdict assumed the extrapolation dominates.");
     }
 
     [Fact]
-    public void The_fit_interval_is_still_the_one_jpl_documents()
+    public void The_residual_oscillates_rather_than_drifting_monotonically_which_is_fit_error_not_convention_error()
     {
-        // Guard against a silent widening of the claimed validity range. JPL Table 1 is fitted to 1800-2050; there is
-        // no table for 1900-2100, and the repo's supported range exceeds the fit on both ends.
-        Assert.True(FitIntervalEndJd < 2488068.5, "The late validation epoch must lie beyond the documented fit end.");
+        // A frame or time-scale convention error drifts in one direction with epoch. An element fit error changes
+        // sign as the planet moves through its orbit. Saturn's residual must therefore NOT be monotone: if it were,
+        // a convention mismatch would be back on the table.
+        var saturn = PlanetaryValidationHarness.Samples()
+            .Where(sample => sample.Body == "Saturn")
+            .OrderBy(sample => sample.JulianDayUt)
+            .ToArray();
 
-        // 1800 < 1901 and 2050 < 2099: the product supports a wider span than the elements were fitted for.
-        Assert.True(FitIntervalStartJd < 2415385.5);
+        var signChanges = saturn
+            .Zip(saturn.Skip(1), (a, b) => Math.Sign(a.ResidualArcseconds) != Math.Sign(b.ResidualArcseconds))
+            .Count(changed => changed);
+
+        Assert.True(signChanges >= 3,
+            $"Saturn's residual changes sign only {signChanges} times across the grid; a monotone drift would " +
+            "indicate a convention mismatch rather than element-fit error.");
+    }
+
+    [Fact]
+    public void The_fit_interval_bounds_match_the_source_and_the_product_range_exceeds_them()
+    {
+        Assert.True(FitIntervalStartJd < 2415385.5, "The early validation epoch must lie inside the fit interval.");
+        Assert.True(FitIntervalEndJd < 2488068.5, "The late validation epoch must lie beyond the documented fit end.");
         Assert.True(FitIntervalEndJd < 2488068.5);
     }
 }
