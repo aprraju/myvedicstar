@@ -186,7 +186,11 @@ public sealed partial class SupportedRangeTests
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            if (Directory.Exists(Path.Combine(directory.FullName, ".git")))
+            // A linked worktree has .git as a FILE containing "gitdir: ...", not a directory. Checking only for a
+            // directory made this whole guard throw in every worktree build - the mode this repository is actually
+            // worked in - so it never ran where it was most needed.
+            var gitEntry = Path.Combine(directory.FullName, ".git");
+            if (Directory.Exists(gitEntry) || File.Exists(gitEntry))
             {
                 return directory.FullName;
             }
