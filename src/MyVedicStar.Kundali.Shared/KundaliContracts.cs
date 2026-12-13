@@ -213,6 +213,7 @@ public static class KundaliReportStatus
     public static readonly IReadOnlyList<string> All = [Queued, Running, Ready, Failed];
 }
 
+
 /// <summary>The closed vocabulary of report failure codes (api#57, B1). Every `RelatesTo` a failure names is a
 /// member here, so a client can map it through its catalogue and a server sentence can never reach a user.
 /// <para>This was an open string, which is the one route by which server prose reaches the UI - the overview
