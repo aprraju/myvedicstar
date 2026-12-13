@@ -99,6 +99,27 @@ public sealed class KundaliCapabilityBoundaryTests
     }
 
     [Fact]
+    public void The_report_declares_ashtakoota_comparison_so_the_ui_can_claim_it()
+    {
+        // KUN-15's comparison endpoint exists, but the UI gates the surface on this boundary. Absent means unsupported
+        // by contract, so an undeclared comparison endpoint is indistinguishable from a missing one and the whole feature
+        // stays dark. This test is what fails if the flag is dropped from the payload.
+        var report = KundaliCapabilities.Report();
+
+        Assert.True(report.SupportsAshtakootaComparison);
+        Assert.True(KundaliCapabilities.PublishesAshtakootaComparison);
+
+        // The reasons are a closed, non-empty, duplicate-free vocabulary: the UI maps each one to localized copy, so an
+        // unmapped or duplicated reason would render an unexplained gap.
+        Assert.NotEmpty(report.AshtakootaComparisonIndeterminateReasons);
+        Assert.Equal(
+            report.AshtakootaComparisonIndeterminateReasons.Count,
+            report.AshtakootaComparisonIndeterminateReasons.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(report.AshtakootaComparisonIndeterminateReasons,
+            reason => Assert.False(string.IsNullOrWhiteSpace(reason)));
+    }
+
+    [Fact]
     public void The_report_section_set_is_closed_and_carries_no_duplicates()
     {
         // "Closed" is the property that lets a request naming an unknown section be rejected rather than silently

@@ -152,6 +152,11 @@ public sealed record KundaliCapabilitiesResponse(
     string AscendantConvention,
     DateOnly MinimumSupportedBirthDate,
     DateOnly MaximumSupportedBirthDate,
+    /// <summary>KUN-15 support flag. Clients bind their comparison surface to this rather than to endpoint existence.</summary>
+    bool SupportsAshtakootaComparison,
+    /// <summary>Closed set of indeterminate reasons an Ashtakoota category may carry, so clients localize rather than
+    /// hard-code server vocabulary.</summary>
+    string[] AshtakootaComparisonIndeterminateReasons,
     string[] UnsupportedCapabilities,
     /// <summary>Closed set of section ids a report may request. Published so the client binds to these ids rather
     /// than asserting the server's structure.</summary>
@@ -161,7 +166,8 @@ public sealed record KundaliCapabilitiesResponse(
         value.SupportedDivisionalCharts.ToArray(), value.ProvisionalDivisionalCharts.ToArray(),
         value.SupportedShadbalaComponents.ToArray(), value.UnsupportedShadbalaComponents.ToArray(),
         value.LunarNodeConvention, value.AscendantConvention, value.MinimumSupportedBirthDate,
-        value.MaximumSupportedBirthDate, value.UnsupportedCapabilities.ToArray(),
+        value.MaximumSupportedBirthDate, value.SupportsAshtakootaComparison,
+        value.AshtakootaComparisonIndeterminateReasons.ToArray(), value.UnsupportedCapabilities.ToArray(),
         value.ReportSections.ToArray());
 }
 
