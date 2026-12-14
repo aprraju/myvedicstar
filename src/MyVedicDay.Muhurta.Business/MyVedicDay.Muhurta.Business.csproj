@@ -24,5 +24,5 @@
     <InternalsVisibleTo Include="MyVedicDay.Muhurta.Tests.Unit" />
   </ItemGroup>
 
-  <ItemGroup><InternalsVisibleTo Include="MyVedicStar.Infrastructure.DependencyInjection" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="MyVedicPlatform.DayHosting" /></ItemGroup>
 <ItemGroup><ProjectReference Include="../MyVedicDay.Muhurta.Shared/MyVedicDay.Muhurta.Shared.csproj" /></ItemGroup><ItemGroup><ProjectReference Include="../MyVedicDay.Ai.Shared/MyVedicDay.Ai.Shared.csproj" /></ItemGroup></Project>

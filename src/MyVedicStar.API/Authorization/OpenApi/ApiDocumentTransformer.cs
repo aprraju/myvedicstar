@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
-namespace MyVedicDay.Api.Infrastructure.OpenApi;
+namespace MyVedicPlatform.Api.Hosting.OpenApi;
 
 internal sealed class ApiDocumentTransformer(IConfiguration configuration) : IOpenApiDocumentTransformer
 {

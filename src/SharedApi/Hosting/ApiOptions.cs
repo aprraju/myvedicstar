@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace MyVedicDay.Api.Infrastructure;
+namespace MyVedicPlatform.Api.Hosting;
 
 /// <summary>Browser origins allowed to call the API. Bound from <c>Cors</c>.</summary>
 public sealed class ApiCorsOptions

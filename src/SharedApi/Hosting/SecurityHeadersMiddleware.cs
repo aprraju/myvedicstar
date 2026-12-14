@@ -1,6 +1,6 @@
-using MyVedicDay.Api.Infrastructure.OpenApi;
+using MyVedicPlatform.Api.Hosting.OpenApi;
 
-namespace MyVedicDay.Api.Infrastructure.Security;
+namespace MyVedicPlatform.Api.Hosting.Security;
 
 /// <summary>
 /// Adds OWASP-recommended response headers for a JSON API.

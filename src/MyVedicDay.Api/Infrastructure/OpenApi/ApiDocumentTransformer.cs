@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
-namespace MyVedicDay.Api.Infrastructure.OpenApi;
+namespace MyVedicPlatform.Api.Hosting.OpenApi;
 
 /// <summary>
 /// Adds the API overview, conventions and tag descriptions to the OpenAPI document.

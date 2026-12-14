@@ -1,10 +1,9 @@
-using MyVedicPlatform.Api;
 using System.Text.Json.Serialization;
 using Azure.Monitor.OpenTelemetry.AspNetCore;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
-using MyVedicDay.Api.Infrastructure.Observability;
-using MyVedicDay.Api.Infrastructure.OpenApi;
+using MyVedicPlatform.Api.Hosting.Observability;
+using MyVedicPlatform.Api.Hosting.OpenApi;
 using MyVedicStar.ApiProtection.Auth.Extensions;
 using MyVedicStar.ApiProtection.Configuration;
 using MyVedicStar.ApiProtection.Extensions;
@@ -14,7 +13,7 @@ using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
-namespace MyVedicDay.Api.Infrastructure;
+namespace MyVedicPlatform.Api.Hosting;
 
 /// <summary>
 /// Registers API-layer concerns: MVC, OpenAPI, Problem Details, CORS, health checks and telemetry, plus the shared

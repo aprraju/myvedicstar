@@ -39,7 +39,7 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet build MyVedicDay.Deployment.slnx --configuration Release
-      - run: dotnet publish src/MyVedicDay.Api/MyVedicDay.Api.csproj --configuration Release --no-build --output day-publish -p:UseAppHost=false
+      - run: dotnet publish src/MyVedicDay.Api/MyVedicDay.Api.csproj --configuration Release --no-restore --output day-publish -p:UseAppHost=false
       - name: Check Day routes, authentication, readiness and isolation
         shell: pwsh
         run: ./tests/deployment/PublishedHost.Smoke.Tests.ps1 -PublishDirectory day-publish -Api Day

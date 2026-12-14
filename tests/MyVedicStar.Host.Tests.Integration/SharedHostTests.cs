@@ -144,8 +144,8 @@ public sealed partial class SharedHostTests
         using var body = JsonDocument.Parse(await star.Content.ReadAsStringAsync());
         Assert.Equal(["id", "name", "email", "firstName", "lastName"], body.RootElement.EnumerateObject().Select(property => property.Name));
         Assert.Equal("shared-user", body.RootElement.GetProperty("id").GetString());
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/muhurta/activities")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/muhurta/good-times?latitude=17.385&longitude=78.4867")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/v1/muhurta/activities")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/v1/muhurta/good-times?latitude=17.385&longitude=78.4867")).StatusCode);
     }
 
     [Theory]
@@ -178,7 +178,6 @@ public sealed partial class SharedHostTests
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", factory.Token(audience));
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/api/v1/auth/userinfo", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/muhurta/good-times?latitude=17.385&longitude=78.4867")).StatusCode);
     }
 
     [Fact]
@@ -188,7 +187,6 @@ public sealed partial class SharedHostTests
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", factory.Token(scope: null));
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync("/api/v1/auth/userinfo", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/muhurta/good-times?latitude=17.385&longitude=78.4867")).StatusCode);
     }
 
     [Fact]
@@ -221,7 +219,7 @@ public sealed partial class SharedHostTests
         Assert.Equal("shared-host-error", problem.RootElement.GetProperty("correlationId").GetString());
         Assert.True(problem.RootElement.TryGetProperty("traceId", out _));
         Assert.DoesNotContain("internal database details", await response.Content.ReadAsStringAsync());
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/muhurta/activities")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/v1/muhurta/activities")).StatusCode);
     }
 
     [Fact]

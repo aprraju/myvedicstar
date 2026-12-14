@@ -1,6 +1,6 @@
 using GeoNames;
 using GeoNames.Business;
-using MyVedicDay.Api.Infrastructure;
+using MyVedicPlatform.Api.Hosting;
 using MyVedicStar.API.Hosting;
 using MyVedicDay.Caching;
 

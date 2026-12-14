@@ -1,4 +1,4 @@
-namespace MyVedicDay.Api.Infrastructure.OpenApi;
+namespace MyVedicPlatform.Api.Hosting.OpenApi;
 
 /// <summary>
 /// Registers and maps the OpenAPI document (<c>/openapi/v1.json</c>) and Swagger UI (<c>/swagger</c>).

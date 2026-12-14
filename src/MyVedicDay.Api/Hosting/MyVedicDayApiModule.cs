@@ -1,7 +1,7 @@
 using OpenTelemetry.Metrics;
 using GeoNames;
 using GeoNames.Business;
-using MyVedicDay.Api.Infrastructure;
+using MyVedicPlatform.Api.Hosting;
 using MyVedicDay.Festivals.Business;
 using MyVedicDay.Muhurta.Business;
 using MyVedicDay.Panchang.Business;

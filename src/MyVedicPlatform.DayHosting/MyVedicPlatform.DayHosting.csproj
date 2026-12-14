@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MyVedicDay.Ai.Integration/MyVedicDay.Ai.Integration.csproj" />
+    <ProjectReference Include="../MyVedicDay.Ai.Shared/MyVedicDay.Ai.Shared.csproj" />
+    <ProjectReference Include="../MyVedicDay.Caching/MyVedicDay.Caching.csproj" />
+    <ProjectReference Include="../MyVedicDay.Festivals.Business/MyVedicDay.Festivals.Business.csproj" />
+    <ProjectReference Include="../MyVedicDay.Festivals.Calculation/MyVedicDay.Festivals.Calculation.csproj" />
+    <ProjectReference Include="../MyVedicDay.Festivals.Data/MyVedicDay.Festivals.Data.csproj" />
+    <ProjectReference Include="../MyVedicDay.Festivals.Shared/MyVedicDay.Festivals.Shared.csproj" />
+    <ProjectReference Include="../MyVedicDay.Location.Business/MyVedicDay.Location.Business.csproj" />
+    <ProjectReference Include="../MyVedicDay.Location.Integration/MyVedicDay.Location.Integration.csproj" />
+    <ProjectReference Include="../MyVedicDay.Location.Shared/MyVedicDay.Location.Shared.csproj" />
+    <ProjectReference Include="../MyVedicDay.Muhurta.Business/MyVedicDay.Muhurta.Business.csproj" />
+    <ProjectReference Include="../MyVedicDay.Muhurta.Calculation/MyVedicDay.Muhurta.Calculation.csproj" />
+    <ProjectReference Include="../MyVedicDay.Muhurta.Data/MyVedicDay.Muhurta.Data.csproj" />
+    <ProjectReference Include="../MyVedicDay.Panchang.Business/MyVedicDay.Panchang.Business.csproj" />
+    <ProjectReference Include="../MyVedicDay.Panchang.Caching/MyVedicDay.Panchang.Caching.csproj" />
+    <ProjectReference Include="../MyVedicDay.Panchang.Calculation/MyVedicDay.Panchang.Calculation.csproj" />
+    <ProjectReference Include="../MyVedicDay.Panchang.Data/MyVedicDay.Panchang.Data.csproj" />
+    <ProjectReference Include="../MyVedicDay.Panchang.Shared/MyVedicDay.Panchang.Shared.csproj" />
+    <ProjectReference Include="../MyVedicPlatform.SharedHosting/MyVedicPlatform.SharedHosting.csproj" />
+  </ItemGroup>
+</Project>
