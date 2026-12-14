@@ -36,10 +36,21 @@ public static class SpiceConventions
     /// </para>
     /// <para>
     /// <b>What this costs, stated rather than absorbed.</b> For Mercury and Venus the barycentre coincides with the
-    /// centre to file precision (measured separation 0.0 km, 0.000"), so nothing changes. For Mars, Jupiter and Saturn
-    /// the barycentre is displaced from the planet centre by the moon-system mass, which is a real positional offset
-    /// and is reported as a <b>declared capability limit with a measured value</b>, never folded silently into an
-    /// accuracy figure. The residual tables that use this mapping state the barycentric basis in their header.
+    /// centre to file precision — <b>measured</b>: 0.0 km separation, 0.000" worst and mean across the seven validation
+    /// epochs — so nothing changes for them.
+    /// </para>
+    /// <para>
+    /// For Mars, Jupiter and Saturn the barycentre is displaced from the planet centre by the moon-system mass. That
+    /// offset is <b>DECLARED, NOT MEASURED</b>, and the distinction matters: DE440 carries no body-centre segment for
+    /// these three (499/599/699 answer SPICE(SPKINSUFFDATA)), so there is nothing here to measure the offset against.
+    /// It is bounded by the moon-system mass offset and nothing tighter. Reporting it as a measured value would make
+    /// the substitution read smaller than it is — the quiet overstatement this mapping exists to prevent.
+    /// </para>
+    /// <para>
+    /// What IS measured is that the substitution has no effect at these epochs: Jupiter and Saturn residuals are
+    /// unchanged before and after the uniform mapping (16.471"/11.050" and 17.522"/11.387" max/mean in both runs), and
+    /// Mercury/Venus are bit-identical. The residual tables that use this mapping state the barycentric basis in their
+    /// header.
     /// </para>
     /// <para>
     /// Deliberately not configurable, for the api#279 reason: a caller able to change the target at run time could
