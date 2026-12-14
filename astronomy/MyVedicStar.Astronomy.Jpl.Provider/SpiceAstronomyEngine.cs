@@ -93,11 +93,20 @@ public SpiceUnavailability? UnavailabilityReason => _availability.Value.Reason;
         var abcorr = SpiceConventions.AberrationCorrection(request.Convention);
         var et = SpiceConventions.EphemerisSeconds(new UtInstant(time.Value), seam);
 
+        // A pinned buffer, because CSPICE writes SpiceDouble state[6] through the pointer it is given. The array
+        // must not move while the native call runs.
         var state = new double[6];
         try
         {
-            SpiceNative.spkezr_c(target, et, SpiceConventions.Frame, abcorr, observer, state, out var lightTime);
-            _ = lightTime;
+            unsafe
+            {
+                fixed (double* statePtr = state)
+                {
+                    SpiceNative.spkezr_c(target, et, SpiceConventions.Frame, abcorr, observer, statePtr,
+                        out var lightTime);
+                    _ = lightTime;
+                }
+            }
         }
         catch (Exception ex) when (ex is not SpiceUnavailableException)
         {

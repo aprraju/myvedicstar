@@ -10,7 +10,7 @@ namespace MyVedicStar.Astronomy.Jpl.Provider;
 /// Only the calls the engine needs are declared. Each declaration names the exact CSPICE signature it binds to, so a
 /// toolkit version change that alters a signature fails loudly at review rather than silently rebinding.
 /// </remarks>
-internal static partial class SpiceNative
+internal static unsafe partial class SpiceNative
 {
     internal const string LibraryName = "cspice";
 
@@ -43,6 +43,10 @@ internal static partial class SpiceNative
         [MarshalAs(UnmanagedType.LPUTF8Str)] string frame,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string aberrationCorrection,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string observer,
-        [Out] double[] state,
+        // NOT [Out] double[]: source-generated marshalling passes a double[] by reference to the array object,
+        // which CSPICE reads as a pointer-to-pointer and writes through, corrupting the heap. Measured: the test
+        // host crashed (SIGABRT) on the first position call. A raw [Out] pointer to a pinned six-element array is
+        // the shape CSPICE documents: SpiceDouble state[6] is a caller-owned buffer, not an array handle.
+        double* state,
         out double lightTime);
 }
