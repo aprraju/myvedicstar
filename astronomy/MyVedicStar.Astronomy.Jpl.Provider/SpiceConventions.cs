@@ -51,14 +51,19 @@ public static class SpiceConventions
         CelestialBody.Sun => "SUN",
         CelestialBody.Moon => "MOON",
 
-        // Mars is the only entry that was wrong: DE440 carries its barycentre (4) and not its body centre (499), so
-        // "MARS" answered SPICE(SPKINSUFFDATA). Jupiter and Saturn were already on barycentres.
+        // Every planet is requested at its planetary-system barycentre. Convention per body:
+        //   Mercury -> barycentre 1  (resolves to the body centre on DE440: measured 0.0000" offset)
+        //   Venus   -> barycentre 2  (resolves to the body centre on DE440: measured 0.0000" offset)
+        //   Mars    -> barycentre 4  (body centre 499 is NOT in DE440 - SPICE(SPKINSUFFDATA))
+        //   Jupiter -> barycentre 5  (body centre 599 is NOT in DE440)
+        //   Saturn  -> barycentre 6  (body centre 699 is NOT in DE440)
         //
-        // Mercury and Venus are left on body centres deliberately: their barycentre and centre coincide to file
-        // precision (measured 0.0000" worst across the seven validation epochs), so moving them would be a change with
-        // no effect, which is noise in a diff that is meant to be one line of defect.
-        CelestialBody.Mercury => "MERCURY",
-        CelestialBody.Venus => "VENUS",
+        // Uniform on purpose. Before this, Jupiter and Saturn already answered at their barycentres *silently* while
+        // Mars asked for a centre and threw - so the provider was neither centre-accurate nor consistently barycentric,
+        // and Jupiter/Saturn residuals were being compared against a centre-based reference with nothing recording the
+        // substitution. Choosing one convention for every planet makes that comparable and states it.
+        CelestialBody.Mercury => "MERCURY BARYCENTER",
+        CelestialBody.Venus => "VENUS BARYCENTER",
         CelestialBody.Mars => "MARS BARYCENTER",
         CelestialBody.Jupiter => "JUPITER BARYCENTER",
         CelestialBody.Saturn => "SATURN BARYCENTER",
@@ -72,7 +77,8 @@ public static class SpiceConventions
     /// prose, and so a future switch to body-centre segments has one place to flip.
     /// </remarks>
     public static bool RequestsBarycentre(CelestialBody body) => body is
-        CelestialBody.Mars or CelestialBody.Jupiter or CelestialBody.Saturn;
+        CelestialBody.Mercury or CelestialBody.Venus or CelestialBody.Mars or
+        CelestialBody.Jupiter or CelestialBody.Saturn;
 
     /// <summary>
     /// The observer the position is measured from. Geocentric is <c>EARTH</c> (Earth's centre), matching

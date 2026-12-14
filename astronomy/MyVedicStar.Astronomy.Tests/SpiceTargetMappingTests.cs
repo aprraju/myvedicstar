@@ -30,10 +30,10 @@ public sealed class SpiceTargetMappingTests
         { CelestialBody.Sun, "SUN", false },
         { CelestialBody.Moon, "MOON", false },
 
-        // Mercury and Venus stay on body centres: their barycentre coincides with the centre to file precision
-        // (measured 0.0000" worst over the seven validation epochs), so there is nothing to fix.
-        { CelestialBody.Mercury, "MERCURY", false },
-        { CelestialBody.Venus, "VENUS", false },
+        // Uniform: every planet at its planetary-system barycentre. For Mercury and Venus this resolves to the body
+        // centre on DE440 (measured 0.0000" offset), so the choice is harmless there and the mapping stays single-form.
+        { CelestialBody.Mercury, "MERCURY BARYCENTER", true },
+        { CelestialBody.Venus, "VENUS BARYCENTER", true },
 
         // The outer three have no body centre in DE440 - 499/599/699 answer SPICE(SPKINSUFFDATA) - so they are
         // requested at their planetary-system barycentres.
