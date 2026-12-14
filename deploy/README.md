@@ -1,10 +1,20 @@
-> `MyVedicStar.API` owns authorization and GeoNames endpoints and hosts the unchanged, referenced `MyVedicDay.Api`. Both APIs are released together as `myvedicstar-api:<commit SHA>`, with `MyVedicStar.API.dll` as the container entry point.
-> Set `CONTAINER_APP_NAME=ca-myvedicstar-api-prod` in the GitHub `prod` environment.
-> `/health/ready` covers the cache and, when enabled, the authorization database. The release requires Single revision mode.
-> To roll back a combined release, run `deploy-app.ps1 -ImageTag <previous-combined-tag>` with the same configured registry and target.
-> Older standalone images use the previous image repository and are not combined releases.
+# Independent Azure Container Apps releases
 
-# MyVedicStar: release to Azure Container Apps
+| API | Workflow | Production target | Configuration | Release script |
+| --- | --- | --- | --- | --- |
+| MyVedicStar | `shared-deploy.yml` | `ca-myvedicstar-api-prod` | `prod.json` | `deploy-myvedicstar.ps1` |
+| MyVedicDay | `myvedicday-deploy.yml` | `ca-myvedicday-api-prod` | `prod-day.json` | `deploy-myvedicday.ps1` |
+
+Both APIs scale from zero to one replica. The first request after idle can take longer. The migration job stays manual and runs only on a Star release. Day uses memory caching and has no Star database or Graph credentials.
+
+## First split rollout
+
+1. Merge the application changes after CI passes. The Day build verifies the image and publishes the initial `myvedicday-api:split-v1` tag when the Day app is absent.
+2. Apply the [infrastructure change](https://github.com/aprraju/myvedicstar-infra/pull/65) after the tag exists. The initial deployment jobs wait up to 30 minutes for the new app. If that window expires, rerun the failed deployment jobs on the same commit after provisioning.
+3. Verify the Day readiness probe and both gateway prefixes. Star must pass migrations before switching its image. A failed migration leaves the prior Star revision in place.
+4. Release the web and mobile routing updates. Existing clients can still use the legacy Day prefix for Star operations.
+
+For a manual image build use `./deploy/scripts/build-image.ps1 -Api Day` or `-Api Star`. For a rollback, run the service's release script with its previous SHA, registry and resource group. Keep the Day app running until the combined image has been restored and checked if reverting the split.
 
 **Terraform owns the infrastructure**: the Container App, its identity, the registry, Key Vault,
 PostgreSQL, network and monitoring. **This repository owns the release**. GitHub Actions builds the image and
@@ -21,7 +31,8 @@ deploy/
 .github/workflows/
   authorize-api.yml            Independent Star code scan, build and tests (including PostgreSQL)
   myvedicday-ci.yml            Independent Day code scan, build and tests (including PostgreSQL cache validation)
-  shared-deploy.yml            Validate both APIs and the combined host; build one combined image and deploy
+  shared-deploy.yml            Validate and deploy Star after migration
+  myvedicday-deploy.yml        Validate and deploy Day independently
                                it to the existing VedicStar Container App on main
 .github/scripts/
   code-scan.ps1                Advisory checks run by the code-scan job (never fails)
@@ -178,9 +189,8 @@ Vulnerable packages no longer fail the build. Watch the code-scan summary, and a
 
 ## Releasing
 
-- **Automatic**: push to `main`. The shared deployment workflow tests, builds `myvedicstar-api:<commit SHA>` in ACR, then
-  deploys it to prod.
-- **Manual / rollback**: run `deploy/scripts/deploy-app.ps1` with `-ImageTag <previous-commit-SHA>` and the existing registry and Container App arguments. The revision mode is single:
+- **Automatic**: push to `main`. The two workflows build and release `myvedicstar-api:<commit SHA>` and `myvedicday-api:<commit SHA>` independently.
+- **Manual / rollback**: run the corresponding release script with `-ImageTag <previous-commit-SHA>` and the existing registry and Container App arguments. The revision mode is single:
   traffic moves to the new revision only after its probes pass, and the deploy fails, leaving the previous
   revision serving, if the new one does not become ready. It then checks `GET /health/ready` through the
   public URL.

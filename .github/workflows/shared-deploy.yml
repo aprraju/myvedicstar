@@ -241,12 +241,9 @@ jobs:
         shell: bash
         env:
           RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP_NAME }}
+          STAR_APP: ${{ vars.CONTAINER_APP_NAME || 'ca-myvedicstar-api-prod' }}
           DAY_APP: ${{ vars.DAY_CONTAINER_APP_NAME || 'ca-myvedicday-api-prod' }}
-        run: |
-          set -euo pipefail
-          fqdn=$(az containerapp show -g "$RESOURCE_GROUP" -n "$DAY_APP" --query properties.configuration.ingress.fqdn -o tsv)
-          test -n "$fqdn"
-          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 60 "https://$fqdn/health/ready"
+        run: bash deploy/scripts/wait-for-day.sh
       - name: Apply database migrations
         shell: pwsh
         env:
