@@ -1,4 +1,4 @@
-using MyVedicDay.Astronomy;
+using MyVedicStar.Astronomy.Calculation;
 using MyVedicStar.Authorize.Business.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MyVedicStar.ApiProtection.Configuration;
@@ -56,7 +56,7 @@ public static class MyVedicStarApiModule
         // it alone leaves IAyanamsa unregistered and the engine unresolvable at request time.
         services.AddAstronomy(
             ProductProviderSelection.Resolve(configuration[AstronomyProviderRegistration.ConfigurationKey]),
-            MyVedicStar.Infrastructure.DependencyInjection.SpiceProviderComposition.EngineFactory(configuration));
+            MyVedicStar.Astronomy.Configuration.SpiceProviderComposition.EngineFactory(configuration));
         services.AddOptions<HealthEndpointOptions>()
             .Bind(configuration.GetSection(HealthEndpointOptions.SectionName))
             .ValidateDataAnnotations()

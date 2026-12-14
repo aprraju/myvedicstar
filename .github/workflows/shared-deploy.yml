@@ -237,13 +237,6 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Confirm the standalone Day origin is ready before replacing the shared host
-        shell: bash
-        env:
-          RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP_NAME }}
-          STAR_APP: ${{ vars.CONTAINER_APP_NAME || 'ca-myvedicstar-api-prod' }}
-          DAY_APP: ${{ vars.DAY_CONTAINER_APP_NAME || 'ca-myvedicday-api-prod' }}
-        run: bash deploy/scripts/wait-for-day.sh
       - name: Apply database migrations
         shell: pwsh
         env:

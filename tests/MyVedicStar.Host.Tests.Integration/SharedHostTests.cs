@@ -25,29 +25,28 @@ namespace MyVedicStar.Host.Tests.Integration;
 
 public sealed partial class SharedHostTests
 {
-    [Fact]
-    public async Task GeoNames_RejectedAccount_ReturnsActionableProblemDetails()
-    {
-        await using var factory = new CombinedFactory(rejectGeoNames: true);
-        using var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", factory.Token());
-        var response = await client.GetAsync("/api/v1/locations/search?text=Austin");
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Contains("enable web services", body.RootElement.GetProperty("detail").GetString());
-        Assert.True(body.RootElement.TryGetProperty("traceId", out _));
-        Assert.True(body.RootElement.TryGetProperty("correlationId", out _));
-        Assert.DoesNotContain("user does not exist", await response.Content.ReadAsStringAsync());
-    }
-
-    [Fact]
-    public async Task GeoNames_UsesStarConfigurationWithoutChangingDayDefaults()
+    [Theory]
+    [InlineData("/api/v1/locations/search?text=Austin")]
+    [InlineData("/api/v1/locations/countries")]
+    [InlineData("/api/v1/locations/address-cities?text=Aus&country=US")]
+    public async Task Location_lookups_are_served_by_MyVedicDay_not_Star(string path)
     {
         await using var factory = new CombinedFactory();
         using var client = factory.CreateClient();
-        var options = factory.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<GeoNames.GeoNamesOptions>>().Value;
-        Assert.True(options.Enabled);
-        Assert.Equal("aprraju", options.Username);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", factory.Token());
+
+        var response = await client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task MyVedicDay_API_address_comes_from_configuration()
+    {
+        await using var factory = new CombinedFactory(persistence: true);
+        using var client = factory.CreateClient();
+        var options = factory.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<MyVedicStar.Settings.Integration.MyVedicDayApiOptions>>().Value;
+        Assert.Equal(new Uri("http://localhost:5275/"), options.BaseUrl);
     }
 
     [Fact]
@@ -74,13 +73,6 @@ public sealed partial class SharedHostTests
             "GET api/v1/settings/locations",
             "POST api/v1/settings/locations",
             "DELETE api/v1/settings/locations/{locationId:guid}",
-            "GET api/v1/locations/countries",
-            "GET api/v1/locations/regions",
-            "GET api/v1/locations/address-cities",
-            "GET api/v1/locations/search",
-            "GET api/v1/locations/postal",
-            "GET api/v1/locations/reverse",
-            "GET api/v1/locations/timezone",
             "GET api/v1/vedic-profiles",
             "POST api/v1/vedic-profiles",
             "GET api/v1/vedic-profiles/{id:guid}",
@@ -115,7 +107,6 @@ public sealed partial class SharedHostTests
         var controllerAssemblies = new Dictionary<string, string>
         {
             ["AuthController"] = "MyVedicStar.Authorize.Api",
-            ["GeoNamesLocationsController"] = "MyVedicStar.Authorize.Api",
             ["SettingsController"] = "MyVedicStar.Settings.Api",
             ["EmailController"] = "MyVedicStar.Email.Api",
             ["VedicProfilesController"] = "MyVedicStar.VedicProfiles.Api",
@@ -234,18 +225,19 @@ public sealed partial class SharedHostTests
     }
 
     [Fact]
-    public async Task Readiness_IncludesBothEnabledDependencies()
+    public async Task Readiness_IncludesTheDatabase()
     {
         await using var factory = new CombinedFactory(persistence: true);
         using var client = factory.CreateClient();
         var options = factory.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckServiceOptions>>().Value;
-        Assert.Contains(options.Registrations, check => check.Name == "distributed-cache" && check.Tags.Contains("ready"));
+        // The "distributed-cache" check came from MyVedicDay's caching library and left with it. Star's L2 cache is
+        // fail-safe and lives in the PostgreSQL database that "authorize-database" already checks.
         Assert.Contains(options.Registrations, check => check.Name == "authorize-database" && check.Tags.Contains("ready"));
     }
 
     // internal, not private: the KUN-24 ownership assertions and the Vedic Profile validation assertions both live in
     // sibling partials and must reuse this exact composition rather than build a second, drifting harness.
-    internal sealed class CombinedFactory(bool failStar = false, int globalLimit = 1000, bool persistence = false, bool rejectGeoNames = false,
+    internal sealed class CombinedFactory(bool failStar = false, int globalLimit = 1000, bool persistence = false,
         SeededProfilesPersistence? profiles = null) : WebApplicationFactory<HostProgram>
     {
         private const string Issuer = "https://cbece845-e124-4de7-89d3-96a71abb7b83.ciamlogin.com/cbece845-e124-4de7-89d3-96a71abb7b83/v2.0";
@@ -274,8 +266,6 @@ public sealed partial class SharedHostTests
             }) builder.UseSetting(setting.Key, setting.Value!);
             builder.ConfigureServices(services =>
             {
-                if (rejectGeoNames)
-                    services.AddHttpClient("myvedicstar-geonames").ConfigurePrimaryHttpMessageHandler(() => new RejectedGeoNamesHandler());
                 // A registered account is the only way a write reaches the profile validator: the facade resolves the
                 // account first, by design, so without this the boundary test would assert account resolution instead.
                 profiles?.Apply(services);
@@ -318,12 +308,4 @@ public sealed partial class SharedHostTests
             throw new MyVedicStar.Shared.Exceptions.DataAccessException("internal database details");
     }
 
-    private sealed class RejectedGeoNamesHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)
-            {
-                Content = new StringContent("{\"status\":{\"message\":\"user does not exist\",\"value\":10}}")
-            });
-    }
 }

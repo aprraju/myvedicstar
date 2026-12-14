@@ -18,7 +18,7 @@ public sealed class KundaliCalculationPurityTests
         "MyVedicStar.Kundali.Data",
         "MyVedicStar.Settings.Data",
         "MyVedicStar.Ai",
-        "MyVedicDay.Ai"
+        "MyVedicStar.Ai"
     ];
 
     [Fact]

@@ -2,10 +2,10 @@
 $ErrorActionPreference = 'Stop'
 $repositoryPath = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $config = Get-Content (Join-Path $repositoryPath 'deploy/environments/prod.json') -Raw | ConvertFrom-Json
-# Keep both hosts and release environment aligned with the shared API app registration.
+# Keep the host and release environment aligned with the API app registration MyVedicDay also uses.
 $expectedApiId = 'fdaa908a-4c0b-4d63-a6d1-de637e0edc4e'
 if ($config.settings.Authentication__EntraExternalId__ClientId -ne $expectedApiId) { throw 'Production API audience does not match the shared API registration.' }
-foreach ($hostSettings in @('src/MyVedicStar.API/appsettings.Development.json', 'src/MyVedicStar.API/appsettings.Production.json', 'src/MyVedicDay.Api/appsettings.Development.json', 'src/MyVedicDay.Api/appsettings.Production.json')) {
+foreach ($hostSettings in @('src/MyVedicStar.API/appsettings.Development.json', 'src/MyVedicStar.API/appsettings.Production.json')) {
     $hostConfig = Get-Content (Join-Path $repositoryPath $hostSettings) -Raw | ConvertFrom-Json
     if ($hostConfig.Authentication.EntraExternalId.ClientId -ne $expectedApiId) { throw "API audience mismatch in $hostSettings" }
 }
@@ -166,22 +166,6 @@ try {
         Assert-Deployment ($suffix -ne $previousSuffix) 'Repeated deployment reused the revision suffix.'
         $previousSuffix = $suffix
     }
-    $dayIdentity = $identityPath.Replace('id-myvedicstar-api-prod', 'id-myvedicday-api-prod')
-    $global:fakeApp.identity.userAssignedIdentities = @{ $dayIdentity = @{} }
-    $global:fakeApp.properties.latestRevisionName = 'old-day-revision'
-    $global:fakeApp.properties.template.containers[0].env = @(@{ name = 'OTEL_SERVICE_NAME'; value = 'myvedicday-api' })
-    $global:fakeApp.properties.template.containers[0].resources = @{ cpu = 1; memory = '2Gi' }
-    $global:fakeApp.properties.template.scale.minReplicas = 0
-    $global:fakeApp.properties.template.scale.maxReplicas = 1
-    $global:fakeRunningState = 'ScaleToZero'
-    & (Join-Path $repositoryPath 'deploy/scripts/deploy-myvedicday.ps1') -ResourceGroup test-rg -RegistryName testregistry -ImageTag test-day
-    $template = $global:capturedPatch.properties.template
-    $day = $template.containers[0]
-    Assert-Deployment ($day.image -eq 'testregistry.azurecr.io/myvedicday-api:test-day') 'Wrong Day image.'
-    Assert-Deployment ($day.resources.cpu -eq 1 -and $day.resources.memory -eq '2Gi') 'Day resources changed.'
-    Assert-Deployment ($template.scale.minReplicas -eq 0 -and $template.scale.maxReplicas -eq 1) 'Day scale-to-zero changed.'
-    Assert-Deployment (@($day.env | Where-Object name -match '^(Database|EmailSettings|Integrations)__').Count -eq 0) 'Day received Star-only settings.'
-    Assert-Deployment (@($day.env | Where-Object name -eq 'Authentication__EntraExternalId__ClientId')[0].value -eq $expectedApiId) 'Wrong Day audience.'
     Write-Host 'Deployment contract checks passed: image, probes, resources, scaling, environment, secrets, sidecar preservation and activation failure detection.'
 }
 finally {

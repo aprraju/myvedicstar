@@ -43,7 +43,6 @@ public static class AuthorizeBusinessServiceCollectionExtensions
         services.AddScoped<IAuthorizeFacade, AuthorizeFacade>();
         services.AddGraphProfileIntegration(configuration);
         services.AddScoped<IProfileService, ProfileService>();
-        services.AddScoped<IAddressLookupFacade, AddressLookupFacade>();
 
         return services;
     }

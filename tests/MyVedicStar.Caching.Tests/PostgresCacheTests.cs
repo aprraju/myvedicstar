@@ -67,26 +67,26 @@ public sealed class PostgresCacheTests(PostgresFixture fixture) : IClassFixture<
         var key="default:postgres:"+Guid.NewGuid().ToString("N");
         await using(var first=fixture.Build())
         {
-            await first.GetRequiredService<IApplicationCache>().SetAsync(key,new HybridCacheTests.Result("durable"),DateTimeOffset.UtcNow.AddHours(1));
+            await first.GetRequiredService<IApplicationCache>().SetAsync(key,new CachedResult("durable"),DateTimeOffset.UtcNow.AddHours(1));
             Assert.Equal(0, first.GetRequiredService<ApplicationCacheMetrics>().LastBackendFailureTicks);
-            Assert.Equal(1L, await fixture.SqlAsync($"SELECT count(*) FROM myvedicstar.cache_entries WHERE id='{CacheKeyBuilder.StorageKey<HybridCacheTests.Result>(key,"1")}'"));
+            Assert.Equal(1L, await fixture.SqlAsync($"SELECT count(*) FROM myvedicstar.cache_entries WHERE id='{CacheKeyBuilder.StorageKey<CachedResult>(key,"1")}'"));
         }
         for(var i=0;i<2;i++)
         {
             await using var second=fixture.Build();
-            var result=await second.GetRequiredService<IApplicationCache>().GetOrCreateAsync<HybridCacheTests.Result>(key,_=>throw new InvalidOperationException("Must reuse PostgreSQL"),DateTimeOffset.UtcNow.AddHours(1));
+            var result=await second.GetRequiredService<IApplicationCache>().GetOrCreateAsync<CachedResult>(key,_=>throw new InvalidOperationException("Must reuse PostgreSQL"),DateTimeOffset.UtcNow.AddHours(1));
             Assert.Equal("durable",result.Text);
         }
     }
     [PostgresFact]
     public async Task RealPostgres_ExpiredRowMissesAndIsCleanedUpOnProviderActivity()
     {
-        var key="default:expire:"+Guid.NewGuid().ToString("N");var storage=CacheKeyBuilder.StorageKey<HybridCacheTests.Result>(key,"1");var time=new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var key="default:expire:"+Guid.NewGuid().ToString("N");var storage=CacheKeyBuilder.StorageKey<CachedResult>(key,"1");var time=new FakeTimeProvider(DateTimeOffset.UtcNow);
         await using var services=fixture.Build(memory:false,time:time);var cache=services.GetRequiredService<IApplicationCache>();
-        await cache.SetAsync(key,new HybridCacheTests.Result("old"),time.GetUtcNow().AddHours(1));
+        await cache.SetAsync(key,new CachedResult("old"),time.GetUtcNow().AddHours(1));
         await fixture.SqlAsync($"UPDATE myvedicstar.cache_entries SET expiresattime=now()-interval '1 hour' WHERE id='{storage}'");
-        Assert.Null(await cache.GetAsync<HybridCacheTests.Result>(key));time.Advance(TimeSpan.FromMinutes(6));
-        await cache.GetAsync<HybridCacheTests.Result>("default:cleanup-trigger");
+        Assert.Null(await cache.GetAsync<CachedResult>(key));time.Advance(TimeSpan.FromMinutes(6));
+        await cache.GetAsync<CachedResult>("default:cleanup-trigger");
         var remaining=1L;
         for(var i=0;i<40&&remaining!=0;i++){await Task.Delay(50);remaining=(long)(await fixture.SqlAsync($"SELECT count(*) FROM myvedicstar.cache_entries WHERE id='{storage}'"))!;}
         Assert.Equal(0L,remaining);
@@ -96,7 +96,7 @@ public sealed class PostgresCacheTests(PostgresFixture fixture) : IClassFixture<
     {
         var bad=new NpgsqlConnectionStringBuilder(fixture.ConnectionString){Port=1}.ConnectionString;
         await using var services=fixture.Build(connection:bad);var cache=services.GetRequiredService<IApplicationCache>();
-        var value=await cache.GetOrCreateAsync("default:outage",_=>Task.FromResult(new HybridCacheTests.Result("calculated")),DateTimeOffset.UtcNow.AddHours(1));
+        var value=await cache.GetOrCreateAsync("default:outage",_=>Task.FromResult(new CachedResult("calculated")),DateTimeOffset.UtcNow.AddHours(1));
         Assert.Equal("calculated",value.Text);Assert.Equal(1,await fixture.SqlAsync("SELECT 1"));
     }
     [PostgresFact]
@@ -116,7 +116,7 @@ public sealed class PostgresCacheTests(PostgresFixture fixture) : IClassFixture<
         long peak=0;
         var traffic=Task.WhenAll(Enumerable.Range(0,40).Select(async i=>
         {
-            await cache.GetOrCreateAsync("default:pool:"+i,_=>Task.FromResult(new HybridCacheTests.Result("ok")),DateTimeOffset.UtcNow.AddHours(1));
+            await cache.GetOrCreateAsync("default:pool:"+i,_=>Task.FromResult(new CachedResult("ok")),DateTimeOffset.UtcNow.AddHours(1));
             peak=Math.Max(peak,(long)(await fixture.SqlAsync("SELECT count(*) FROM pg_stat_activity WHERE application_name='myvedicstar-cache' AND datname=current_database()"))!);
         }));
         await traffic;
@@ -130,3 +130,6 @@ public sealed class PostgresCacheTests(PostgresFixture fixture) : IClassFixture<
         Assert.InRange(settled,0,2);
     }
 }
+
+/// <summary>A cached value with a nested list, so the round trip through PostgreSQL covers more than a scalar.</summary>
+public sealed record CachedResult(string Text, List<int>? Values = null);

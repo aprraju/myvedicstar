@@ -1,5 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
-using MyVedicDay.Astronomy;
+using MyVedicStar.Astronomy.Calculation;
 
 namespace MyVedicStar.Host.Tests.Integration;
 

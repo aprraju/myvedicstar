@@ -8,7 +8,7 @@ name: SPICE provisioning
 # SpiceProvisioningTests refusal branch passed on every run, and the "it computes" branch was
 # never taken anywhere.
 #
-# astronomy-package.yml already proves the OPPOSITE direction on a deliberately toolkit-free
+# myvedicstar-astronomy's package-verification.yml already proves the OPPOSITE direction on a deliberately toolkit-free
 # image - the engine refuses by name instead of degrading. That job must keep its toolkit-free
 # image; this one supplies the toolkit and asserts the engine runs. Together they bracket the
 # behaviour: present => computes, absent => refuses, and neither direction is ever a silent
@@ -35,8 +35,8 @@ jobs:
     permissions:
       contents: read
       # NOT contents alone: nuget.config authenticates to GitHub Packages even for feed-scoped
-      # packages, so a restore of MyVedicStar.* fails NU1301 403 without this. Same pair as
-      # astronomy-ci.yml:21-23; omitting it is what failed this job's first run.
+      # packages, so a restore of MyVedicStar.* fails NU1301 403 without this. Omitting it is
+      # what failed this job's first run.
       packages: read
     steps:
       - uses: actions/checkout@v4
@@ -90,7 +90,7 @@ jobs:
       - name: Restore
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: dotnet restore tests/MyVedicDay.Api.Tests.Integration/MyVedicDay.Api.Tests.Integration.csproj
+        run: dotnet restore tests/MyVedicStar.Host.Tests.Integration/MyVedicStar.Host.Tests.Integration.csproj
 
       # --filter is the point. Running the whole project would let the refusal branch pass on a
       # provisioned host and look like success; the requirement is that the PROVISIONED branch is
@@ -103,7 +103,7 @@ jobs:
           MYVEDICSTAR_REQUIRE_SPICE: "1"
         run: |
           set -euo pipefail
-          dotnet test tests/MyVedicDay.Api.Tests.Integration/MyVedicDay.Api.Tests.Integration.csproj \
+          dotnet test tests/MyVedicStar.Host.Tests.Integration/MyVedicStar.Host.Tests.Integration.csproj \
             --configuration Release \
             --no-restore \
             --filter "FullyQualifiedName~SpiceProvisioningTests" \
@@ -113,7 +113,7 @@ jobs:
           # pass without the toolkit; the others pass on a bare host too. Run it alone and require it
           # to report exactly one passed test, so an overall green cannot hide that provisioning never
           # took effect - which is precisely how this suite stayed green while proving nothing.
-          dotnet test tests/MyVedicDay.Api.Tests.Integration/MyVedicDay.Api.Tests.Integration.csproj \
+          dotnet test tests/MyVedicStar.Host.Tests.Integration/MyVedicStar.Host.Tests.Integration.csproj \
             --configuration Release \
             --no-build \
             --filter "FullyQualifiedName~A_provisioned_host_loads_the_pinned_toolkit" \

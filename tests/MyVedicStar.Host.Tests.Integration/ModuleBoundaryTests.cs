@@ -6,7 +6,6 @@ namespace MyVedicStar.Host.Tests.Integration;
 public sealed class ModuleBoundaryTests
 {
     [Theory]
-    [InlineData("GeoNames.Business")]
     [InlineData("MyVedicStar.Authorize.Business")]
     [InlineData("MyVedicStar.Settings.Business")]
     [InlineData("MyVedicStar.Email.Business")]
@@ -19,6 +18,24 @@ public sealed class ModuleBoundaryTests
             reference.Name!.EndsWith(".Data", StringComparison.Ordinal) ||
             reference.Name.EndsWith(".Integration", StringComparison.Ordinal) ||
             reference.Name.Contains(".Infrastructure.", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Star calls the MyVedicDay API over HTTP for the data Day owns. No Star assembly may reference Day or GeoNames code,
+    /// which lives in the aprraju/myvedicday repository.
+    /// </summary>
+    [Fact]
+    public void No_Star_assembly_references_MyVedicDay_or_GeoNames()
+    {
+        var offenders = Assembly.Load("MyVedicStar.API").GetReferencedAssemblies()
+            .Select(reference => reference.Name!)
+            .Where(name => name.StartsWith("MyVedicStar.", StringComparison.Ordinal))
+            .Append("MyVedicStar.API")
+            .Distinct()
+            .SelectMany(name => Assembly.Load(name).GetReferencedAssemblies().Select(reference => $"{name} -> {reference.Name}"))
+            .Where(edge => edge.Contains("-> MyVedicDay.", StringComparison.Ordinal) || edge.Contains("-> GeoNames", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Empty(offenders);
     }
 
     [Theory]

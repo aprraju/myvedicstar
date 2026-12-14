@@ -20,7 +20,8 @@
          reaches this chain. 10.0.16 is the first patched release. A direct reference is the supported way to
          lift a transitive dependency. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
-    <PackageReference Include="MyVedicStar.ApiProtection" Version="1.5.0" />
+    <PackageReference Include="MyVedicStar.ApiProtection" Version="1.12.0" />
+    <PackageReference Include="MyVedicStar.Hosting" Version="1.12.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />
   </ItemGroup>
@@ -32,14 +33,10 @@
     <ProjectReference Include="..\MyVedicStar.Shared\MyVedicStar.Shared.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="../SharedApi/Hosting/*.cs" Link="Infrastructure/Hosting/%(Filename)%(Extension)" />
-    <Compile Include="../SharedApi/*.cs" Link="Infrastructure/Shared/%(Filename)%(Extension)" />
-  </ItemGroup>
-  <ItemGroup>
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.19.1" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.19.1" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.19.0" />
-    <ProjectReference Include="../GeoNames/GeoNames.csproj" />
-    <ProjectReference Include="../GeoNames.Business/GeoNames.Business.csproj" />
+    
+    
   </ItemGroup>
 <ItemGroup><ProjectReference Include="../MyVedicStar.Authorize.Api/MyVedicStar.Authorize.Api.csproj" /><ProjectReference Include="../MyVedicStar.Settings.Api/MyVedicStar.Settings.Api.csproj" /><ProjectReference Include="../MyVedicStar.VedicProfiles.Api/MyVedicStar.VedicProfiles.Api.csproj" /><ProjectReference Include="../MyVedicStar.Kundali.Api/MyVedicStar.Kundali.Api.csproj" /><ProjectReference Include="../MyVedicStar.Email.Api/MyVedicStar.Email.Api.csproj" /></ItemGroup></Project>

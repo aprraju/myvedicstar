@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-using MyVedicDay.Ai;
+using MyVedicStar.Ai;
 using MyVedicStar.Kundali.Business;
 using MyVedicStar.Kundali.Shared;
 

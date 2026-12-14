@@ -1,6 +1,0 @@
-# Inherits the repository rules. Deliberately NOT root = true, so the repo-root .editorconfig still applies;
-# this file only narrows test-naming rules for this solution.
-
-[**/MyVedicStar.Astronomy.Tests/**.cs]
-# Test names follow Method_Scenario_Expectation, matching the repository convention.
-dotnet_diagnostic.CA1707.severity = none
