@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Reflection;
 using MyVedicStar.Astronomy.Core;
 
 namespace MyVedicDay.Astronomy.Tests.Calculation;
@@ -45,5 +46,30 @@ public sealed class TelemetryListenerExclusivityTests
         }
 
         Assert.Contains(marker, observed);
+    }
+
+    [Fact]
+    public void Exactly_one_serialised_collection_exists_in_this_assembly()
+    {
+        // The liveness test above cannot detect the race (it was measured: 3 full runs un-serialised, no failure). So
+        // exclusivity is enforced structurally, here: a second [CollectionDefinition(..., DisableParallelization = true)]
+        // creates a SECOND serial domain, and xUnit runs distinct collections concurrently with each other. That is how
+        // the original two-collection defect survived - two collections looked like "serialised" but were not
+        // serialised against each other. There must be one, so there must be a test that says so.
+        var serialised = typeof(TelemetryListenerExclusivityTests).Assembly
+            .GetTypes()
+            .Select(type => type.GetCustomAttributes<CollectionDefinitionAttribute>(inherit: false)
+                .FirstOrDefault() is { } attribute
+                ? new { type.Name, attribute.DisableParallelization }
+                : null)
+            .Where(definition => definition is not null && definition.DisableParallelization)
+            .Select(definition => definition!.Name)
+            .ToArray();
+
+        Assert.True(
+            serialised.Length == 1,
+            $"Exactly one DisableParallelization collection must exist; found {serialised.Length}: "
+            + $"{string.Join(", ", serialised)}. Two such collections run concurrently with each other, so the "
+            + "process-wide-state tests would not be mutually exclusive (api#287).");
     }
 }
