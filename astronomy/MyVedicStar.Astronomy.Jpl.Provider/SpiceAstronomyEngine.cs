@@ -109,7 +109,12 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
 
         var (lonJ2000, latJ2000) = SpiceConventions.ToJ2000Ecliptic(state[0], state[1], state[2]);
         var jdTt = new UtInstant(time.Value).ToTerrestrialTime(seam).JulianDay;
-        var lonOfDate = lonJ2000 + (SpiceConventions.PrecessionArcseconds(jdTt) / 3600.0);
+        // Precession AND nutation: the reference is ObsEcLon, which is apparent ecliptic-of-date. Applying precession
+        // alone left a ±17" nutation-in-longitude gap that oscillates on the 18.6-year lunar-node cycle - the exact
+        // signed residual pattern measured across the seven validation epochs (api#282).
+        var lonOfDate = lonJ2000
+                        + (SpiceConventions.PrecessionArcseconds(jdTt) / 3600.0)
+                        + SpiceConventions.NutationInLongitudeDegrees(jdTt);
         if (lonOfDate < 0) lonOfDate += 360.0;
         if (lonOfDate >= 360.0) lonOfDate -= 360.0;
 

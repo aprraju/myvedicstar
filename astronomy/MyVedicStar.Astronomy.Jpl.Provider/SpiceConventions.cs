@@ -208,4 +208,84 @@ public static class SpiceConventions
         var t = (julianDayTt - 2451545.0) / 36525.0;
         return (5029.0966 * t) + (1.11113 * t * t) - (0.000006 * t * t * t);
     }
+
+    /// <summary>
+    /// Nutation in longitude (Δψ) in degrees, IAU 1980 leading terms.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Why this exists (api#282).</b> The Horizons fixture is <c>ObsEcLon</c> — <b>apparent</b> ecliptic-of-date,
+    /// which includes nutation. This provider applied precession but not nutation, so it was comparing a
+    /// nutation-free longitude against a nutation-included reference. The gap is ±17″ in longitude, oscillating with an
+    /// ~18.6-year period, which is exactly the signed residual pattern measured across the seven epochs
+    /// (−16.5″ → +14.0″ → back, same phase for all five planets).
+    /// </para>
+    /// <para>
+    /// <c>PrecessionNutation.Nutation</c> in the Coordinates assembly is the same series; duplicated here for the same
+    /// reason as <see cref="PrecessionArcseconds"/> — this assembly cannot reference Coordinates — and a test pins the
+    /// two equal, because a divergence would be the defect this duplication risks.
+    /// </para>
+    /// </remarks>
+    public static double NutationInLongitudeDegrees(double julianDayTt)
+    {
+        var t = (julianDayTt - 2451545.0) / 36525.0;
+        var d = ToRadians(297.85036 + (445267.111480 * t) - (0.0019142 * t * t) + (t * t * t / 189474.0));
+        var m = ToRadians(357.52772 + (35999.050340 * t) - (0.0001603 * t * t) - (t * t * t / 300000.0));
+        var mp = ToRadians(134.96298 + (477198.867398 * t) + (0.0086972 * t * t) + (t * t * t / 56250.0));
+        var f = ToRadians(93.27191 + (483202.017538 * t) - (0.0036825 * t * t) + (t * t * t / 327270.0));
+        var omega = ToRadians(125.04452 - (1934.136261 * t) + (0.0020708 * t * t) + (t * t * t / 450000.0));
+
+        var arcseconds = 0.0;
+        foreach (var (multipliers, sine, sineT) in NutationLongitudeTerms)
+        {
+            var argument = (multipliers[0] * d) + (multipliers[1] * m) + (multipliers[2] * mp)
+                           + (multipliers[3] * f) + (multipliers[4] * omega);
+            arcseconds += (sine + (sineT * t)) * Math.Sin(argument);
+        }
+
+        // Coefficients are in units of 0.0001 arcsecond.
+        return arcseconds / 10000.0 / 3600.0;
+    }
+
+    private static double ToRadians(double degrees) => degrees * (Math.PI / 180.0);
+
+    /// <summary>
+    /// IAU 1980 nutation in longitude, the 31 largest terms: multipliers for D, M, Mp, F, Ω and the sine coefficient
+    /// with its T rate (units 0.0001 arcsecond). Obliquity coefficients are omitted — this assembly needs Δψ only,
+    /// and carrying an unused column would be a second thing to keep in step with the Coordinates copy.
+    /// </summary>
+    private static readonly (double[] Multipliers, double Sine, double SineT)[] NutationLongitudeTerms =
+    [
+        ([0, 0, 0, 0, 1], -171996, -174.2),
+        ([-2, 0, 0, 2, 2], -13187, -1.6),
+        ([0, 0, 0, 2, 2], -2274, -0.2),
+        ([0, 0, 0, 0, 2], 2062, 0.2),
+        ([0, 1, 0, 0, 0], 1426, -3.4),
+        ([0, 0, 1, 0, 0], 712, 0.1),
+        ([-2, 1, 0, 2, 2], -517, 1.2),
+        ([0, 0, 0, 2, 1], -386, -0.4),
+        ([0, 0, 1, 2, 2], -301, 0.0),
+        ([-2, -1, 0, 2, 2], 217, -0.5),
+        ([-2, 0, 1, 0, 0], -158, 0.0),
+        ([-2, 0, 0, 2, 1], 129, 0.1),
+        ([0, 0, -1, 2, 2], 123, 0.0),
+        ([2, 0, 0, 0, 0], 63, 0.0),
+        ([0, 0, 1, 0, 1], 63, 0.1),
+        ([2, 0, -1, 2, 2], -59, 0.0),
+        ([0, 0, -1, 0, 1], -58, -0.1),
+        ([0, 0, 1, 2, 1], -51, 0.0),
+        ([-2, 0, 2, 0, 0], 48, 0.0),
+        ([0, 0, -2, 2, 1], 46, 0.0),
+        ([2, 0, 0, 2, 2], -38, 0.0),
+        ([0, 0, 2, 2, 2], -31, 0.0),
+        ([0, 0, 2, 0, 0], 29, 0.0),
+        ([-2, 0, 1, 2, 2], 29, 0.0),
+        ([0, 0, 0, 2, 0], 26, 0.0),
+        ([-2, 0, 0, 2, 0], -22, 0.0),
+        ([0, 0, -1, 2, 1], 21, 0.0),
+        ([0, 2, 0, 0, 0], 17, -0.1),
+        ([2, 0, -1, 0, 1], 16, 0.0),
+        ([-2, 2, 0, 2, 2], -16, 0.1),
+        ([0, 1, 0, 0, 1], -15, 0.0),
+    ];
 }
