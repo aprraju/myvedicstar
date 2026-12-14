@@ -107,11 +107,25 @@ public sealed class CoreContractTests
     [Fact]
     public void A_missing_native_toolkit_fails_loudly_instead_of_substituting_another_route()
     {
-        var engine = new SpiceAstronomyEngine(SpiceConfiguration.Default);
-        if (engine.IsNativeToolkitAvailable) return; // The image supplies CSPICE in production.
+        // Point at a kernel directory that cannot exist, so the "dependency missing" path is exercised even on a host
+        // that happens to have CSPICE installed at the default location (api#282 made availability kernel-aware, and
+        // the default path is /var/spice, which a developer machine generally does not have).
+        var absent = SpiceConfiguration.Default with
+        {
+            Kernels = [new SpiceKernel("/nonexistent/api282/de440.bsp", new DateOnly(1550, 1, 1), new DateOnly(2650, 1, 1))]
+        };
+        var engine = new SpiceAstronomyEngine(absent);
 
         var failure = Assert.Throws<SpiceUnavailableException>(() =>
             engine.GetPositions(JulianDayUt.J2000, new AstronomySettings(), [CelestialBody.Sun]));
-        Assert.Contains("never downloads", failure.Message, StringComparison.OrdinalIgnoreCase);
+
+        // Fails loudly and names the missing dependency rather than substituting a different numerical route. Which
+        // dependency it names depends on the machine: with no library at all the toolkit is the missing piece, and with
+        // the library present it is the kernel. Both are specific; neither is a silent substitution.
+        Assert.False(string.IsNullOrWhiteSpace(failure.Message));
+        Assert.True(
+            failure.Message.Contains("cspice", StringComparison.OrdinalIgnoreCase)
+            || failure.Message.Contains("de440.bsp", StringComparison.Ordinal),
+            $"The refusal must name the missing dependency; got: {failure.Message}");
     }
 }

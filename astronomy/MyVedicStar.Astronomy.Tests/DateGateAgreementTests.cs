@@ -47,10 +47,18 @@ public sealed class DateGateAgreementTests
     [Fact]
     public void Year_five_is_refused_even_though_a_kernel_declares_it()
     {
+        // Year 5 is outside DE440's 1550-2650 coverage too, so it is now refused by BOTH gates. The original point of
+        // this test survives intact - a date the product does not support must be refused even if a kernel happened to
+        // declare it - and is expressed with a configuration that still over-declares, rather than by relying on
+        // de441.bsp being listed, which nothing provisions (api#282).
         var date = new DateOnly(5, 1, 1);
+        var overDeclaring = SpiceConfiguration.Default with
+        {
+            Kernels = [new SpiceKernel("/var/spice/de440.bsp", DateOnly.MinValue, DateOnly.MaxValue)]
+        };
 
-        // The kernel declaration alone still says yes - that is honest about the kernel, not about serviceability.
-        Assert.True(SpiceConfiguration.Default.CoversDateByKernel(date));
+        // A kernel declaration alone still says yes - that is honest about the kernel, not about serviceability.
+        Assert.True(overDeclaring.CoversDateByKernel(date));
 
         // ...but the engine refuses it, so no caller can obtain a position for a date the product does not support.
         Assert.False(SpiceConfiguration.Default.IsServiceable(date));

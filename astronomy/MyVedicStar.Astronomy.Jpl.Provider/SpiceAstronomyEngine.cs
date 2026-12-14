@@ -13,17 +13,29 @@ namespace MyVedicStar.Astronomy.Jpl.Provider;
 public sealed class SpiceAstronomyEngine : IAstronomyEngine
 {
     private readonly SpiceConfiguration _configuration;
-    private readonly Lazy<bool> _available;
+    private readonly Lazy<KernelLoadOutcome> _kernels;
 
     public SpiceAstronomyEngine(SpiceConfiguration configuration)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
-        _available = new Lazy<bool>(ProbeNativeLibrary, LazyThreadSafetyMode.ExecutionAndPublication);
+        // Furnishing happens once, on first use, under the same latch as the library probe: the two are one decision.
+        // A configuration whose library loads but whose kernels were never furnished CANNOT compute - reporting it as
+        // available was the defect (api#282): the probe observed the wrong property and sent callers into a native
+        // abort instead of a managed refusal.
+        _kernels = new Lazy<KernelLoadOutcome>(LoadKernels, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public SpiceConfiguration Configuration => _configuration;
 
-    public bool IsNativeToolkitAvailable => _available.Value;
+    /// <summary>
+    /// True only when the native library loaded <b>and</b> every configured kernel was furnished.
+    /// </summary>
+    /// <remarks>
+    /// "The library loaded" is not the same claim as "this engine can compute": CSPICE aborts the process on a position
+    /// call with no SPK file loaded (SPICE(NOLOADEDFILES)). The probe therefore covers the whole dependency, not the
+    /// first half of it.
+    /// </remarks>
+    public bool IsNativeToolkitAvailable => _kernels.Value.Available;
 
     public AstronomyResult GetPositions(JulianDayUt time, AstronomySettings settings) =>
         GetPositions(time, settings, AstronomyCapabilities.SupportedBodies);
@@ -72,6 +84,7 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
         var et = SpiceConventions.EphemerisSeconds(new UtInstant(time.Value), seam);
 
         var state = new double[6];
+        SpiceNative.reset_c();
         try
         {
             SpiceNative.spkezr_c(target, et, SpiceConventions.Frame, abcorr, observer, state, out var lightTime);
@@ -79,9 +92,19 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
         }
         catch (Exception ex) when (ex is not SpiceUnavailableException)
         {
-            // CSPICE signals failure by aborting into its error handler; a managed exception here is the harness
-            // having caught it. Surface it as the typed dependency failure rather than an opaque runtime error.
             throw new SpiceUnavailableException($"CSPICE spkezr failed for target '{target}': {ex.Message}", ex);
+        }
+
+        // With erract_c set to RETURN, an error comes back as trapped state rather than an exception - the previous
+        // catch below could never fire because CSPICE aborted the process first. Checking failed_c() is what turns
+        // "this epoch is not in kernel coverage" into a value a caller can handle (api#282).
+        if (SpiceNative.failed_c())
+        {
+            SpiceNative.reset_c();
+            throw new SpiceUnavailableException(
+                $"CSPICE reported an error computing target '{target}' at ephemeris epoch {et:F3}s past J2000 "
+                + $"(centre '{request.Center}', convention '{request.Convention}'). A common cause is that the epoch "
+                + "falls outside the loaded kernel's coverage, or the requested body is absent from it.");
         }
 
         var (lonJ2000, latJ2000) = SpiceConventions.ToJ2000Ecliptic(state[0], state[1], state[2]);
@@ -186,10 +209,101 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
 
     private void EnsureAvailable()
     {
-        if (!_available.Value)
+        var outcome = _kernels.Value;
+
+        if (outcome.LibraryMissing)
             throw new SpiceUnavailableException(
                 $"The native SPICE toolkit ('{SpiceNative.LibraryName}') could not be loaded. The container image must "
                 + "supply it; this engine never downloads a toolkit or kernel at run time.");
+
+        if (outcome.Failures.Count > 0)
+            // Name every kernel that could not be furnished. A silent skip here is how "the toolkit loaded" used to
+            // pass for "this engine can compute" (api#282): the next call would abort natively with NOLOADEDFILES.
+            throw new SpiceUnavailableException(
+                "The native SPICE toolkit loaded, but these configured kernels could not be furnished: "
+                + string.Join("; ", outcome.Failures)
+                + ". Refusing to compute rather than continuing without them - CSPICE aborts the process on a "
+                + "position call with no SPK file loaded.");
+
+        if (outcome.Furnished.Count == 0)
+            throw new SpiceUnavailableException(
+                "No kernels are configured, so no ephemeris is loaded. CSPICE aborts a position call with no SPK file "
+                + "loaded (SPICE(NOLOADEDFILES)); refusing in managed code instead.");
+    }
+
+    /// <summary>Result of one attempt to make the native toolkit usable with the configured kernels.</summary>
+    private sealed record KernelLoadOutcome(
+        IReadOnlyList<string> Furnished,
+        IReadOnlyList<string> Failures,
+        bool LibraryMissing)
+    {
+        /// <summary>Usable means: library present, nothing failed, and at least one kernel is loaded.</summary>
+        public bool Available => !LibraryMissing && Failures.Count == 0 && Furnished.Count > 0;
+    }
+
+    /// <summary>
+    /// Loads the native library and furnishes every configured kernel, once.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The order matters: prove the library loads with a call that cannot abort (<c>tkvrsn_c</c>), then furnish. The
+    /// previous version stopped after the first step and reported the engine available - which is true of the library
+    /// and false of the engine, and only surfaced as a native abort at the first position call.
+    /// </para>
+    /// <para>
+    /// A kernel that is configured but absent is recorded as a failure, never skipped: skipping is indistinguishable
+    /// from working until a caller asks for a body only that kernel covers.
+    /// </para>
+    /// </remarks>
+    private KernelLoadOutcome LoadKernels()
+    {
+        if (!ProbeNativeLibrary())
+        {
+            return new KernelLoadOutcome([], [], LibraryMissing: true);
+        }
+
+        var furnished = new List<string>();
+        var failures = new List<string>();
+
+        // CSPICE aborts the process by default on any toolkit error, which turns "this epoch is not covered" into a
+        // crash the caller cannot catch. RETURN + silent reports make the failure observable in managed code, where it
+        // can be reported as data rather than as a dead host (api#282).
+        try
+        {
+            SpiceNative.erract_c("SET", 5, "RETURN");
+            SpiceNative.errprt_c("SET", 5, "NONE");
+        }
+        catch (EntryPointNotFoundException)
+        {
+            // An older toolkit without the error-control exports: bear with the old behaviour rather than failing to
+            // construct. Recorded so it is not silent.
+            failures.Add("(toolkit lacks erract_c/errprt_c; errors will abort the process)");
+        }
+
+        foreach (var kernel in _configuration.Kernels)
+        {
+            try
+            {
+                if (!File.Exists(kernel.Path))
+                {
+                    failures.Add($"{kernel.Path} (not present)");
+                    continue;
+                }
+
+                SpiceNative.furnsh_c(kernel.Path);
+                furnished.Add(kernel.Path);
+            }
+            catch (DllNotFoundException)
+            {
+                return new KernelLoadOutcome([], [], LibraryMissing: true);
+            }
+            catch (Exception exception)
+            {
+                failures.Add($"{kernel.Path} ({exception.GetType().Name})");
+            }
+        }
+
+        return new KernelLoadOutcome(furnished, failures, LibraryMissing: false);
     }
 
     private static bool ProbeNativeLibrary()
@@ -199,10 +313,8 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
             // Probe with a call that CANNOT abort. The previous probe called unload_c("") - an empty kernel name - which
             // CSPICE treats as a SPICE(EMPTYSTRING) error and, with the default error action, terminates the process.
             // Measured: a correctly built libcspice.so made the test host crash on the very call meant to detect it.
-            // A availability probe must never be able to kill the host it is probing.
+            // An availability probe must never be able to kill the host it is probing.
             //
-            // tkvrsn_c("TOOLKIT") returns the toolkit version string and takes no state and no file name, so a missing
-            // library raises DllNotFoundException here instead of a native abort.
             // Pointer, not string: see the marshalling note in SpiceNative. Reading it is enough to prove the library
             // loaded and exported the symbol; nothing is freed because CSPICE owns the buffer.
             var version = System.Runtime.InteropServices.Marshal.PtrToStringUTF8(SpiceNative.tkvrsn_c("TOOLKIT"));

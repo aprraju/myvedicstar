@@ -39,10 +39,18 @@ public sealed record SpiceConfiguration
 
     /// <summary>The kernel set this epic ships, with each kernel's <b>real</b> documented span.</summary>
     /// <remarks>
-    /// DE440 covers 1550-01-01..2650-01-01. DE441 covers roughly -13200..17191, which <see cref="DateOnly"/> cannot
-    /// represent; its declared span is therefore narrowed to the representable intersection
-    /// (DateOnly.MinValue..DateOnly.MaxValue) rather than being invented. The product floor then narrows it further.
-    /// The span was <b>narrowed to reality</b>; it was never widened to match a convenient declaration.
+    /// <para>
+    /// DE440 covers 1550-01-01..2650-01-01, which contains the product's 1800-2050 span with room at both ends, so it
+    /// is the only ephemeris this default needs.
+    /// </para>
+    /// <para>
+    /// <b>DE441 was removed from this list (api#282).</b> It was declared here but no provisioning path downloads it -
+    /// <c>deploy/scripts/provision-spice.sh</c> fetches de440.bsp plus the leap-second and constants kernels only - so
+    /// the default advertised a kernel that could never be present. A declared dependency that nothing supplies is a
+    /// configuration lie: it makes the "kernel set" claim larger than what the image can produce, and every consumer
+    /// that trusted the list was wrong about the engine's reach. If DE441 is ever needed, add it to provisioning first
+    /// and declare it second.
+    /// </para>
     /// </remarks>
     public static SpiceConfiguration Default { get; } = new()
     {
@@ -51,7 +59,6 @@ public sealed record SpiceConfiguration
         Kernels =
         [
             new SpiceKernel("/var/spice/de440.bsp", new DateOnly(1550, 1, 1), new DateOnly(2650, 1, 1)),
-            new SpiceKernel("/var/spice/de441.bsp", DateOnly.MinValue, DateOnly.MaxValue),
             new SpiceKernel("/var/spice/naif0012.tls", null, null),
             new SpiceKernel("/var/spice/pck00011.tpc", null, null)
         ]
