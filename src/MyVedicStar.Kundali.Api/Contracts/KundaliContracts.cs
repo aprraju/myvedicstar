@@ -312,22 +312,51 @@ public sealed record KundaliPlanetAspectResponse(string To, string Type)
 
 
 /// <summary>KUN-11 ashtakavarga response. <c>RulesVersion</c> identifies the tables used; <c>Sarva</c> is derived from
-/// <c>Bhinna</c>, so the two always reconcile.</summary>
+/// <summary>KUN-11 Ashtakavarga section, shaped for the UI contract (api#308).</summary>
+/// <remarks>
+/// The UI's <c>kundali-ashtakavarga.ts</c> requires <c>bhinna</c> as an array of rows (the API sent a dictionary),
+/// twelve sign values per row, plus <c>availability</c>, <c>legend</c> and reconciled totals. The old shape failed
+/// <c>safeParse</c>, which is why the section never rendered.
+/// </remarks>
 public sealed record KundaliAshtakavargaResponse(
-    string RulesVersion,
-    IReadOnlyDictionary<string, IReadOnlyList<int>> Bhinna,
-    IReadOnlyList<int> Sarva,
-    KundaliAshtakavargaTotalsResponse Totals,
-    IReadOnlyList<KundaliUnsupportedResponse> Unsupported)
+    string Availability,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Reason,
+    string? RulesVersion,
+    IReadOnlyList<KundaliAshtakavargaBhinnaRow>? Bhinna,
+    IReadOnlyList<int>? Sarva,
+    KundaliAshtakavargaTotalsResponse? Totals,
+    KundaliAshtakavargaLegendResponse? Legend)
 {
-    public static KundaliAshtakavargaResponse From(MyVedicStar.Kundali.Shared.KundaliAshtakavargaSection value) => new(
-        value.RulesVersion,
-        value.Bhinna.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<int>)pair.Value.ToArray(),
-            StringComparer.Ordinal),
-        value.Sarva.ToArray(),
-        KundaliAshtakavargaTotalsResponse.From(value.Totals),
-        value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray());
+    public static KundaliAshtakavargaResponse From(MyVedicStar.Kundali.Shared.KundaliAshtakavargaSection value)
+    {
+        var bhinna = value.Bhinna
+            .Select(pair => new KundaliAshtakavargaBhinnaRow(
+                pair.Key,
+                pair.Value.ToArray(),
+                pair.Value.Sum()))
+            .ToArray();
+
+        return new KundaliAshtakavargaResponse(
+            "computed",
+            null,
+            value.RulesVersion,
+            bhinna,
+            value.Sarva.ToArray(),
+            KundaliAshtakavargaTotalsResponse.From(value.Totals),
+            new KundaliAshtakavargaLegendResponse(value.RulesVersion, "Sarvashtakavarga", null));
+    }
 }
+
+/// <summary>One planet's twelve sign-wise bindu counts plus its total - the UI's row shape.</summary>
+public sealed record KundaliAshtakavargaBhinnaRow(string Planet, IReadOnlyList<int> Bindus, int Total);
+
+/// <summary>Rule-set provenance for reading the bindu values.</summary>
+public sealed record KundaliAshtakavargaLegendResponse(
+    string Version,
+    string Name,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Note);
 
 /// <summary>
 /// KUN-15 comparison response. Mirrors the shared contract with no reshaping, so the UI receives exactly what the
@@ -626,50 +655,121 @@ public sealed record KundaliAlertsResponse(IReadOnlyList<KundaliAlertPreferenceR
             MyVedicStar.Kundali.Shared.KundaliAlertEventTypes.Channels.ToArray());
 }
 
-/// <summary>KUN-10 yoga and dosha section. <c>evaluated</c> carries finished claims; <c>notEvaluated</c> carries
-/// combinations that were never tested, enumerated by name. Both in one payload, each with its own completeness -
-/// an empty evaluated list is never a clean bill of health.</summary>
+/// <summary>KUN-10 yoga and dosha section, shaped for the UI contract (api#308).</summary>
+/// <remarks>
+/// <para>
+/// The UI validates this payload against <c>kundali-yogas.ts</c> before rendering and refuses to render on failure.
+/// The previous shape (rulesVersion / evaluated / notEvaluated / unsupported) failed that validation on every 200
+/// response, which is what "yogas fail to load" was. The shape below is the UI schema's, field for field.
+/// </para>
+/// <para>
+/// The engine still separates evaluated from never-evaluated; that distinction is carried by each assessment's
+/// <c>status</c> (<c>indeterminate</c>), which the schema uses to distinguish them - not by array membership.
+/// </para>
+/// </remarks>
 public sealed record KundaliYogasResponse(
-    string RulesVersion,
-    IReadOnlyList<KundaliYogaAssessmentResponse> Evaluated,
-    IReadOnlyList<KundaliYogaAssessmentResponse> NotEvaluated,
-    IReadOnlyList<KundaliUnsupportedResponse> Unsupported)
+    string Availability,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Reason,
+    IReadOnlyList<KundaliYogaAssessmentResponse> Assessments,
+    IReadOnlyList<KundaliYogaFamilyResponse> Families,
+    IReadOnlyList<string> RuleSetVersions)
 {
-    public static KundaliYogasResponse From(MyVedicStar.Kundali.Shared.KundaliYogasSection value) => new(
-        value.RulesVersion,
-        value.Evaluated.Select(KundaliYogaAssessmentResponse.From).ToArray(),
-        value.NotEvaluated.Select(KundaliYogaAssessmentResponse.From).ToArray(),
-        value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray());
+    public static KundaliYogasResponse From(MyVedicStar.Kundali.Shared.KundaliYogasSection value)
+    {
+        var assessments = value.Evaluated.Concat(value.NotEvaluated)
+            .Select(a => KundaliYogaAssessmentResponse.From(a, value.RulesVersion))
+            .ToArray();
+
+        return new KundaliYogasResponse(
+            "computed",
+            null,
+            assessments,
+            KundaliYogaFamilyResponse.From(value),
+            [value.RulesVersion]);
+    }
 }
 
-/// <summary>One assessed combination. <paramref name="Reason"/> is present only for <c>indeterminate</c>; a satisfied
-/// or failed assessment is explained by its conditions.</summary>
+/// <summary>One assessed combination, in the UI's shape.</summary>
 public sealed record KundaliYogaAssessmentResponse(
+    string Key,
+    string Family,
     string Code,
     string Name,
     string Scope,
     string Status,
     IReadOnlyList<KundaliYogaConditionResponse> Conditions,
-    IReadOnlyList<string> Supporting,
-    IReadOnlyList<string> Opposing,
-    IReadOnlyList<string> Exceptions,
-    IReadOnlyList<string> Cancellations,
-    bool Complete,
-    string? Reason,
-    IReadOnlyList<string> UntestedComponents)
+    IReadOnlyList<KundaliYogaFactorResponse> Supporting,
+    IReadOnlyList<KundaliYogaFactorResponse> Opposing,
+    IReadOnlyList<KundaliYogaFactorResponse> Exceptions,
+    IReadOnlyList<KundaliYogaFactorResponse> Cancellations,
+    string RuleSetVersion)
 {
-    public static KundaliYogaAssessmentResponse From(MyVedicStar.Kundali.Shared.KundaliYogaAssessment value) => new(
-        value.Code, value.Name, value.Scope, value.Status,
+    public static KundaliYogaAssessmentResponse From(
+        MyVedicStar.Kundali.Shared.KundaliYogaAssessment value, string ruleSetVersion) => new(
+        value.Code,
+        FamilyOf(value.Code),
+        value.Code,
+        value.Name,
+        value.Scope,
+        value.Status,
         value.Conditions.Select(KundaliYogaConditionResponse.From).ToArray(),
-        value.Supporting, value.Opposing, value.Exceptions, value.Cancellations,
-        value.Complete, value.Reason, value.UntestedComponents);
+        value.Supporting.Select(KundaliYogaFactorResponse.From).ToArray(),
+        value.Opposing.Select(KundaliYogaFactorResponse.From).ToArray(),
+        value.Exceptions.Select(KundaliYogaFactorResponse.From).ToArray(),
+        value.Cancellations.Select(KundaliYogaFactorResponse.From).ToArray(),
+        ruleSetVersion);
+
+    /// <summary>
+    /// Maps a rule code to the UI's named family. The schema's family enum is closed, so a code with no family is a
+    /// contract error rather than something to guess at.
+    /// </summary>
+    internal static string FamilyOf(string code) => code switch
+    {
+        "gaja-kesari" => "gaja-kesari",
+        "manglik" => "manglik",
+        "kaal-sarp" => "kaal-sarp",
+        "kemadruma" or "chandra-mangala" or "budha-aditya" => "raja",
+        _ => throw new InvalidOperationException($"yoga code '{code}' has no UI family mapping"),
+    };
+}
+
+/// <summary>Coverage per owned family: which the payload can speak to, and why not when it cannot.</summary>
+public sealed record KundaliYogaFamilyResponse(
+    string Family,
+    bool Available,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Reason)
+{
+    private static readonly string[] OwnedFamilies =
+        ["raja", "dhana", "gaja-kesari", "panch-mahapurusha", "manglik", "kaal-sarp", "pitra"];
+
+    public static IReadOnlyList<KundaliYogaFamilyResponse> From(
+        MyVedicStar.Kundali.Shared.KundaliYogasSection value)
+    {
+        var evaluatedFamilies = value.Evaluated.Concat(value.NotEvaluated)
+            .Select(a => KundaliYogaAssessmentResponse.FamilyOf(a.Code))
+            .ToHashSet(StringComparer.Ordinal);
+
+        return OwnedFamilies
+            .Select(f => evaluatedFamilies.Contains(f)
+                ? new KundaliYogaFamilyResponse(f, true, null)
+                : new KundaliYogaFamilyResponse(f, false, "rule-not-implemented"))
+            .ToArray();
+    }
+}
+
+/// <summary>A supporting/opposing/exception/cancellation factor: stable code plus rule-set text.</summary>
+public sealed record KundaliYogaFactorResponse(string Code, string Text)
+{
+    public static KundaliYogaFactorResponse From(string text) => new(text, text);
 }
 
 /// <summary>One condition, with the fact it was tested against.</summary>
-public sealed record KundaliYogaConditionResponse(string Text, bool Truth)
+public sealed record KundaliYogaConditionResponse(string Code, string Text, string Truth)
 {
     public static KundaliYogaConditionResponse From(MyVedicStar.Kundali.Shared.KundaliYogaCondition value) =>
-        new(value.Text, value.Truth);
+        new(value.Text, value.Text, value.Truth ? "true" : "false");
 }
 
 /// <summary>KUN-17 report request as it arrives. `Sections` is validated against the published closed set, so an
