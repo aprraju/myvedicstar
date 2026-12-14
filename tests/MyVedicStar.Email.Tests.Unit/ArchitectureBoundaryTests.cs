@@ -8,12 +8,6 @@ public sealed class ArchitectureBoundaryTests
     [InlineData("MyVedicStar.Authorize.Business")]
     [InlineData("MyVedicStar.Settings.Business")]
     [InlineData("MyVedicStar.Email.Business")]
-    [InlineData("MyVedicDay.Panchang.Business")]
-    [InlineData("MyVedicDay.Muhurta.Business")]
-    [InlineData("MyVedicDay.Festivals.Business")]
-    [InlineData("MyVedicDay.Location.Business")]
-    [InlineData("MyVedicDay.Localization.Business")]
-    [InlineData("MyVedicDay.Traditions.Business")]
     public void Business_DoesNotDependOnPersistenceIntegrationOrComposition(string assemblyName)
     {
         var names = Assembly.Load(assemblyName).GetReferencedAssemblies().Select(reference => reference.Name ?? "");

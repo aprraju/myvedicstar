@@ -16,6 +16,8 @@ public sealed class ModuleBoundaryTests
         var references = Assembly.Load(name).GetReferencedAssemblies();
         Assert.DoesNotContain(references, reference =>
             reference.Name == "GeoNames" ||
+            reference.Name!.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) ||
+            reference.Name.StartsWith("MyVedicPlatform.", StringComparison.Ordinal) ||
             reference.Name!.EndsWith(".Data", StringComparison.Ordinal) ||
             reference.Name.EndsWith(".Integration", StringComparison.Ordinal) ||
             reference.Name.Contains(".Infrastructure.", StringComparison.Ordinal));
@@ -32,6 +34,8 @@ public sealed class ModuleBoundaryTests
         var assembly = Assembly.Load(name);
         Assert.DoesNotContain(assembly.GetReferencedAssemblies(), reference =>
             reference.Name == "GeoNames" ||
+            reference.Name!.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) ||
+            reference.Name.StartsWith("MyVedicPlatform.", StringComparison.Ordinal) ||
             reference.Name!.EndsWith(".Data", StringComparison.Ordinal) ||
             reference.Name.EndsWith(".Integration", StringComparison.Ordinal) ||
             reference.Name.EndsWith(".Caching", StringComparison.Ordinal));
