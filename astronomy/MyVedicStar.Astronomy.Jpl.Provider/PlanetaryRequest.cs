@@ -57,7 +57,9 @@ public sealed record PlanetaryRequest
 }
 
 /// <summary>One body's computed state, with every frame axis it was computed under echoed back so a consumer can
-/// never mistake which convention produced a number.</summary>
+/// never mistake which convention produced a number. <see cref="TargetBasis"/> is one of those axes (api#282): it says
+/// whether the number refers to the body's own centre or to its planetary-system barycentre, which the shipped
+/// ephemeris does not provide uniformly.</summary>
 public sealed record PlanetaryPosition(
     CelestialBody Body,
     PositionCenter Center,
@@ -69,4 +71,22 @@ public sealed record PlanetaryPosition(
     double SpeedDegreesPerDay,
     bool IsRetrograde,
     NodeConvention NodeConvention,
-    AyanamsaKind? Ayanamsa);
+    AyanamsaKind? Ayanamsa,
+    BodyTargetBasis TargetBasis = BodyTargetBasis.BodyCentre);
+
+/// <summary>
+/// Which point of a body a position refers to. DE440 carries planetary-system barycentres for the outer planets and
+/// body centres only for bodies without moons (api#282), so this cannot be assumed - a residual computed on one basis
+/// and compared against a reference on the other is a convention error, not a numerical one (the api#279 defect class).
+/// </summary>
+public enum BodyTargetBasis
+{
+    /// <summary>The body's own centre. For Mercury and Venus this coincides with the system barycentre.</summary>
+    BodyCentre,
+
+    /// <summary>
+    /// The planetary-system barycentre, used where the ephemeris carries no body-centre segment. The
+    /// centre-minus-barycentre offset is then a <b>declared</b> capability limit, not a measured correction.
+    /// </summary>
+    SystemBarycentre
+}

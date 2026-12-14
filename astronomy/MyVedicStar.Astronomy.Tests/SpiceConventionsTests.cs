@@ -132,4 +132,52 @@ public sealed class SpiceConventionsTests
         var (_, lat) = SpiceConventions.ToJ2000Ecliptic(0.0, 0.0, 1.0);
         Assert.Equal(90.0 - SpiceConventions.J2000MeanObliquityDegrees, lat, precision: 9);
     }
+
+    /// <summary>
+    /// api#282. The target mapping is a convention, and it is not uniform: the outer planets are asked for as system
+    /// barycentres because DE440 does not carry their body centres. This test pins the exact string per body so an
+    /// edit cannot quietly swap a barycentre for a centre or back - which would either restore the
+    /// <c>SPICE(SPKINSUFFDATA)</c> failure (centres are absent) or silently change the basis of a published residual
+    /// (barycentre published as a centre). A convention recorded only in prose is the failure mode this test exists
+    /// to prevent.
+    /// </summary>
+    [Theory]
+    [InlineData(CelestialBody.Sun, "SUN")]
+    [InlineData(CelestialBody.Moon, "MOON")]
+    [InlineData(CelestialBody.Mercury, "MERCURY")]
+    [InlineData(CelestialBody.Venus, "VENUS")]
+    [InlineData(CelestialBody.Mars, "MARS BARYCENTER")]
+    [InlineData(CelestialBody.Jupiter, "JUPITER BARYCENTER")]
+    [InlineData(CelestialBody.Saturn, "SATURN BARYCENTER")]
+    public void Each_body_requests_the_naif_target_the_shipped_kernel_can_actually_serve(
+        CelestialBody body, string expected)
+    {
+        Assert.Equal(expected, SpiceConventions.TargetName(body));
+    }
+
+    /// <summary>
+    /// The barycentre basis must be derivable from the mapping, not only from its documentation, so provenance can
+    /// record which basis a number is on. Mars/Jupiter/Saturn answer with a system barycentre; Mercury/Venus with
+    /// their own centre (their barycentre coincides with it).
+    /// </summary>
+    [Fact]
+    public void The_barycentre_basis_is_derivable_for_every_mapped_body()
+    {
+        CelestialBody[] barycentric =
+            [CelestialBody.Mars, CelestialBody.Jupiter, CelestialBody.Saturn];
+        CelestialBody[] centred =
+            [CelestialBody.Sun, CelestialBody.Moon, CelestialBody.Mercury, CelestialBody.Venus];
+
+        foreach (var body in barycentric)
+        {
+            Assert.True(SpiceConventions.UsesSystemBarycentre(body), $"{body} must report a barycentre basis.");
+            Assert.EndsWith("BARYCENTER", SpiceConventions.TargetName(body), StringComparison.Ordinal);
+        }
+
+        foreach (var body in centred)
+        {
+            Assert.False(SpiceConventions.UsesSystemBarycentre(body), $"{body} must report a body-centre basis.");
+            Assert.DoesNotContain("BARYCENTER", SpiceConventions.TargetName(body), StringComparison.Ordinal);
+        }
+    }
 }

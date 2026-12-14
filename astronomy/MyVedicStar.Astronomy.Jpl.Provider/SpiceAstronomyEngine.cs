@@ -128,7 +128,12 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
             lonOfDate, latJ2000, radius / SpiceConventions.AstronomicalUnitKm,
             SpeedDegreesPerDay: double.NaN,
             IsRetrograde: false,
-            request.NodeConvention, request.Ayanamsa);
+            request.NodeConvention, request.Ayanamsa,
+            // Echo the basis actually used, derived from the same mapping that chose the target, so a consumer never
+            // has to infer whether this number is a body centre or a barycentre (api#282).
+            TargetBasis: SpiceConventions.UsesSystemBarycentre(request.Body)
+                ? BodyTargetBasis.SystemBarycentre
+                : BodyTargetBasis.BodyCentre);
     }
 
     public IReadOnlyList<PlanetaryPosition> GetPlanetaryPositions(IReadOnlyCollection<PlanetaryRequest> requests,

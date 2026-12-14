@@ -18,16 +18,55 @@ namespace MyVedicStar.Astronomy.Jpl.Provider;
 /// </remarks>
 public static class SpiceConventions
 {
-    /// <summary>NAIF target names. DE440/DE441 body codes, spelled as CSPICE expects them.</summary>
+    /// <summary>
+    /// NAIF target names, and <b>which body each one actually refers to</b>. DE440/DE441 body codes, spelled as
+    /// CSPICE expects them.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Convention per body, recorded because it is not uniform and not otherwise discoverable from this code
+    /// (api#282).</b> The only planetary ephemeris shipped is DE440, which carries <b>planetary-system
+    /// barycentres</b> for the outer planets but <b>not their body centres</b>: 499/599/699 have no segments in the
+    /// file, because those planets have moons and the centre is a separate kernel. Requesting a body centre that is
+    /// absent raises <c>SPICE(SPKINSUFFDATA)</c>, which produces no number at all - a different failure class from a
+    /// wrong one (see SPICE-COMPARISON-CONVENTIONS-282.md §5a).
+    /// </para>
+    /// <list type="bullet">
+    /// <item><b>Mercury, Venus</b> - body centre. These planets have no moons, so their barycentre coincides with the
+    /// centre to the precision of the file; measured difference 0.0 km / 0.000".</item>
+    /// <item><b>Mars, Jupiter, Saturn</b> - <b>system barycentre</b>. The centre is absent from DE440, so the
+    /// barycentre is the only target available. The centre-minus-barycentre offset is <b>declared, not measured</b>:
+    /// it cannot be measured on this kernel because there is no centre segment to measure against, and it is bounded
+    /// by the moon-system mass offset rather than by a figure we have computed.</item>
+    /// <item><b>Sun, Moon</b> - single bodies, no barycentre distinction.</item>
+    /// </list>
+    /// <para>
+    /// A result computed for Mars, Jupiter or Saturn is therefore a <b>barycentre</b> position. Any residual using it
+    /// must say so rather than being compared against a centre-based reference as if the bases matched - that is the
+    /// api#279 defect class, a convention difference mistaken for a numerical error.
+    /// </para>
+    /// </remarks>
     public static string TargetName(CelestialBody body) => body switch
     {
         CelestialBody.Sun => "SUN",
         CelestialBody.Moon => "MOON",
         CelestialBody.Mercury => "MERCURY",
         CelestialBody.Venus => "VENUS",
-        CelestialBody.Mars => "MARS",
+        // Barycentre, not "MARS": 499 is absent from DE440 and raises SPICE(SPKINSUFFDATA) with no number at all.
+        CelestialBody.Mars => "MARS BARYCENTER",
         CelestialBody.Jupiter => "JUPITER BARYCENTER",
         CelestialBody.Saturn => "SATURN BARYCENTER",
+        _ => throw new AstronomyNotSupportedException($"Body '{body}' has no SPICE 0-8 target mapping.")
+    };
+
+    /// <summary>
+    /// Whether <see cref="TargetName"/> answers with a system barycentre rather than the body's own centre, so a
+    /// caller can record that basis in provenance instead of inferring it (api#282).
+    /// </summary>
+    public static bool UsesSystemBarycentre(CelestialBody body) => body switch
+    {
+        CelestialBody.Mars or CelestialBody.Jupiter or CelestialBody.Saturn => true,
+        CelestialBody.Sun or CelestialBody.Moon or CelestialBody.Mercury or CelestialBody.Venus => false,
         _ => throw new AstronomyNotSupportedException($"Body '{body}' has no SPICE 0-8 target mapping.")
     };
 
