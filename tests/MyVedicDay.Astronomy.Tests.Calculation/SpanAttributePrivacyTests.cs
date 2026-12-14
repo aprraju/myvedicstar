@@ -22,6 +22,7 @@ namespace MyVedicDay.Astronomy.Tests.Calculation;
 /// the engine emits.
 /// </para>
 /// </remarks>
+[Collection(TelemetryListenerCollection.Name)]
 public sealed class SpanAttributePrivacyTests
 {
     /// <summary>Values that must never appear in a span attribute, a tag value, or baggage.</summary>

@@ -24,6 +24,7 @@ namespace MyVedicDay.Astronomy.Tests.Calculation;
 /// would be indistinguishable from "nothing was recorded".
 /// </para>
 /// </remarks>
+[Collection(TelemetryListenerCollection.Name)]
 public sealed class ProfileIdentifiersNeverReachLogsTests
 {
     /// <summary>Profile-shaped values a caller could plausibly supply. Each is distinctive enough to find if leaked.</summary>
