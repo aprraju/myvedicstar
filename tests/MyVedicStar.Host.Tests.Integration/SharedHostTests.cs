@@ -51,7 +51,7 @@ public sealed partial class SharedHostTests
     }
 
     [Fact]
-    public async Task ConsolidatedApi_PreservesEveryControllerRouteAndRequiresAuthentication()
+    public async Task StarApi_PreservesStarRoutesAndRequiresAuthentication()
     {
         await using var factory = new CombinedFactory();
         using var client = factory.CreateClient();
@@ -77,28 +77,10 @@ public sealed partial class SharedHostTests
             "GET api/v1/locations/countries",
             "GET api/v1/locations/regions",
             "GET api/v1/locations/address-cities",
-            "GET api/v1/festivals/upcoming",
-            "GET api/v1/locations/resolve",
             "GET api/v1/locations/search",
             "GET api/v1/locations/postal",
             "GET api/v1/locations/reverse",
             "GET api/v1/locations/timezone",
-            "GET api/v1/muhurta/nakshatras",
-            "GET api/v1/muhurta/activities",
-            "GET api/v1/muhurta/good-times",
-            "GET api/v1/muhurta/good-times/explanation",
-            "GET api/v1/muhurta/day-summaries",
-            "GET api/v1/muhurta/good-times/best",
-            "GET api/v1/panchang/today",
-            "GET api/v1/panchang/tomorrow",
-            "GET api/v1/panchang/ten-days",
-            "GET api/v1/panchang/range",
-            "GET api/v1/panchang/month/{year:int}/{month:int}",
-            "GET api/v1/panchang/year/{year:int}",
-            "GET api/v1/panchang/{date}",
-            "GET api/v1/panchang/glossary",
-            "GET api/v1/panchang/traditions",
-            "GET api/v1/traditions",
             "GET api/v1/vedic-profiles",
             "POST api/v1/vedic-profiles",
             "GET api/v1/vedic-profiles/{id:guid}",
@@ -136,13 +118,6 @@ public sealed partial class SharedHostTests
             ["GeoNamesLocationsController"] = "MyVedicStar.Authorize.Api",
             ["SettingsController"] = "MyVedicStar.Settings.Api",
             ["EmailController"] = "MyVedicStar.Email.Api",
-            ["LocationsController"] = "MyVedicDay.Location.Api",
-            ["TraditionsController"] = "MyVedicDay.Traditions.Api",
-            ["PanchangController"] = "MyVedicDay.Panchang.Api",
-            ["PanchangTraditionsController"] = "MyVedicDay.Panchang.Api",
-            ["GlossaryController"] = "MyVedicDay.Panchang.Api",
-            ["FestivalsController"] = "MyVedicDay.Festivals.Api",
-            ["MuhurtaController"] = "MyVedicDay.Muhurta.Api",
             ["VedicProfilesController"] = "MyVedicStar.VedicProfiles.Api",
             ["KundaliController"] = "MyVedicStar.Kundali.Api",
         };
@@ -159,7 +134,7 @@ public sealed partial class SharedHostTests
     }
 
     [Fact]
-    public async Task BothApis_AcceptTheSameAudienceAndPreserveTheirRoutes()
+    public async Task Star_AcceptsAudienceAndExcludesDayRoutes()
     {
         await using var factory = new CombinedFactory();
         using var client = factory.CreateClient();
@@ -175,8 +150,6 @@ public sealed partial class SharedHostTests
 
     [Theory]
     [InlineData("/api/v1/auth/userinfo", true)]
-    [InlineData("/api/v1/panchang/today", false)]
-    [InlineData("/api/v1/locations/resolve", false)]
     [InlineData("/api/v1/locations/search?text=Austin", false)]
     [InlineData("/api/v1/locations/postal?text=78701", false)]
     [InlineData("/api/v1/locations/reverse?latitude=30&longitude=-97", false)]
@@ -187,7 +160,6 @@ public sealed partial class SharedHostTests
     [InlineData("/api/v1/auth/profile", false)]
     [InlineData("/api/v1/settings", false)]
     [InlineData("/api/v1/settings/locations", false)]
-    [InlineData("/api/v1/muhurta/good-times?latitude=17.385&longitude=78.4867", false)]
     public async Task ProtectedRoutes_RejectAnonymousRequests(string path, bool post)
     {
         await using var factory = new CombinedFactory();
@@ -200,7 +172,7 @@ public sealed partial class SharedHostTests
     [InlineData("wrong-audience")]
     [InlineData("1a3384a0-8857-4854-8d96-3f94c1b1c18e")]
     [InlineData("8a04afd8-56e8-49a1-b904-7c8f9e7b0df2")]
-    public async Task WrongAudience_IsRejectedByBothApis(string audience)
+    public async Task WrongAudience_IsRejectedByStar(string audience)
     {
         await using var factory = new CombinedFactory();
         using var client = factory.CreateClient();
@@ -210,7 +182,7 @@ public sealed partial class SharedHostTests
     }
 
     [Fact]
-    public async Task ValidTokensWithoutTheRequiredScope_AreForbiddenByBothApis()
+    public async Task ValidTokensWithoutTheRequiredScope_AreForbiddenByStar()
     {
         await using var factory = new CombinedFactory();
         using var client = factory.CreateClient();
@@ -220,7 +192,7 @@ public sealed partial class SharedHostTests
     }
 
     [Fact]
-    public async Task OpenApi_ContainsBothApisWithoutDuplicateInfrastructure()
+    public async Task OpenApi_ContainsOnlyStarOperations()
     {
         await using var factory = new CombinedFactory();
         using var client = factory.CreateClient();
@@ -228,12 +200,12 @@ public sealed partial class SharedHostTests
         using var document = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json"));
         var paths = document.RootElement.GetProperty("paths");
         Assert.True(paths.TryGetProperty("/api/v1/auth/userinfo", out _));
-        Assert.True(paths.TryGetProperty("/api/v1/muhurta/activities", out _));
+        Assert.False(paths.TryGetProperty("/api/v1/muhurta/activities", out _));
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/ready")).StatusCode);
     }
 
     [Fact]
-    public async Task StarDependencyFailure_UsesCommonErrorsAndDayStillWorks()
+    public async Task StarDependencyFailure_UsesCommonErrorsAndDayRoutesAreAbsent()
     {
         await using var factory = new CombinedFactory(failStar: true);
         using var client = factory.CreateClient();
@@ -253,13 +225,13 @@ public sealed partial class SharedHostTests
     }
 
     [Fact]
-    public async Task GlobalRateLimit_CountsTheSameUserAcrossBothApis()
+    public async Task GlobalRateLimit_CountsTheSameUserAcrossStarRequests()
     {
         await using var factory = new CombinedFactory(globalLimit: 2);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", factory.Token());
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/api/v1/auth/userinfo", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/muhurta/activities")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/api/v1/auth/userinfo", null)).StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsync("/api/v1/auth/userinfo", null)).StatusCode);
     }
 

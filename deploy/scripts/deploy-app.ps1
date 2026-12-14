@@ -22,6 +22,7 @@
 #>
 [CmdletBinding()]
 param(
+    [ValidateSet('Star', 'Day')] [string] $Api = 'Star',
     [string] $Environment = $(if ($env:DEPLOY_ENVIRONMENT) { $env:DEPLOY_ENVIRONMENT } else { 'prod' }),
     [string] $ResourceGroup = $env:RESOURCE_GROUP_NAME,
     [string] $ContainerAppName = $env:CONTAINER_APP_NAME,
@@ -31,6 +32,7 @@ param(
 )
 
 . "$PSScriptRoot/_common.ps1"
+Select-Api $Api
 
 Assert-Required $ResourceGroup 'Resource group (-ResourceGroup or RESOURCE_GROUP_NAME)'
 Assert-Required $ContainerAppName 'Container App name (-ContainerAppName or CONTAINER_APP_NAME)'
@@ -40,13 +42,14 @@ if ([string]::IsNullOrWhiteSpace($ImageTag)) {
 }
 Assert-ImageTag $ImageTag
 
-$config = Get-DeploymentConfig $Environment
+$configName = if ($Api -eq 'Day') { "$Environment-day" } else { $Environment }
+$config = Get-DeploymentConfig $configName
 Initialize-AzCli
 $subscriptionId = Get-AzSubscriptionId
 
 function Get-HealthEndpointPaths {
     # Single source of truth: the paths the application itself serves (HealthChecks section of appsettings.json).
-    $appSettingsPath = Join-Path $RepositoryRoot 'src/MyVedicDay.Api/appsettings.json'
+    $appSettingsPath = Join-Path $RepositoryRoot "src/$ApiProject/appsettings.json"
     $healthChecks = (Get-Content -Raw -LiteralPath $appSettingsPath | ConvertFrom-Json).HealthChecks
     Assert-Required $healthChecks.LivenessPath "HealthChecks:LivenessPath in $appSettingsPath"
     Assert-Required $healthChecks.ReadinessPath "HealthChecks:ReadinessPath in $appSettingsPath"
@@ -75,7 +78,7 @@ if ($null -eq $app) {
 }
 
 if ($app.properties.configuration.activeRevisionsMode -ne 'Single') {
-    throw 'Shared deployment requires single revision mode so readiness verifies the released image. Configure revision mode in the infrastructure before deploying.'
+    throw 'API deployment requires single revision mode so readiness verifies the released image. Configure revision mode in the infrastructure before deploying.'
 }
 
 if (-not (Test-ImageExists $RegistryName $ImageTag)) {

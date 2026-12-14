@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace MyVedicStar.Host.Tests.Integration;
 
-/// <summary>Protects dependency inversion across both domains in the combined host.</summary>
+/// <summary>Protects dependency inversion across Star modules.</summary>
 public sealed class ModuleBoundaryTests
 {
     [Theory]
@@ -10,12 +10,6 @@ public sealed class ModuleBoundaryTests
     [InlineData("MyVedicStar.Authorize.Business")]
     [InlineData("MyVedicStar.Settings.Business")]
     [InlineData("MyVedicStar.Email.Business")]
-    [InlineData("MyVedicDay.Location.Business")]
-    [InlineData("MyVedicDay.Localization.Business")]
-    [InlineData("MyVedicDay.Traditions.Business")]
-    [InlineData("MyVedicDay.Panchang.Business")]
-    [InlineData("MyVedicDay.Festivals.Business")]
-    [InlineData("MyVedicDay.Muhurta.Business")]
     public void Business_DoesNotReferencePersistenceIntegrationOrComposition(string name)
     {
         var references = Assembly.Load(name).GetReferencedAssemblies();
@@ -39,15 +33,9 @@ public sealed class ModuleBoundaryTests
         Assert.All(references, reference => Assert.EndsWith(".Shared", reference));
     }
     [Theory]
-    [InlineData("GeoNames.Api")]
     [InlineData("MyVedicStar.Authorize.Api")]
     [InlineData("MyVedicStar.Email.Api")]
     [InlineData("MyVedicStar.Settings.Api")]
-    [InlineData("MyVedicDay.Location.Api")]
-    [InlineData("MyVedicDay.Traditions.Api")]
-    [InlineData("MyVedicDay.Panchang.Api")]
-    [InlineData("MyVedicDay.Festivals.Api")]
-    [InlineData("MyVedicDay.Muhurta.Api")]
     public void ModuleApis_DoNotReferenceImplementationsOrInjectProviders(string name)
     {
         var assembly = Assembly.Load(name);

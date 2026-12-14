@@ -32,19 +32,14 @@
     <ProjectReference Include="..\MyVedicStar.Shared\MyVedicStar.Shared.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../SharedApi/Hosting/*.cs" Link="Infrastructure/Hosting/%(Filename)%(Extension)" />
     <Compile Include="../SharedApi/*.cs" Link="Infrastructure/Shared/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../MyVedicDay.Api/MyVedicDay.Api.csproj" />
-    <Content Include="../MyVedicDay.Api/appsettings*.json" Link="apis/day/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Update="../MyVedicDay.Api/appsettings.Development.json" CopyToPublishDirectory="Never" />
-    <Content Update="appsettings.json" TargetPath="apis/star/appsettings.json" />
-    <Content Update="appsettings.Development.json" TargetPath="apis/star/appsettings.Development.json" />
-    <Content Update="appsettings.Production.json" TargetPath="apis/star/appsettings.Production.json" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.19.1" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.19.1" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.19.0" />
+    <ProjectReference Include="../GeoNames/GeoNames.csproj" />
+    <ProjectReference Include="../GeoNames.Business/GeoNames.Business.csproj" />
   </ItemGroup>
-  <Target Name="RemoveReferencedDaySettings" BeforeTargets="_HandleFileConflictsForPublish" AfterTargets="ComputeFilesToPublish">
-    <ItemGroup>
-      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.RelativePath)' == 'appsettings.json' Or '%(ResolvedFileToPublish.RelativePath)' == 'appsettings.Production.json' Or '%(ResolvedFileToPublish.RelativePath)' == 'appsettings.Development.json'" />
-    </ItemGroup>
-  </Target>
 <ItemGroup><ProjectReference Include="../MyVedicStar.Authorize.Api/MyVedicStar.Authorize.Api.csproj" /><ProjectReference Include="../MyVedicStar.Settings.Api/MyVedicStar.Settings.Api.csproj" /><ProjectReference Include="../MyVedicStar.VedicProfiles.Api/MyVedicStar.VedicProfiles.Api.csproj" /><ProjectReference Include="../MyVedicStar.Kundali.Api/MyVedicStar.Kundali.Api.csproj" /><ProjectReference Include="../MyVedicStar.Email.Api/MyVedicStar.Email.Api.csproj" /></ItemGroup></Project>

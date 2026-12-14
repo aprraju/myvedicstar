@@ -1,13 +1,10 @@
 using MyVedicDay.Astronomy;
-using MyVedicStar.API.Authorization.ErrorHandling;
 using MyVedicStar.Authorize.Business.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MyVedicStar.ApiProtection.Configuration;
 using MyVedicStar.API.Authorization.Health;
 using MyVedicStar.API.Authorization.Options;
 using MyVedicStar.API.Authorization.OpenApi;
-using Microsoft.AspNetCore.Mvc.ApplicationParts;
-using Microsoft.AspNetCore.Mvc.Controllers;
 
 namespace MyVedicStar.API.Hosting;
 
@@ -21,8 +18,7 @@ public static class MyVedicStarApiModule
             .AddApplicationPart(typeof(MyVedicStar.API.Controllers.SettingsController).Assembly)
             .AddApplicationPart(typeof(MyVedicStar.API.Controllers.EmailController).Assembly)
             .AddApplicationPart(typeof(MyVedicStar.API.Controllers.VedicProfilesController).Assembly)
-            .AddApplicationPart(typeof(MyVedicStar.API.Controllers.KundaliController).Assembly)
-            .ConfigureApplicationPartManager(manager => manager.FeatureProviders.Add(new GeoNamesCompatibilityControllerFilter()));
+            .AddApplicationPart(typeof(MyVedicStar.API.Controllers.KundaliController).Assembly);
         services.Configure<HostOptions>(configuration.GetSection(nameof(HostOptions)));
         services.AddAuthorizeBusiness(configuration);
         MyVedicStar.Infrastructure.DependencyInjection.EmailModuleRegistration.AddEmailModule(services, configuration);
@@ -77,27 +73,6 @@ public static class MyVedicStarApiModule
         services.AddOpenTelemetry().WithMetrics(metrics => metrics.AddMeter(MyVedicStar.Shared.Caching.CacheMetrics.MeterName, MyVedicStar.Caching.ApplicationCacheMetrics.MeterName, "Npgsql"))
             .WithTracing(tracing => tracing.AddSource("Npgsql"));
         services.AddHostedService<TokenValidationWarmupService>();
-        services.AddSingleton<GlobalExceptionHandler>();
-        services.AddExceptionHandler<StarDomainExceptionHandler>();
         return services;
     }
-
-    private sealed class StarDomainExceptionHandler(GlobalExceptionHandler handler) : Microsoft.AspNetCore.Diagnostics.IExceptionHandler
-    {
-        public ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken) =>
-            exception is MyVedicStar.Shared.Exceptions.MyVedicStarException
-                ? handler.TryHandleAsync(context, exception, cancellationToken)
-                : ValueTask.FromResult(false);
-    }
-
-    private sealed class GeoNamesCompatibilityControllerFilter : IApplicationFeatureProvider<ControllerFeature>
-    {
-        public void PopulateFeature(IEnumerable<ApplicationPart> parts, ControllerFeature feature)
-        {
-            var compatibilityController = feature.Controllers.FirstOrDefault(type =>
-                type.Assembly == typeof(GeoNames.GeoNamesLocationsController).Assembly && type.Name == "GeoNamesLocationsController");
-            if (compatibilityController is not null) feature.Controllers.Remove(compatibilityController);
-        }
-    }
-
 }

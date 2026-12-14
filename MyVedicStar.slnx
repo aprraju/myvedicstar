@@ -60,16 +60,9 @@
   </Folder>
   <Folder Name="/module-boundaries/">
     <Project Path="src/GeoNames.Api/GeoNames.Api.csproj" />
-    <Project Path="src/MyVedicDay.Api.Common/MyVedicDay.Api.Common.csproj" />
-    <Project Path="src/MyVedicDay.Panchang.Api/MyVedicDay.Panchang.Api.csproj" />
-    <Project Path="src/MyVedicDay.Traditions.Api/MyVedicDay.Traditions.Api.csproj" />
     <Project Path="src/GeoNames.Business/GeoNames.Business.csproj" />
-    <Project Path="src/MyVedicDay.Location.Api/MyVedicDay.Location.Api.csproj" />
     <Project Path="src/GeoNames.Shared/GeoNames.Shared.csproj" />
-    <Project Path="src/MyVedicDay.Festivals.Api/MyVedicDay.Festivals.Api.csproj" />
     <Project Path="src/MyVedicStar.Authorize.Api/MyVedicStar.Authorize.Api.csproj" />
-    <Project Path="src/MyVedicDay.Muhurta.Api/MyVedicDay.Muhurta.Api.csproj" />
-    <Project Path="src/MyVedicDay.Api/MyVedicDay.Api.csproj" />
     <Project Path="src/MyVedicStar.Settings.Api/MyVedicStar.Settings.Api.csproj" />
     <Project Path="src/MyVedicStar.Email.Api/MyVedicStar.Email.Api.csproj" />
   </Folder>

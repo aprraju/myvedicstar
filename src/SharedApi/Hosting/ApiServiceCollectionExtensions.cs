@@ -3,10 +3,8 @@ using System.Text.Json.Serialization;
 using Azure.Monitor.OpenTelemetry.AspNetCore;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
-using MyVedicDay.Api.Infrastructure.ErrorHandling;
 using MyVedicDay.Api.Infrastructure.Observability;
 using MyVedicDay.Api.Infrastructure.OpenApi;
-using MyVedicDay.Panchang.Business.Diagnostics;
 using MyVedicStar.ApiProtection.Auth.Extensions;
 using MyVedicStar.ApiProtection.Configuration;
 using MyVedicStar.ApiProtection.Extensions;
@@ -29,12 +27,6 @@ internal static class ApiServiceCollectionExtensions
         // Strict number handling keeps numbers as JSON numbers (and documents them as such in OpenAPI).
         services.AddControllers()
             .AddApplicationPart(typeof(ApiServiceCollectionExtensions).Assembly)
-            .AddApplicationPart(typeof(MyVedicDay.Api.Controllers.Locations.LocationsController).Assembly)
-            .AddApplicationPart(typeof(MyVedicDay.Api.Controllers.Traditions.TraditionsController).Assembly)
-            .AddApplicationPart(typeof(MyVedicDay.Api.Controllers.Panchang.PanchangController).Assembly)
-            .AddApplicationPart(typeof(MyVedicDay.Api.Controllers.Festivals.FestivalsController).Assembly)
-            .AddApplicationPart(typeof(MyVedicDay.Api.Controllers.Muhurta.MuhurtaController).Assembly)
-            .AddApplicationPart(typeof(GeoNames.GeoNamesLocationsController).Assembly)
             .AddJsonOptions(options =>
             {
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
@@ -59,7 +51,6 @@ internal static class ApiServiceCollectionExtensions
                 kestrel.Limits.MaxRequestBodySize = protection.Value.RequestSize.StandardPostBytes);
 
         services.AddCommonProblemDetails();
-        services.AddExceptionHandler<GlobalExceptionHandler>();
 
         services.AddApiCors(configuration);
         services.AddApiTelemetry(configuration);
@@ -91,7 +82,7 @@ internal static class ApiServiceCollectionExtensions
                 observability.ServiceName,
                 serviceVersion: typeof(ApiServiceCollectionExtensions).Assembly.GetName().Version?.ToString()))
             .WithTracing(tracing => tracing.AddAspNetCoreInstrumentation())
-            .WithMetrics(metrics => metrics.AddAspNetCoreInstrumentation().AddMeter(PanchangTelemetry.MeterName, ProtectionMetrics.MeterName, MyVedicStar.Caching.ApplicationCacheMetrics.MeterName, "Npgsql"));
+            .WithMetrics(metrics => metrics.AddAspNetCoreInstrumentation().AddMeter(ProtectionMetrics.MeterName, MyVedicStar.Caching.ApplicationCacheMetrics.MeterName, "Npgsql"));
 
         if (observability.OtlpEndpoint is not null)
         {

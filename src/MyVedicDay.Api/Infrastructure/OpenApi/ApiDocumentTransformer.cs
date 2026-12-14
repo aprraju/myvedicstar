@@ -152,6 +152,8 @@ internal sealed class ApiDocumentTransformer(IConfiguration configuration) : IOp
         Applications displaying place names must show this attribution.
         """;
 
+    internal const string Title = "MyVedicDay API";
+
     public Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
     {
         document.Info = new OpenApiInfo
