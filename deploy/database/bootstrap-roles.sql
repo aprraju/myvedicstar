@@ -67,7 +67,7 @@ $$;
 --     runs, and the loop's ALTER DEFAULT PRIVILEGES only covers tables a LATER migration creates. The alerts table
 --     proved that insufficient in the vedic-profiles outage: every test was green and the endpoint returned 500 on a
 --     permission error at runtime. An explicit grant that names the table cannot be missed by reading this script.
-DO $
+DO $$
 DECLARE
   app_role text := current_setting('bootstrap.app_role');
 BEGIN
@@ -77,13 +77,13 @@ BEGIN
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON myvedicstarkundali.%I TO %I', 'KundaliReports', app_role);
   END IF;
 END
-$;
+$$;
 
 -- 3c. api#210: KundaliVarshaphal.
 --     Named explicitly for the same reason as KundaliReports above: GRANT ... ON ALL TABLES only covers tables that
 --     exist when it runs, and the loop's ALTER DEFAULT PRIVILEGES only covers tables a LATER migration creates. An
 --     explicit grant naming the table cannot be missed by reading this script.
-DO $
+DO $$
 DECLARE
   app_role text := current_setting('bootstrap.app_role');
 BEGIN
@@ -93,7 +93,7 @@ BEGIN
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON myvedicstarkundali.%I TO %I', 'KundaliVarshaphal', app_role);
   END IF;
 END
-$;
+$$;
 
 -- 4. Schema-qualified DML re-grant for tables that exist BEFORE this script runs.
 --    The loop above also sets ALTER DEFAULT PRIVILEGES, which covers every table a later migration creates. That is
