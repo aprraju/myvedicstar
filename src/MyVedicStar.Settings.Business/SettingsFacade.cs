@@ -3,7 +3,6 @@ using MyVedicStar.Authorize.Business;
 using MyVedicStar.Settings.Data;
 using MyVedicStar.Settings.Integration;
 using MyVedicStar.Shared.Exceptions;
-using MyVedicDay.Traditions;
 namespace MyVedicStar.Settings.Business;
 
 public sealed record SavedLocation(Guid LocationId, string? City, string? State, string? Country,
@@ -22,7 +21,7 @@ public interface ISettingsFacade
     Task<UserSettings> DeleteAsync(ClaimsPrincipal user, Guid locationId, CancellationToken token);
 }
 internal sealed class SettingsFacade(IAuthorizeFacade accounts, ISettingsRepository repository,
-    ITraditionRegistry traditions, ISavedLocationValidator validator) : ISettingsFacade
+    ITraditionCatalog traditions, ISavedLocationValidator validator) : ISettingsFacade
 {
     public async Task<UserSettings> GetAsync(ClaimsPrincipal user, CancellationToken token) => Map(await repository.ReadAsync(await accounts.GetRegisteredAccountIdAsync(user, token), token));
     public async Task<UserSettings> SaveAsync(ClaimsPrincipal user, SaveSettings request, CancellationToken token)

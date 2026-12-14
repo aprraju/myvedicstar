@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using MyVedicDay.Traditions;
 using MyVedicStar.Authorize.Business;
 using MyVedicStar.Settings.Business;
 using MyVedicStar.Settings.Data;
@@ -15,7 +14,7 @@ public sealed class SettingsFacadeTests
     private readonly ClaimsPrincipal user = new(new ClaimsIdentity([], "test"));
     private readonly IAuthorizeFacade accounts = Substitute.For<IAuthorizeFacade>();
     private readonly ISettingsRepository repository = Substitute.For<ISettingsRepository>();
-    private readonly ITraditionRegistry traditions = Substitute.For<ITraditionRegistry>();
+    private readonly ITraditionCatalog traditions = Substitute.For<ITraditionCatalog>();
     private readonly ISavedLocationValidator validator = Substitute.For<ISavedLocationValidator>();
     private SettingsFacade Facade()
     {

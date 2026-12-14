@@ -2,11 +2,6 @@ name: MyVedicStar API CI
 on:
   pull_request:
     paths:
-      - 'src/SharedApi/**'
-      - 'src/MyVedicDay.*/**'
-      - 'astronomy/**'
-      - 'src/GeoNames/**'
-      - 'src/MyVedicStar.Caching/**'
       - 'tests/MyVedicStar.Caching.Tests/**'
       - 'src/MyVedicStar.*/**'
       - 'tests/MyVedicStar.*/**'
@@ -20,11 +15,6 @@ on:
   push:
     branches-ignore: [main]
     paths:
-      - 'src/SharedApi/**'
-      - 'src/MyVedicDay.*/**'
-      - 'astronomy/**'
-      - 'src/GeoNames/**'
-      - 'src/MyVedicStar.Caching/**'
       - 'tests/MyVedicStar.Caching.Tests/**'
       - 'src/MyVedicStar.*/**'
       - 'tests/MyVedicStar.*/**'

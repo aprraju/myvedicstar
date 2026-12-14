@@ -1,4 +1,4 @@
-using MyVedicDay.Astronomy;
+using MyVedicStar.Astronomy.Calculation;
 using MyVedicStar.Kundali.Calculation;
 using MyVedicStar.Kundali.Tests.Unit;
 using NodaTime;

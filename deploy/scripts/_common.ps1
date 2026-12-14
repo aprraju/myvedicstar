@@ -14,12 +14,9 @@ $env:AZURE_CORE_NO_COLOR = 'true'
 $script:ImageRepository = 'myvedicstar-api'
 $script:ApiProject = 'MyVedicStar.API'
 
-function Select-Api([ValidateSet('Star', 'Day')] [string] $Api) {
-    if ($Api -eq 'Day') {
-        $script:ImageRepository = 'myvedicday-api'
-        $script:ApiProject = 'MyVedicDay.Api'
-    }
-}
+# MyVedicDay is built and deployed from the aprraju/myvedicday repository. Select-Api is kept so the scripts read the
+# same in both repositories.
+function Select-Api([ValidateSet('Star')] [string] $Api) { }
 $script:RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $script:ContainerAppsApiVersion = '2024-03-01'
 $script:KeyVaultApiVersion = '2023-07-01'

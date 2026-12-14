@@ -1,16 +1,13 @@
-using GeoNames;
-using GeoNames.Business;
 using MyVedicPlatform.Api.Hosting;
 using MyVedicStar.API.Hosting;
-using MyVedicDay.Caching;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 builder.Services.AddMyVedicStarModule(builder.Configuration);
-builder.Services.AddApiInfrastructure(builder.Configuration);
-builder.Services.AddGeoNamesLocationSearch(builder.Configuration);
-builder.Services.AddLocationLookupBusiness();
-builder.Services.AddDistributedObjectCache(builder.Configuration);
+// Called here, not in MyVedicStar.Hosting: the OpenAPI source generator adds this host's XML doc comments only to an
+// AddOpenApi call compiled in this assembly.
+builder.Services.AddOpenApi();
+builder.Services.AddApiInfrastructure<MyVedicPlatform.Api.Hosting.OpenApi.ApiDocumentTransformer>(builder.Configuration);
 builder.Services.AddExceptionHandler<MyVedicStar.API.Authorization.ErrorHandling.GlobalExceptionHandler>();
 
 var app = builder.Build();

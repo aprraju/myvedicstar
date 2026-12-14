@@ -1,6 +1,6 @@
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
-using MyVedicDay.Astronomy;
+using MyVedicStar.Astronomy.Calculation;
 
 namespace MyVedicStar.Host.Tests.Integration;
 
@@ -35,12 +35,12 @@ public sealed partial class SharedHostTests
     /// <summary>The single source of truth for "a port the host must compose", shared by both assertions.</summary>
     private static string[] ComposedPortNames() =>
     [
-        "MyVedicDay.Astronomy.IEphemeris",
-        "MyVedicDay.Astronomy.IAyanamsa",
-        "MyVedicDay.Astronomy.IPlanetEphemeris",
-        "MyVedicDay.Astronomy.ISunEventCalculator",
-        "MyVedicDay.Astronomy.IMoonEventCalculator",
-        "MyVedicDay.Astronomy.ILunisolarCalendar",
+        "MyVedicStar.Astronomy.Calculation.IEphemeris",
+        "MyVedicStar.Astronomy.Calculation.IAyanamsa",
+        "MyVedicStar.Astronomy.Calculation.IPlanetEphemeris",
+        "MyVedicStar.Astronomy.Calculation.ISunEventCalculator",
+        "MyVedicStar.Astronomy.Calculation.IMoonEventCalculator",
+        "MyVedicStar.Astronomy.Calculation.ILunisolarCalendar",
     ];
 
     [Theory]

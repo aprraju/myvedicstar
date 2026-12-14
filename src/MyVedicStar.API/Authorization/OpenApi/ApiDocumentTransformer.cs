@@ -3,9 +3,9 @@ using Microsoft.OpenApi;
 
 namespace MyVedicPlatform.Api.Hosting.OpenApi;
 
-internal sealed class ApiDocumentTransformer(IConfiguration configuration) : IOpenApiDocumentTransformer
+internal sealed class ApiDocumentTransformer(IConfiguration configuration) : IApiDocumentTransformer
 {
-    internal const string Title = "MyVedicStar API";
+    public static string Title => "MyVedicStar API";
 
     public Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
     {
@@ -13,7 +13,7 @@ internal sealed class ApiDocumentTransformer(IConfiguration configuration) : IOp
         {
             Title = ApiDocumentTransformer.Title,
             Version = "v1",
-            Description = "MyVedicStar account, profile, Kundali and location services.",
+            Description = "MyVedicStar account, profile, settings and Kundali services.",
         };
 
         // A single BearerAuth scheme makes Swagger UI show one "Authorize" dialog that reliably

@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../GeoNames/GeoNames.csproj" />
-    <ProjectReference Include="../MyVedicDay.Caching/MyVedicDay.Caching.csproj" />
-    <ProjectReference Include="../MyVedicPlatform.SharedHosting/MyVedicPlatform.SharedHosting.csproj" />
+    
+    
+    <PackageReference Include="MyVedicStar.Astronomy.Configuration" Version="1.2.0" />
     <ProjectReference Include="../MyVedicStar.Authorize.Business/MyVedicStar.Authorize.Business.csproj" />
     <ProjectReference Include="../MyVedicStar.Authorize.Data/MyVedicStar.Authorize.Data.csproj" />
     <ProjectReference Include="../MyVedicStar.Authorize.Integration/MyVedicStar.Authorize.Integration.csproj" />
     <ProjectReference Include="../MyVedicStar.Authorize.Shared/MyVedicStar.Authorize.Shared.csproj" />
-    <ProjectReference Include="../MyVedicStar.Caching/MyVedicStar.Caching.csproj" />
+    <PackageReference Include="MyVedicStar.Caching" Version="1.12.0" />
     <ProjectReference Include="../MyVedicStar.Email.Business/MyVedicStar.Email.Business.csproj" />
     <ProjectReference Include="../MyVedicStar.Email.Integration/MyVedicStar.Email.Integration.csproj" />
     <ProjectReference Include="../MyVedicStar.Email.Shared/MyVedicStar.Email.Shared.csproj" />

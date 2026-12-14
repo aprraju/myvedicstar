@@ -115,10 +115,10 @@ public static class KundaliCalculationEngineRegistration
         // and the nine grahas. The reference set is read from the deployed astronomy assets rather than compiled in,
         // so adding a published reference is a data change with a visible diff, never a code edit.
         services.AddScoped<Calculation.IKundaliEngine>(provider => new Calculation.KundaliEngine(
-            provider.GetRequiredService<MyVedicDay.Astronomy.IEphemeris>(),
-            provider.GetRequiredService<MyVedicDay.Astronomy.IAyanamsa>())
+            provider.GetRequiredService<MyVedicStar.Astronomy.Calculation.IEphemeris>(),
+            provider.GetRequiredService<MyVedicStar.Astronomy.Calculation.IAyanamsa>())
         {
-            GrahaProvider = provider.GetService<MyVedicDay.Astronomy.IGrahaPositionsProvider>(),
+            GrahaProvider = provider.GetService<MyVedicStar.Astronomy.Calculation.IGrahaPositionsProvider>(),
             PlanetaryReferences = GrahaReferences.Load(provider),
         });
         // KUN-13: one registration for the port. The adapter delegates natal work to the real engine and adds the
@@ -138,15 +138,15 @@ public static class KundaliCalculationEngineRegistration
     /// </summary>
     private static TransitCalculator BuildTransitCalculator(IServiceProvider provider) => new(
         RequireGrahaProvider(provider),
-        provider.GetRequiredService<MyVedicDay.Astronomy.IAyanamsa>());
+        provider.GetRequiredService<MyVedicStar.Astronomy.Calculation.IAyanamsa>());
 
     /// <summary>
     /// The graha port is required for transits rather than optional: a transit section that silently received no graha
     /// source would report an empty sky, which is indistinguishable from a profile with no transits. Failing at
     /// composition makes the missing registration a startup error instead of a wrong answer.
     /// </summary>
-    private static MyVedicDay.Astronomy.IGrahaPositionsProvider RequireGrahaProvider(IServiceProvider provider) =>
-        provider.GetService<MyVedicDay.Astronomy.IGrahaPositionsProvider>()
+    private static MyVedicStar.Astronomy.Calculation.IGrahaPositionsProvider RequireGrahaProvider(IServiceProvider provider) =>
+        provider.GetService<MyVedicStar.Astronomy.Calculation.IGrahaPositionsProvider>()
         ?? throw new InvalidOperationException(
             "Transits need the graha positions port, but none is registered. Register the provider with " +
             "AddAstronomyProvider before AddKundaliCalculationEngine.");

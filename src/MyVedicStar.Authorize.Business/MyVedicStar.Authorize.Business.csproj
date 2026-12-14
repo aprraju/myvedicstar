@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="../GeoNames.Shared/GeoNames.Shared.csproj" />
+    
     <ProjectReference Include="..\MyVedicStar.Shared\MyVedicStar.Shared.csproj" />
   </ItemGroup>
 

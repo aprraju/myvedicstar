@@ -22,7 +22,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Star', 'Day')] [string] $Api = 'Star',
+    [ValidateSet('Star')] [string] $Api = 'Star',
     [string] $Environment = $(if ($env:DEPLOY_ENVIRONMENT) { $env:DEPLOY_ENVIRONMENT } else { 'prod' }),
     [string] $ResourceGroup = $env:RESOURCE_GROUP_NAME,
     [string] $ContainerAppName = $env:CONTAINER_APP_NAME,

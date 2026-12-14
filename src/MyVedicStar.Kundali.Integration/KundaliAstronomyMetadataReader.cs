@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using MyVedicDay.Astronomy;
+using MyVedicStar.Astronomy.Calculation;
 using MyVedicStar.Astronomy.Core;
 using MyVedicStar.Kundali.Business;
 using MyVedicStar.Settings.Business;

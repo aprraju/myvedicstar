@@ -1,6 +1,6 @@
-using MyVedicDay.Astronomy;
+using MyVedicStar.Astronomy.Calculation;
 using MyVedicStar.Astronomy.Core;
-using MyVedicDay.Astronomy;
+using MyVedicStar.Astronomy.Calculation;
 using MyVedicStar.Kundali.Calculation;
 using NodaTime;
 

@@ -1,4 +1,4 @@
-using MyVedicDay.Astronomy;
+using MyVedicStar.Astronomy.Calculation;
 using MyVedicStar.Astronomy.Core;
 using NodaTime;
 

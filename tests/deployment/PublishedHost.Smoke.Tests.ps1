@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)] [string] $PublishDirectory,
-    [ValidateSet('Star','Day')] [string] $Api = 'Star',
+    [ValidateSet('Star')] [string] $Api = 'Star',
     [int] $Port = 5289,
     [switch] $EnableUserPersistence
 )
@@ -14,13 +14,16 @@ finally { $portProbe.Stop() }
 $isDay = $Api -eq 'Day'
 $hostAssembly = if ($isDay) { 'MyVedicDay.Api.dll' } else { 'MyVedicStar.API.dll' }
 $excluded = if ($isDay) { 'MyVedicStar.API.dll' } else { 'MyVedicDay.Api.dll' }
-if (Test-Path (Join-Path $publishPath $excluded)) { throw "$Api publish contains $excluded" }
+foreach ($file in @($excluded, 'GeoNames.dll', 'GeoNames.Api.dll')) {
+    # GeoNames and the location lookups moved to MyVedicDay (aprraju/myvedicday) in December 2026.
+    if (Test-Path (Join-Path $publishPath $file)) { throw "$Api publish contains $file" }
+}
 $modules = if ($isDay) {
     'MyVedicDay.Location.Api.dll', 'MyVedicDay.Traditions.Api.dll', 'MyVedicDay.Panchang.Api.dll', 'MyVedicDay.Festivals.Api.dll', 'MyVedicDay.Muhurta.Api.dll', 'GeoNames.Api.dll'
 } else {
     'MyVedicStar.Authorize.Api.dll', 'MyVedicStar.Settings.Api.dll', 'MyVedicStar.Email.Api.dll', 'MyVedicStar.Kundali.Api.dll', 'MyVedicStar.VedicProfiles.Api.dll'
 }
-foreach ($file in (@($hostAssembly, 'appsettings.json', 'GeoNames.dll') + $modules)) {
+foreach ($file in (@($hostAssembly, 'appsettings.json') + $modules)) {
     if (-not (Test-Path -LiteralPath (Join-Path $publishPath $file))) { throw "$Api publish is missing $file" }
 }
 foreach ($file in 'appsettings.Development.json', 'apis/day/appsettings.Development.json', 'apis/star/appsettings.Development.json', 'MyVedicStar.Host.dll') {
@@ -70,18 +73,12 @@ try {
     $document = Invoke-RestMethod "$baseUrl/openapi/v1.json"
     $foreign = if ($isDay) { '/api/v1/auth/userinfo' } else { '/api/v1/panchang/today' }
     if ($document.paths.PSObject.Properties.Name -contains $foreign) { throw "$Api exposes $foreign" }
+    if ($document.paths.PSObject.Properties.Name -contains '/api/v1/locations/search') { throw "$Api exposes the GeoNames lookups, which belong to MyVedicDay" }
     $requests = if ($isDay) {
         @{ Path = '/api/v1/panchang/today'; Method = 'GET' },
         @{ Path = '/api/v1/locations/resolve'; Method = 'GET' },
         @{ Path = '/api/v1/muhurta/good-times?latitude=17.385&longitude=78.4867'; Method = 'GET' }
     } else {
-        @{ Path = '/api/v1/locations/search?text=Austin'; Method = 'GET' },
-        @{ Path = '/api/v1/locations/postal?text=78701'; Method = 'GET' },
-        @{ Path = '/api/v1/locations/reverse?latitude=30&longitude=-97'; Method = 'GET' },
-        @{ Path = '/api/v1/locations/timezone?latitude=30&longitude=-97'; Method = 'GET' },
-        @{ Path = '/api/v1/locations/countries'; Method = 'GET' },
-        @{ Path = '/api/v1/locations/regions?country=US'; Method = 'GET' },
-        @{ Path = '/api/v1/locations/address-cities?text=Austin&country=US'; Method = 'GET' },
         @{ Path = '/api/v1/settings'; Method = 'GET' },
         @{ Path = '/api/v1/settings/locations'; Method = 'GET' },
         @{ Path = '/api/v1/auth/profile'; Method = 'GET' },

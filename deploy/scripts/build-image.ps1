@@ -21,7 +21,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Star', 'Day')] [string] $Api = 'Star',
+    [ValidateSet('Star')] [string] $Api = 'Star',
     [string] $RegistryName = $env:REGISTRY_NAME,
     # Defaults to the current git commit, so each build is traceable.
     [string] $ImageTag = $env:IMAGE_TAG
@@ -59,8 +59,7 @@ else {
             throw "dotnet publish failed (exit code $LASTEXITCODE)."
         }
 
-        $otherHost = if ($Api -eq 'Day') { 'MyVedicStar.API.dll' } else { 'MyVedicDay.Api.dll' }
-        if ((Test-Path (Join-Path $publishDir $otherHost)) -or !(Test-Path (Join-Path $publishDir "$ApiProject.dll"))) {
+        if ((Test-Path (Join-Path $publishDir 'MyVedicDay.Api.dll')) -or !(Test-Path (Join-Path $publishDir "$ApiProject.dll"))) {
             throw "Publish output does not isolate the $Api API."
         }
 
@@ -68,11 +67,6 @@ else {
         $dockerfile = Join-Path $publishDir 'Dockerfile'
         Copy-Item -LiteralPath (Join-Path $RepositoryRoot 'deploy/docker/Dockerfile') -Destination $dockerfile
 
-        if ($Api -eq 'Day') {
-            $recipe = Get-Content -Raw -LiteralPath $dockerfile
-            if (!$recipe.Contains('ENTRYPOINT ["dotnet", "MyVedicStar.API.dll"]')) { throw 'Unexpected Docker entry point.' }
-            Set-Content -LiteralPath $dockerfile -Value $recipe.Replace('MyVedicStar.API.dll', 'MyVedicDay.Api.dll') -Encoding utf8NoBOM
-        }
 
         # api#173 / api#193: the SPICE provisioning script is fetched by a build stage. It used to arrive through a
         # NAMED build context (--build-context "spice-scripts=..."), which 'az acr build' does not implement: named
