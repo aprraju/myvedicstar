@@ -109,6 +109,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      # zod is the only dependency the UI contract schemas import; installed into the sparse ui-contracts checkout at
+      # the UI's own pinned version so the guard validates with the same validator the UI ships. An unpinned install
+      # could silently float to a new major and change parse behaviour - a silent contract change.
+      - name: Install the contract schemas' validator (zod 4.6.6, pinned to the UI's package.json)
+        run: npm install --no-audit --no-fund --prefix "${{ github.workspace }}/ui-contracts" zod@4.6.6
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
