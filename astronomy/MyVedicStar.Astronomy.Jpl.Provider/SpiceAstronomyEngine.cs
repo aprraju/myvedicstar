@@ -128,7 +128,10 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
             lonOfDate, latJ2000, radius / SpiceConventions.AstronomicalUnitKm,
             SpeedDegreesPerDay: double.NaN,
             IsRetrograde: false,
-            request.NodeConvention, request.Ayanamsa);
+            NodeConvention: request.NodeConvention,
+            Ayanamsa: request.Ayanamsa,
+            TargetUsed: target,
+            IsBarycentric: SpiceConventions.RequestsBarycentre(request.Body));
     }
 
     public IReadOnlyList<PlanetaryPosition> GetPlanetaryPositions(IReadOnlyCollection<PlanetaryRequest> requests,

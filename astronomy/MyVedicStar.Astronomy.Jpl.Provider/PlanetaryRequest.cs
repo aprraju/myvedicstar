@@ -69,4 +69,19 @@ public sealed record PlanetaryPosition(
     double SpeedDegreesPerDay,
     bool IsRetrograde,
     NodeConvention NodeConvention,
-    AyanamsaKind? Ayanamsa);
+    AyanamsaKind? Ayanamsa,
+    /// <summary>The NAIF target string this position was actually computed from.</summary>
+    /// <remarks>
+    /// <para>
+    /// Recorded on the result, not only in documentation (api#282). When the provider answers at a planetary-system
+    /// barycentre rather than a body centre, the coordinates carry an offset that belongs to the <i>target choice</i>,
+    /// and a table in a document gets separated from the number it qualifies. Attaching it here means a reader
+    /// comparing this residual against a centre-based reference sees the difference without having to find a paragraph.
+    /// </para>
+    /// <para>
+    /// This is provenance, not a frame: it says which chain produced the value, never how to reinterpret it.
+    /// </para>
+    /// </remarks>
+    string TargetUsed = "",
+    /// <summary>Whether <see cref="TargetUsed"/> is a barycentre rather than a body centre.</summary>
+    bool IsBarycentric = false);

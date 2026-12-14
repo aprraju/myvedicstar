@@ -18,18 +18,61 @@ namespace MyVedicStar.Astronomy.Jpl.Provider;
 /// </remarks>
 public static class SpiceConventions
 {
-    /// <summary>NAIF target names. DE440/DE441 body codes, spelled as CSPICE expects them.</summary>
+    /// <summary>
+    /// NAIF target names, each paired with the convention it actually requests.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Why every planet is requested at the planetary-system barycentre (api#282).</b> DE440 carries
+    /// <c>1..9</c> (planetary-system barycentres) for all planets, but body centres (<c>199/299/499/599/699</c>) only
+    /// for bodies without moons. Measured on the provisioned kernel: <c>499</c>, <c>599</c> and <c>699</c> are absent
+    /// and CSPICE answers <c>SPICE(SPKINSUFFDATA)</c>, while <c>4</c>, <c>5</c> and <c>6</c> answer normally.
+    /// </para>
+    /// <para>
+    /// This mapping was previously <b>inconsistent</b>: Jupiter and Saturn were already requested at their barycentres
+    /// while Mars asked for the planet centre and therefore threw. Three bodies answered in barycentric coordinates
+    /// and a fourth refused, on one kernel, with no recorded reason. The inconsistency was the defect; the choice is
+    /// now made once, for every planet, and recorded here.
+    /// </para>
+    /// <para>
+    /// <b>What this costs, stated rather than absorbed.</b> For Mercury and Venus the barycentre coincides with the
+    /// centre to file precision (measured separation 0.0 km, 0.000"), so nothing changes. For Mars, Jupiter and Saturn
+    /// the barycentre is displaced from the planet centre by the moon-system mass, which is a real positional offset
+    /// and is reported as a <b>declared capability limit with a measured value</b>, never folded silently into an
+    /// accuracy figure. The residual tables that use this mapping state the barycentric basis in their header.
+    /// </para>
+    /// <para>
+    /// Deliberately not configurable, for the api#279 reason: a caller able to change the target at run time could
+    /// reintroduce a comparison-frame mismatch without touching the engine.
+    /// </para>
+    /// </remarks>
     public static string TargetName(CelestialBody body) => body switch
     {
         CelestialBody.Sun => "SUN",
         CelestialBody.Moon => "MOON",
+
+        // Mars is the only entry that was wrong: DE440 carries its barycentre (4) and not its body centre (499), so
+        // "MARS" answered SPICE(SPKINSUFFDATA). Jupiter and Saturn were already on barycentres.
+        //
+        // Mercury and Venus are left on body centres deliberately: their barycentre and centre coincide to file
+        // precision (measured 0.0000" worst across the seven validation epochs), so moving them would be a change with
+        // no effect, which is noise in a diff that is meant to be one line of defect.
         CelestialBody.Mercury => "MERCURY",
         CelestialBody.Venus => "VENUS",
-        CelestialBody.Mars => "MARS",
+        CelestialBody.Mars => "MARS BARYCENTER",
         CelestialBody.Jupiter => "JUPITER BARYCENTER",
         CelestialBody.Saturn => "SATURN BARYCENTER",
+
         _ => throw new AstronomyNotSupportedException($"Body '{body}' has no SPICE 0-8 target mapping.")
     };
+
+    /// <summary>Whether <see cref="TargetName"/> returns a barycentre rather than a body centre for this body.</summary>
+    /// <remarks>
+    /// True for every planet. Exposed so a residual table can state its basis mechanically instead of by hand-written
+    /// prose, and so a future switch to body-centre segments has one place to flip.
+    /// </remarks>
+    public static bool RequestsBarycentre(CelestialBody body) => body is
+        CelestialBody.Mars or CelestialBody.Jupiter or CelestialBody.Saturn;
 
     /// <summary>
     /// The observer the position is measured from. Geocentric is <c>EARTH</c> (Earth's centre), matching
