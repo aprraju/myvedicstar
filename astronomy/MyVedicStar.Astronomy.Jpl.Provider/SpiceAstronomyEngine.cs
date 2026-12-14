@@ -84,6 +84,7 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
         var et = SpiceConventions.EphemerisSeconds(new UtInstant(time.Value), seam);
 
         var state = new double[6];
+        SpiceNative.reset_c();
         try
         {
             SpiceNative.spkezr_c(target, et, SpiceConventions.Frame, abcorr, observer, state, out var lightTime);
@@ -91,9 +92,19 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
         }
         catch (Exception ex) when (ex is not SpiceUnavailableException)
         {
-            // CSPICE signals failure by aborting into its error handler; a managed exception here is the harness
-            // having caught it. Surface it as the typed dependency failure rather than an opaque runtime error.
             throw new SpiceUnavailableException($"CSPICE spkezr failed for target '{target}': {ex.Message}", ex);
+        }
+
+        // With erract_c set to RETURN, an error comes back as trapped state rather than an exception - the previous
+        // catch below could never fire because CSPICE aborted the process first. Checking failed_c() is what turns
+        // "this epoch is not in kernel coverage" into a value a caller can handle (api#282).
+        if (SpiceNative.failed_c())
+        {
+            SpiceNative.reset_c();
+            throw new SpiceUnavailableException(
+                $"CSPICE reported an error computing target '{target}' at ephemeris epoch {et:F3}s past J2000 "
+                + $"(centre '{request.Center}', convention '{request.Convention}'). A common cause is that the epoch "
+                + "falls outside the loaded kernel's coverage, or the requested body is absent from it.");
         }
 
         var (lonJ2000, latJ2000) = SpiceConventions.ToJ2000Ecliptic(state[0], state[1], state[2]);
@@ -253,6 +264,21 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
 
         var furnished = new List<string>();
         var failures = new List<string>();
+
+        // CSPICE aborts the process by default on any toolkit error, which turns "this epoch is not covered" into a
+        // crash the caller cannot catch. RETURN + silent reports make the failure observable in managed code, where it
+        // can be reported as data rather than as a dead host (api#282).
+        try
+        {
+            SpiceNative.erract_c("SET", 5, "RETURN");
+            SpiceNative.errprt_c("SET", 5, "NONE");
+        }
+        catch (EntryPointNotFoundException)
+        {
+            // An older toolkit without the error-control exports: bear with the old behaviour rather than failing to
+            // construct. Recorded so it is not silent.
+            failures.Add("(toolkit lacks erract_c/errprt_c; errors will abort the process)");
+        }
 
         foreach (var kernel in _configuration.Kernels)
         {

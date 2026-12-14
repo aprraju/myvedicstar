@@ -25,6 +25,42 @@ internal static partial class SpiceNative
     [LibraryImport(LibraryName)]
     internal static partial IntPtr tkvrsn_c([MarshalAs(UnmanagedType.LPUTF8Str)] string item);
 
+    /// <summary>Sets the CSPICE error action. CSPICE: <c>void erract_c(ConstSpiceChar *op, SpiceInt len, ConstSpiceChar *action)</c>.</summary>
+    /// <remarks>
+    /// <para>
+    /// Without this, CSPICE's default action is <b>ABORT</b>: any toolkit error terminates the whole process. Measured
+    /// in api#282 — a position request whose epoch sat outside kernel coverage killed the test host instead of raising
+    /// anything the caller could catch, which makes an unavailable-data condition indistinguishable from a crash.
+    /// </para>
+    /// <para>
+    /// The engine sets RETURN so an error surfaces as managed state rather than an abort. <c>len</c> is the length of
+    /// the action string; CSPICE takes it as an explicit argument because it predates reliable Fortran/C interop.
+    /// </para>
+    /// </remarks>
+    [LibraryImport(LibraryName)]
+    internal static partial void erract_c(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string operation,
+        int length,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string action);
+
+    /// <summary>Suppresses CSPICE's error report output. CSPICE: <c>void errprt_c(op, len, list)</c>.</summary>
+    /// <remarks>Paired with <see cref="erract_c"/>: the report goes to stderr in a fixed format the host cannot parse,
+    /// and the caller already learns the outcome through managed state.</remarks>
+    [LibraryImport(LibraryName)]
+    internal static partial void errprt_c(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string operation,
+        int length,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string list);
+
+    /// <summary>Whether a CSPICE error is currently trapped. CSPICE: <c>SpiceBoolean failed_c(void)</c>.</summary>
+    [LibraryImport(LibraryName)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    internal static partial bool failed_c();
+
+    /// <summary>Resets the CSPICE error state. CSPICE: <c>void reset_c(void)</c>.</summary>
+    [LibraryImport(LibraryName)]
+    internal static partial void reset_c();
+
     /// <summary>Loads a kernel file. CSPICE: <c>void furnsh_c(ConstSpiceChar *file)</c>.</summary>
     [LibraryImport(LibraryName)]
     internal static partial void furnsh_c([MarshalAs(UnmanagedType.LPUTF8Str)] string file);

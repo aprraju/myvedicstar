@@ -65,11 +65,24 @@ public sealed class PlanetaryAndConfigurationTests
     // ---- architect note 1: the supported span must be provable from configuration, not prose ----
 
     [Fact]
-    public void The_shipped_kernel_set_declares_de441_so_the_extended_span_is_representable()
+    public void The_shipped_kernel_set_declares_only_kernels_provisioning_can_produce()
     {
+        // This test used to assert de441.bsp was declared "so the extended span is representable" - but no provisioning
+        // path downloads it, so the default advertised a kernel the image could never have (api#282). A declaration no
+        // supply path can satisfy is a configuration lie, not a capability.
+        //
+        // DE440 alone spans 1550-01-01..2650-01-01, which covers the product's 1800-2050 promise at both ends, so
+        // nothing about the supported span depends on DE441.
         var kernels = SpiceConfiguration.Default.Kernels.Select(k => Path.GetFileName(k.Path)).ToArray();
+
         Assert.Contains("de440.bsp", kernels);
-        Assert.Contains("de441.bsp", kernels);
+        Assert.DoesNotContain("de441.bsp", kernels);
+
+        // And the span claim is still provable from configuration, which is the property the old test existed to
+        // protect - it is now asserted against the kernel that is actually shipped.
+        var de440 = SpiceConfiguration.Default.Kernels.Single(k => Path.GetFileName(k.Path) == "de440.bsp");
+        Assert.True(de440.CoverageFrom <= new DateOnly(1800, 1, 1));
+        Assert.True(de440.CoverageTo >= new DateOnly(2050, 12, 31));
     }
 
     [Fact]

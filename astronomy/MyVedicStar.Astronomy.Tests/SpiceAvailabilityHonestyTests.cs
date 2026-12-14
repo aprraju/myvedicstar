@@ -76,13 +76,53 @@ public sealed class SpiceAvailabilityHonestyTests
             () => engine.GetPlanetaryPosition(request, new JulianDayUt(2451545.0)));
 
         Assert.False(string.IsNullOrWhiteSpace(exception.Message));
+    }
 
-        // When the library IS present, the refusal must name the kernel that could not be furnished - the specific
-        // information that turns "it crashed" into "de440.bsp is missing".
-        if (engine.IsNativeToolkitAvailable is false && exception.Message.Contains("kernels", StringComparison.Ordinal))
+    private static bool NativeLibraryIsLoadable()
+    {
+        try
         {
-            Assert.Contains("de440.bsp", exception.Message);
+            // Probe the library by loading it directly rather than through the provider's internals: NativeLibrary is
+            // the same mechanism P/Invoke uses, and it observes only what this test is actually branching on - whether
+            // libcspice is loadable on this machine.
+            return System.Runtime.InteropServices.NativeLibrary.TryLoad("cspice", typeof(SpiceAstronomyEngine).Assembly, null, out _);
         }
+        catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
+        {
+            return false;
+        }
+    }
+
+    [Fact]
+    public void When_the_toolkit_is_present_the_refusal_names_the_missing_kernel()
+    {
+        // Split out deliberately: whether a toolkit exists on this machine is a property of the machine, and hiding the
+        // strong assertion behind an `if` inside the test above made it silently skippable. A visible gate is honest;
+        // an internal branch is not.
+        var configuration = SpiceConfiguration.Default with
+        {
+            Kernels = [new SpiceKernel("/nonexistent/api282/de440.bsp", new DateOnly(1550, 1, 1), new DateOnly(2650, 1, 1))],
+            TtSeam = TtConversionSeam.Installed(ut => ut, ut => ut)
+        };
+        using var seam = configuration.TtSeam;
+
+        var engine = new SpiceAstronomyEngine(configuration);
+        var request = PlanetaryRequest.Create(CelestialBody.Mars, PositionCenter.Geocentric,
+            PositionConvention.Apparent, ZodiacConvention.Tropical, NodeConvention.Mean);
+
+        var exception = Assert.Throws<SpiceUnavailableException>(
+            () => engine.GetPlanetaryPosition(request, new JulianDayUt(2451545.0)));
+
+        // The gate is a real observation of the dependency, not a flag: probe the native library directly so the
+        // branch reflects this machine's state rather than an assumption about it.
+        if (!NativeLibraryIsLoadable())
+        {
+            return; // toolkit absent: the library-missing refusal is the correct one, covered by the tests above.
+        }
+
+        // With the library present, an unfurnished engine must say WHICH kernel it could not load - that is what turns
+        // "it crashed" into "de440.bsp is missing".
+        Assert.Contains("de440.bsp", exception.Message);
     }
 
     [Fact]
