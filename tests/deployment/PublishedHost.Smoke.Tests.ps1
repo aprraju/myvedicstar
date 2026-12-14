@@ -1,5 +1,6 @@
 param(
     [Parameter(Mandatory)] [string] $PublishDirectory,
+    [ValidateSet('Star','Day')] [string] $Api = 'Star',
     [int] $Port = 5289,
     [switch] $EnableUserPersistence
 )
@@ -10,15 +11,24 @@ $portProbe = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::L
 try { $portProbe.Start() }
 catch { throw "Smoke-test port $Port is already in use. Select an unused port with -Port." }
 finally { $portProbe.Stop() }
-foreach ($file in 'MyVedicStar.API.dll', 'MyVedicDay.Api.dll', 'GeoNames.dll', 'GeoNames.Api.dll', 'GeoNames.Business.dll', 'GeoNames.Shared.dll', 'MyVedicDay.Location.Api.dll', 'MyVedicDay.Traditions.Api.dll', 'MyVedicDay.Panchang.Api.dll', 'MyVedicDay.Festivals.Api.dll', 'MyVedicDay.Muhurta.Api.dll', 'MyVedicDay.Api.Common.dll', 'MyVedicStar.Authorize.Api.dll', 'MyVedicStar.Settings.Api.dll', 'MyVedicStar.Email.Api.dll', 'apis/day/appsettings.json', 'apis/star/appsettings.json') {
-    if (-not (Test-Path -LiteralPath (Join-Path $publishPath $file))) { throw "Combined publish is missing $file" }
+$isDay = $Api -eq 'Day'
+$hostAssembly = if ($isDay) { 'MyVedicDay.Api.dll' } else { 'MyVedicStar.API.dll' }
+$excluded = if ($isDay) { 'MyVedicStar.API.dll' } else { 'MyVedicDay.Api.dll' }
+if (Test-Path (Join-Path $publishPath $excluded)) { throw "$Api publish contains $excluded" }
+$modules = if ($isDay) {
+    'MyVedicDay.Location.Api.dll', 'MyVedicDay.Traditions.Api.dll', 'MyVedicDay.Panchang.Api.dll', 'MyVedicDay.Festivals.Api.dll', 'MyVedicDay.Muhurta.Api.dll', 'GeoNames.Api.dll'
+} else {
+    'MyVedicStar.Authorize.Api.dll', 'MyVedicStar.Settings.Api.dll', 'MyVedicStar.Email.Api.dll', 'MyVedicStar.Kundali.Api.dll', 'MyVedicStar.VedicProfiles.Api.dll'
+}
+foreach ($file in (@($hostAssembly, 'appsettings.json', 'GeoNames.dll') + $modules)) {
+    if (-not (Test-Path -LiteralPath (Join-Path $publishPath $file))) { throw "$Api publish is missing $file" }
 }
 foreach ($file in 'appsettings.Development.json', 'apis/day/appsettings.Development.json', 'apis/star/appsettings.Development.json', 'MyVedicStar.Host.dll') {
     if (Test-Path -LiteralPath (Join-Path $publishPath $file)) { throw "Development settings were published: $file" }
 }
 $start = New-Object System.Diagnostics.ProcessStartInfo
 $start.FileName = 'dotnet'
-$start.Arguments = 'MyVedicStar.API.dll --urls http://127.0.0.1:' + $Port + ' --TransportSecurity:RedirectHttpToHttps false'
+$start.Arguments = $hostAssembly + ' --urls http://127.0.0.1:' + $Port + ' --TransportSecurity:RedirectHttpToHttps false'
 $start.WorkingDirectory = $publishPath
 $start.UseShellExecute = $false
 $start.CreateNoWindow = $true
@@ -57,12 +67,33 @@ try {
         catch { if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode } else { throw } }
         if ($status -ne 200) { throw "Published anonymous documentation $path returned $status instead of 200." }
     }
-    foreach ($request in @(@{ Path = '/api/v1/panchang/today'; Method = 'GET' }, @{ Path = '/api/v1/locations/resolve'; Method = 'GET' }, @{ Path = '/api/v1/locations/search?text=Austin'; Method = 'GET' }, @{ Path = '/api/v1/locations/postal?text=78701'; Method = 'GET' }, @{ Path = '/api/v1/locations/reverse?latitude=30&longitude=-97'; Method = 'GET' }, @{ Path = '/api/v1/locations/timezone?latitude=30&longitude=-97'; Method = 'GET' }, @{ Path = '/api/v1/locations/countries'; Method = 'GET' }, @{ Path = '/api/v1/locations/regions?country=US'; Method = 'GET' }, @{ Path = '/api/v1/locations/address-cities?text=Austin&country=US'; Method = 'GET' }, @{ Path = '/api/v1/settings'; Method = 'GET' }, @{ Path = '/api/v1/settings/locations'; Method = 'GET' }, @{ Path = '/api/v1/auth/profile'; Method = 'GET' }, @{ Path = '/api/v1/auth/userinfo'; Method = 'POST' }, @{ Path = '/api/v1/muhurta/good-times?latitude=17.385&longitude=78.4867'; Method = 'GET' })) {
+    $document = Invoke-RestMethod "$baseUrl/openapi/v1.json"
+    $foreign = if ($isDay) { '/api/v1/auth/userinfo' } else { '/api/v1/panchang/today' }
+    if ($document.paths.PSObject.Properties.Name -contains $foreign) { throw "$Api exposes $foreign" }
+    $requests = if ($isDay) {
+        @{ Path = '/api/v1/panchang/today'; Method = 'GET' },
+        @{ Path = '/api/v1/locations/resolve'; Method = 'GET' },
+        @{ Path = '/api/v1/muhurta/good-times?latitude=17.385&longitude=78.4867'; Method = 'GET' }
+    } else {
+        @{ Path = '/api/v1/locations/search?text=Austin'; Method = 'GET' },
+        @{ Path = '/api/v1/locations/postal?text=78701'; Method = 'GET' },
+        @{ Path = '/api/v1/locations/reverse?latitude=30&longitude=-97'; Method = 'GET' },
+        @{ Path = '/api/v1/locations/timezone?latitude=30&longitude=-97'; Method = 'GET' },
+        @{ Path = '/api/v1/locations/countries'; Method = 'GET' },
+        @{ Path = '/api/v1/locations/regions?country=US'; Method = 'GET' },
+        @{ Path = '/api/v1/locations/address-cities?text=Austin&country=US'; Method = 'GET' },
+        @{ Path = '/api/v1/settings'; Method = 'GET' },
+        @{ Path = '/api/v1/settings/locations'; Method = 'GET' },
+        @{ Path = '/api/v1/auth/profile'; Method = 'GET' },
+        @{ Path = '/api/v1/auth/userinfo'; Method = 'POST' }
+    }
+    foreach ($request in $requests) {
         $status = 0
         try { $status = [int](Invoke-WebRequest -Uri ($baseUrl + $request.Path) -Method $request.Method -UseBasicParsing -TimeoutSec 10).StatusCode }
         catch { if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode } else { throw } }
         if ($status -ne 401) { throw "Published protected route $($request.Path) returned $status instead of 401." }
     }
+    if ($isDay) { Write-Host "Day smoke checks passed."; return }
     # Public email must route without a token; disabled SMTP prevents real messages during smoke checks.
     $emailStatus = 0
     try {
@@ -70,7 +101,7 @@ try {
     }
     catch { if ($_.Exception.Response) { $emailStatus = [int]$_.Exception.Response.StatusCode } else { throw } }
     if ($emailStatus -ne 503) { throw "Published public email route returned $emailStatus instead of disabled-delivery 503." }
-    Write-Host 'Published API smoke checks passed: unified assembly, preserved routes, readiness, anonymous documentation, shared authentication and public email routing.'
+    Write-Host 'Published API smoke checks passed: isolated Star assembly, preserved routes, readiness, anonymous documentation, shared authentication and public email routing.'
 }
 finally {
     if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }

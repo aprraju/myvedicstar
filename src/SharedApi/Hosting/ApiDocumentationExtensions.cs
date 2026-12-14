@@ -1,4 +1,4 @@
-namespace MyVedicDay.Api.Infrastructure.OpenApi;
+namespace MyVedicPlatform.Api.Hosting.OpenApi;
 
 /// <summary>
 /// Registers and maps the OpenAPI document (<c>/openapi/v1.json</c>) and Swagger UI (<c>/swagger</c>).
@@ -15,8 +15,6 @@ internal static class ApiDocumentationExtensions
         services.AddOpenApi(options =>
         {
             options.AddDocumentTransformer<ApiDocumentTransformer>();
-            options.AddOperationTransformer<ParameterDocumentationTransformer>();
-            options.AddOperationTransformer<ResponseExampleTransformer>();
             options.AddOperationTransformer<SecurityOperationTransformer>();
             options.AddOperationTransformer<GeoNamesOperationTransformer>();
         });
@@ -38,8 +36,8 @@ internal static class ApiDocumentationExtensions
         app.UseSwaggerUI(options =>
         {
             options.RoutePrefix = SwaggerUiPrefix;
-            options.SwaggerEndpoint(DocumentPath, "MyVedicDay API v1");
-            options.DocumentTitle = "MyVedicDay API";
+            options.SwaggerEndpoint(DocumentPath, ApiDocumentTransformer.Title + " v1");
+            options.DocumentTitle = ApiDocumentTransformer.Title;
             options.DisplayRequestDuration();
             options.EnableTryItOutByDefault();
             options.DefaultModelsExpandDepth(1);

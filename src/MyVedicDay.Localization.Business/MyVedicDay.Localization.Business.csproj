@@ -12,5 +12,5 @@
   </ItemGroup>
 
   <ItemGroup><ProjectReference Include="../MyVedicDay.Localization.Shared/MyVedicDay.Localization.Shared.csproj" /></ItemGroup>
-  <ItemGroup><InternalsVisibleTo Include="MyVedicStar.Infrastructure.DependencyInjection" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="MyVedicPlatform.SharedHosting" /></ItemGroup>
 </Project>

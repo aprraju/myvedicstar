@@ -16,5 +16,5 @@
     <EmbeddedResource Include="Content\*-content.*.json" LogicalName="MyVedicDay.Content.%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
-  <ItemGroup><InternalsVisibleTo Include="MyVedicStar.Infrastructure.DependencyInjection" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="MyVedicPlatform.SharedHosting" /></ItemGroup>
 <ItemGroup><ProjectReference Include="../MyVedicDay.Localization.Shared/MyVedicDay.Localization.Shared.csproj" /></ItemGroup><ItemGroup><ProjectReference Include="../MyVedicDay.Caching/MyVedicDay.Caching.csproj" /></ItemGroup></Project>

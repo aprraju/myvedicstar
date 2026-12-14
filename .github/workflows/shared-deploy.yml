@@ -1,4 +1,4 @@
-name: Shared VedicStar Deployment
+name: MyVedicStar Deployment
 on:
   push:
     branches: [main]
@@ -28,15 +28,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: vedicstar-shared-${{ github.ref }}
+  group: vedicstar-prod-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  validate-day:
-    uses: ./.github/workflows/myvedicday-ci.yml
-    permissions:
-      contents: read
-      packages: read
-    secrets: inherit
   validate-star:
     uses: ./.github/workflows/authorize-api.yml
     permissions:
@@ -55,7 +49,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      - name: Test shared host
+      - name: Test Star host
         run: dotnet test tests/MyVedicStar.Host.Tests.Integration/MyVedicStar.Host.Tests.Integration.csproj --configuration Release --logger trx --results-directory host-test-results
       - name: Verify deployment contract
         shell: pwsh
@@ -70,18 +64,20 @@ jobs:
           ./tests/deployment/MigratorStartupPreflight.Tests.ps1
           # Api#214: the migrator must name WHICH step failed, and must never print a secret doing it.
           ./tests/deployment/MigratorStepProgress.Tests.ps1
-      - name: Verify combined publish
-        run: dotnet publish src/MyVedicStar.API/MyVedicStar.API.csproj --configuration Release --no-restore --output combined-publish -p:UseAppHost=false
+      - name: Build Star deployment solution
+        run: dotnet build MyVedicStar.Deployment.slnx --configuration Release
+      - name: Verify Star publish
+        run: dotnet publish src/MyVedicStar.API/MyVedicStar.API.csproj --configuration Release --no-restore --output star-publish -p:UseAppHost=false
       - name: Smoke test published host
         shell: pwsh
-        run: ./tests/deployment/PublishedHost.Smoke.Tests.ps1 -PublishDirectory combined-publish
+        run: ./tests/deployment/PublishedHost.Smoke.Tests.ps1 -PublishDirectory star-publish
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: host-test-results
           path: host-test-results/*.trx
   build-image:
-    needs: [validate-day, validate-star, validate-host]
+    needs: [validate-star, validate-host]
     # Never weakened for real deploys: a push to main still builds here, exactly as before.
     # The two added arms are OPT-IN verification paths - they build the image against a pull request so the
     # build is provable before merge, and neither reaches deploy-prod (guarded below).
@@ -107,7 +103,7 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Build combined image
+      - name: Build Star image
         shell: pwsh
         env:
           REGISTRY_NAME: ${{ vars.REGISTRY_NAME }}
@@ -126,10 +122,6 @@ jobs:
           IMAGE_TAG: ${{ github.sha }}
         run: |
           set -euo pipefail
-          # The repository name comes from deploy/scripts/_common.ps1:14 ($script:ImageRepository = 'myvedicstar-api')
-          # and build-image.ps1:39 builds "$($ImageRepository):$ImageTag". "myvedicstar-combined" appears in this
-          # repository only as the temp publish-directory prefix (build-image.ps1:46) and is not an image that exists,
-          # so asserting on it would fail for the wrong reason - a pull of a name nothing ever built.
           image="${REGISTRY_NAME}.azurecr.io/myvedicstar-api:${IMAGE_TAG}"
           az acr login --name "$REGISTRY_NAME"
           docker pull "$image"
@@ -245,6 +237,13 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Confirm the standalone Day origin is ready before replacing the shared host
+        shell: bash
+        env:
+          RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP_NAME }}
+          STAR_APP: ${{ vars.CONTAINER_APP_NAME || 'ca-myvedicstar-api-prod' }}
+          DAY_APP: ${{ vars.DAY_CONTAINER_APP_NAME || 'ca-myvedicday-api-prod' }}
+        run: bash deploy/scripts/wait-for-day.sh
       - name: Apply database migrations
         shell: pwsh
         env:
@@ -253,7 +252,7 @@ jobs:
           RESOURCE_GROUP_NAME: ${{ vars.RESOURCE_GROUP_NAME }}
           MIGRATION_JOB_RESOURCE_ID: ${{ vars.MIGRATION_JOB_RESOURCE_ID || '/subscriptions/e77bb964-ac4f-44f5-89eb-ba00a5d889d1/resourceGroups/rg-myvedicstar-prod-app-eus2/providers/Microsoft.App/jobs/caj-myvedicstar-migrate-prod' }}
         run: ./deploy/scripts/run-migrations.ps1
-      - name: Deploy both APIs to VedicStar
+      - name: Deploy MyVedicStar
         id: deploy
         shell: pwsh
         env:
@@ -262,4 +261,4 @@ jobs:
           REGISTRY_NAME: ${{ vars.REGISTRY_NAME }}
           RESOURCE_GROUP_NAME: ${{ vars.RESOURCE_GROUP_NAME }}
           CONTAINER_APP_NAME: ${{ vars.CONTAINER_APP_NAME || 'ca-myvedicstar-api-prod' }}
-        run: ./deploy/scripts/deploy-app.ps1
+        run: ./deploy/scripts/deploy-myvedicstar.ps1 -ContainerAppName $env:CONTAINER_APP_NAME

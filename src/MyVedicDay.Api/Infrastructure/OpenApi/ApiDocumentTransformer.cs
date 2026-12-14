@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
-namespace MyVedicDay.Api.Infrastructure.OpenApi;
+namespace MyVedicPlatform.Api.Hosting.OpenApi;
 
 /// <summary>
 /// Adds the API overview, conventions and tag descriptions to the OpenAPI document.
@@ -151,6 +151,8 @@ internal sealed class ApiDocumentTransformer(IConfiguration configuration) : IOp
         Place data © [GeoNames](https://www.geonames.org), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
         Applications displaying place names must show this attribution.
         """;
+
+    internal const string Title = "MyVedicDay API";
 
     public Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
     {

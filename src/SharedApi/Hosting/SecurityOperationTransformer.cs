@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
-namespace MyVedicDay.Api.Infrastructure.OpenApi;
+namespace MyVedicPlatform.Api.Hosting.OpenApi;
 
 /// <summary>
 /// Adds security requirements to every operation that is not explicitly anonymous.

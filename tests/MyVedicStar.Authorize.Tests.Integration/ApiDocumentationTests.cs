@@ -42,7 +42,7 @@ public sealed class ApiDocumentationTests : IClassFixture<PersistenceDisabledApi
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = document.RootElement;
-        Assert.Equal("MyVedicDay API", root.GetProperty("info").GetProperty("title").GetString());
+        Assert.Equal("MyVedicStar API", root.GetProperty("info").GetProperty("title").GetString());
         Assert.True(root.GetProperty("paths").TryGetProperty("/api/v1/auth/userinfo", out _));
         Assert.Equal(
             "JWT Bearer token from any supported identity provider: Google, Azure Entra External ID, Apple, or Facebook.",

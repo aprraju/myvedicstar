@@ -21,12 +21,14 @@
 #>
 [CmdletBinding()]
 param(
+    [ValidateSet('Star', 'Day')] [string] $Api = 'Star',
     [string] $RegistryName = $env:REGISTRY_NAME,
     # Defaults to the current git commit, so each build is traceable.
     [string] $ImageTag = $env:IMAGE_TAG
 )
 
 . "$PSScriptRoot/_common.ps1"
+Select-Api $Api
 
 Assert-Required $RegistryName 'Registry name (-RegistryName or REGISTRY_NAME)'
 if ([string]::IsNullOrWhiteSpace($ImageTag)) {
@@ -43,12 +45,12 @@ if (Test-ImageExists $RegistryName $ImageTag) {
 else {
     Assert-Required $env:GITHUB_TOKEN 'GITHUB_TOKEN (restores MyVedicStar.* packages from GitHub Packages; see nuget.config)'
 
-    $publishDir = Join-Path ([System.IO.Path]::GetTempPath()) ("myvedicstar-combined-" + [guid]::NewGuid().ToString('N'))
+    $publishDir = Join-Path ([System.IO.Path]::GetTempPath()) ("$ImageRepository-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $publishDir | Out-Null
 
     try {
-        Write-Host "Publishing both APIs ($ImageTag)..."
-        & dotnet publish (Join-Path $RepositoryRoot 'src/MyVedicStar.API/MyVedicStar.API.csproj') `
+        Write-Host "Publishing $Api ($ImageTag)..."
+        & dotnet publish (Join-Path $RepositoryRoot "src/$ApiProject/$ApiProject.csproj") `
             --configuration Release `
             --output $publishDir `
             -p:UseAppHost=false `
@@ -57,9 +59,20 @@ else {
             throw "dotnet publish failed (exit code $LASTEXITCODE)."
         }
 
+        $otherHost = if ($Api -eq 'Day') { 'MyVedicStar.API.dll' } else { 'MyVedicDay.Api.dll' }
+        if ((Test-Path (Join-Path $publishDir $otherHost)) -or !(Test-Path (Join-Path $publishDir "$ApiProject.dll"))) {
+            throw "Publish output does not isolate the $Api API."
+        }
+
         # az acr build reads the Dockerfile from inside the build context.
         $dockerfile = Join-Path $publishDir 'Dockerfile'
         Copy-Item -LiteralPath (Join-Path $RepositoryRoot 'deploy/docker/Dockerfile') -Destination $dockerfile
+
+        if ($Api -eq 'Day') {
+            $recipe = Get-Content -Raw -LiteralPath $dockerfile
+            if (!$recipe.Contains('ENTRYPOINT ["dotnet", "MyVedicStar.API.dll"]')) { throw 'Unexpected Docker entry point.' }
+            Set-Content -LiteralPath $dockerfile -Value $recipe.Replace('MyVedicStar.API.dll', 'MyVedicDay.Api.dll') -Encoding utf8NoBOM
+        }
 
         # api#173 / api#193: the SPICE provisioning script is fetched by a build stage. It used to arrive through a
         # NAMED build context (--build-context "spice-scripts=..."), which 'az acr build' does not implement: named

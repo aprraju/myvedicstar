@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 
-namespace MyVedicDay.Api.Infrastructure.Observability;
+namespace MyVedicPlatform.Api.Hosting.Observability;
 
 /// <summary>
 /// Writes one structured log entry per request. The query string is deliberately not logged because it carries

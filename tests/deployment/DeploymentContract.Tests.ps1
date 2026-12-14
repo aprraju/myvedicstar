@@ -98,7 +98,7 @@ function Assert-Deployment([bool] $Condition, [string] $Message) {
     if (-not $Condition) { throw $Message }
 }
 try {
-    & (Join-Path $repositoryPath 'deploy/scripts/deploy-app.ps1') -Environment prod -ResourceGroup test-rg -ContainerAppName ca-myvedicstar-api-prod -RegistryName testregistry -ImageTag test-commit
+    & (Join-Path $repositoryPath 'deploy/scripts/deploy-myvedicstar.ps1') -ResourceGroup test-rg -RegistryName testregistry -ImageTag test-commit
     Assert-Deployment ($global:mutationCount -eq 1) 'Deployment must issue one template patch.'
     Assert-Deployment ($global:capturedPatch.properties.PSObject.Properties.Name.Count -eq 1) 'Networking and configuration must not be patched.'
     $template = $global:capturedPatch.properties.template
@@ -110,7 +110,7 @@ try {
     Assert-Deployment (@($api.env | Where-Object name -eq 'Integrations__MicrosoftGraph__ClientSecret')[0].secretRef -eq 'microsoft-graph-client-secret') 'Graph secret reference missing.'
     Assert-Deployment (@($api.env | Where-Object name -eq 'EmailSettings__Password')[0].secretRef -eq 'emailsettingspassword') 'Email password secret reference missing.'
     Assert-Deployment (@($api.env | Where-Object name -eq 'EmailSettings__Enabled')[0].value -eq 'true') 'Email must be enabled in production.'
-    Assert-Deployment ($api.image -eq 'testregistry.azurecr.io/myvedicstar-api:test-commit') 'Wrong combined image.'
+    Assert-Deployment ($api.image -eq 'testregistry.azurecr.io/myvedicstar-api:test-commit') 'Wrong Star image.'
     Assert-Deployment ($api.resources.cpu -eq 0.5 -and $api.resources.memory -eq '1Gi') 'CPU and memory changed.'
     Assert-Deployment ($template.scale.minReplicas -eq 2 -and $template.scale.maxReplicas -eq 5) 'Scaling changed.'
     Assert-Deployment ($template.scale.rules[0].http.metadata.concurrentRequests -eq '50') 'Scale rule changed.'
@@ -166,6 +166,22 @@ try {
         Assert-Deployment ($suffix -ne $previousSuffix) 'Repeated deployment reused the revision suffix.'
         $previousSuffix = $suffix
     }
+    $dayIdentity = $identityPath.Replace('id-myvedicstar-api-prod', 'id-myvedicday-api-prod')
+    $global:fakeApp.identity.userAssignedIdentities = @{ $dayIdentity = @{} }
+    $global:fakeApp.properties.latestRevisionName = 'old-day-revision'
+    $global:fakeApp.properties.template.containers[0].env = @(@{ name = 'OTEL_SERVICE_NAME'; value = 'myvedicday-api' })
+    $global:fakeApp.properties.template.containers[0].resources = @{ cpu = 1; memory = '2Gi' }
+    $global:fakeApp.properties.template.scale.minReplicas = 0
+    $global:fakeApp.properties.template.scale.maxReplicas = 1
+    $global:fakeRunningState = 'ScaleToZero'
+    & (Join-Path $repositoryPath 'deploy/scripts/deploy-myvedicday.ps1') -ResourceGroup test-rg -RegistryName testregistry -ImageTag test-day
+    $template = $global:capturedPatch.properties.template
+    $day = $template.containers[0]
+    Assert-Deployment ($day.image -eq 'testregistry.azurecr.io/myvedicday-api:test-day') 'Wrong Day image.'
+    Assert-Deployment ($day.resources.cpu -eq 1 -and $day.resources.memory -eq '2Gi') 'Day resources changed.'
+    Assert-Deployment ($template.scale.minReplicas -eq 0 -and $template.scale.maxReplicas -eq 1) 'Day scale-to-zero changed.'
+    Assert-Deployment (@($day.env | Where-Object name -match '^(Database|EmailSettings|Integrations)__').Count -eq 0) 'Day received Star-only settings.'
+    Assert-Deployment (@($day.env | Where-Object name -eq 'Authentication__EntraExternalId__ClientId')[0].value -eq $expectedApiId) 'Wrong Day audience.'
     Write-Host 'Deployment contract checks passed: image, probes, resources, scaling, environment, secrets, sidecar preservation and activation failure detection.'
 }
 finally {

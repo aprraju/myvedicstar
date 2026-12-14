@@ -13,6 +13,7 @@
   },
   "keyVaultIdentityName": "id-myvedicstar-api-prod",
   "settings": {
+    "VEDIC_API_HOST": "star",
     "Authentication__EntraExternalId__MetadataAddress": "https://myvedicstarexternal.ciamlogin.com/cbece845-e124-4de7-89d3-96a71abb7b83/v2.0/.well-known/openid-configuration",
     "Authentication__EntraExternalId__TenantDomain": "cbece845-e124-4de7-89d3-96a71abb7b83.ciamlogin.com",
     "Authentication__EntraExternalId__TenantId": "cbece845-e124-4de7-89d3-96a71abb7b83",
@@ -39,7 +40,7 @@
     "EmailSettings__Password": "EmailSettingsPassword"
   },
   "probes": {
-    "$comment": "Paths come from HealthChecks in src/MyVedicDay.Api/appsettings.json; port matches ASPNETCORE_HTTP_PORTS.",
+    "$comment": "Paths come from HealthChecks in src/MyVedicStar.API/appsettings.json; port matches ASPNETCORE_HTTP_PORTS.",
     "port": 8080,
     "startup": {
       "initialDelaySeconds": 2,

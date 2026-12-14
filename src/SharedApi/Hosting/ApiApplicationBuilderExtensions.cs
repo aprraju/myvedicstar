@@ -1,13 +1,12 @@
-using MyVedicPlatform.Api;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
-using MyVedicDay.Api.Infrastructure.Observability;
-using MyVedicDay.Api.Infrastructure.OpenApi;
-using MyVedicDay.Api.Infrastructure.Security;
+using MyVedicPlatform.Api.Hosting.Observability;
+using MyVedicPlatform.Api.Hosting.OpenApi;
+using MyVedicPlatform.Api.Hosting.Security;
 using MyVedicStar.ApiProtection.Extensions;
 using MyVedicStar.ApiProtection.Auth;
 
-namespace MyVedicDay.Api.Infrastructure;
+namespace MyVedicPlatform.Api.Hosting;
 
 /// <summary>
 /// Configures the HTTP pipeline and endpoints.
