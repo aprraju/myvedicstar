@@ -31,7 +31,18 @@ try {
     catch { $rejected = $_.Exception.Message -like '*full Microsoft.App/jobs*' }
     if (-not $rejected) { throw 'Invalid migration resource ID accepted.' }
     if (@($global:migrationCalls | Select-Object -Skip $before | Where-Object { $_[0] -eq 'containerapp' }).Count) { throw 'Invalid target caused a job operation.' }
-    Write-Host 'Migration contracts passed: explicit resource targeting, failed-execution gate, invalid-target rejection.'
+    # A lone "$" is not a PostgreSQL dollar-quote delimiter: "DO $ ... $;" fails at run time inside the migration job,
+    # where the error is hardest to read. Every anonymous block must open and close with $$ or $tag$.
+    foreach ($sql in Get-ChildItem (Join-Path $PSScriptRoot '../../deploy/database') -Filter '*.sql') {
+        $lineNumber = 0
+        foreach ($line in Get-Content $sql.FullName) {
+            $lineNumber++
+            if ($line -match '^\s*DO\s+\$\s*$' -or $line -match '^\s*\$\s*;\s*$') {
+                throw "$($sql.Name):$lineNumber uses a single `$ as a dollar-quote delimiter: $line"
+            }
+        }
+    }
+    Write-Host 'Migration contracts passed: explicit resource targeting, failed-execution gate, invalid-target rejection, dollar-quoted SQL blocks.'
 }
 finally {
     Remove-Item Function:global:az
