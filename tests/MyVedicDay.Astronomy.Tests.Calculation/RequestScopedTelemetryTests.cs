@@ -26,7 +26,7 @@ namespace MyVedicDay.Astronomy.Tests.Calculation;
 /// </remarks>
 // Touches the process-wide default conversion via its seams, so it shares the serialised collection (see
 // TtOffsetsCollection): without it, a seam restored by another class made these assertions fail by ordering.
-[Collection("astronomy-tt-offsets")]
+[Collection(ProcessWideStateCollection.Name)]
 public sealed class RequestScopedTelemetryTests
 {
     private const double JulianDay = 2448908.5;
