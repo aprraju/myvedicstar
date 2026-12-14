@@ -62,6 +62,7 @@ public sealed class SpicePlanetaryValidationTests(ITestOutputHelper output)
         var rows = fixture.RootElement.GetProperty("rows").EnumerateArray().ToArray();
 
         var samples = new List<(string Body, string Epoch, double Residual)>();
+        var latitudes = new List<(string Body, string Epoch, double Residual)>();
 
         foreach (var row in rows)
         {
@@ -92,6 +93,12 @@ public sealed class SpicePlanetaryValidationTests(ITestOutputHelper output)
             var delta = position.LongitudeDegrees - reference;
             delta = ((delta + 180.0) % 360.0 + 360.0) % 360.0 - 180.0;
             samples.Add((bodyName, epoch, delta * 3600.0));
+
+            // Latitude is measured separately on purpose (api#282). If latitude is already exact without a nutation-
+            // in-obliquity term, adding Δε would be wrong; if it moves once Δψ is applied, Δε is genuinely needed.
+            // Measuring answers that instead of assuming either way.
+            var latitudeDelta = position.LatitudeDegrees - row.GetProperty("latitudeDegrees").GetDouble();
+            latitudes.Add((bodyName, epoch, latitudeDelta * 3600.0));
         }
 
         // Emit the raw per-epoch values first, so the table below is checkable rather than asserted into existence.
@@ -116,6 +123,21 @@ public sealed class SpicePlanetaryValidationTests(ITestOutputHelper output)
 
             output.WriteLine($"| {group.Key} | {absolute.Length} | {max:F3} | {mean:F3} | {rms:F3} | {p95:F3} | {j2000:F3} | " +
                              $"{(max <= 1.0 ? "YES" : "NO")} |");
+        }
+
+        output.WriteLine(string.Empty);
+        output.WriteLine($"Latitude residuals (arcsec): max |{latitudes.Max(l => Math.Abs(l.Residual)):F3}|  " +
+                         $"mean |{latitudes.Average(l => Math.Abs(l.Residual)):F3}|");
+
+        // Diagnose the latitude error before correcting it: a frame error scales with the latitude itself, while a
+        // nutation-in-obliquity error oscillates with the 18.6-year node period. Printing per-epoch means distinguishes
+        // them, and printing |lat| next to |residual| shows whether they track.
+        output.WriteLine("Latitude diagnostic (epoch -> mean |residual| arcsec; latitude scale for reference):");
+        foreach (var group in latitudes.GroupBy(l => l.Epoch).OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            var meanAbs = group.Average(l => Math.Abs(l.Residual));
+            output.WriteLine($"  {group.Key,-12} mean|res|={meanAbs,7:F3}  by body: " +
+                string.Join(", ", group.OrderBy(l => l.Body).Select(l => $"{l.Body} {Math.Abs(l.Residual):F2}")));
         }
 
         // Structure only: 35 measured cells. Whether they meet 1" is a FINDING the table reports, not an assertion that
