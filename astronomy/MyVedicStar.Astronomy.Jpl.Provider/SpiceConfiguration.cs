@@ -51,7 +51,11 @@ public sealed record SpiceConfiguration
         Kernels =
         [
             new SpiceKernel("/var/spice/de440.bsp", new DateOnly(1550, 1, 1), new DateOnly(2650, 1, 1)),
-            new SpiceKernel("/var/spice/de441.bsp", DateOnly.MinValue, DateOnly.MaxValue),
+            // api#282: de441.bsp used to be declared on the next line and is NEVER downloaded by
+            // provision-spice.sh, so a furnishing engine would fail on a kernel the image was never built to
+            // contain. Removed rather than added to the provisioner: DE440 covers 1550..2650, which contains
+            // the product range 1800..2050 with ~250 years of margin at each end. A second multi-GB
+            // kernel would buy nothing the product can reach.
             new SpiceKernel("/var/spice/naif0012.tls", null, null),
             new SpiceKernel("/var/spice/pck00011.tpc", null, null)
         ]

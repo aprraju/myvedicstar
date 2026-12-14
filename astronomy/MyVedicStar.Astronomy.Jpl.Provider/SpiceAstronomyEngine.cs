@@ -13,17 +13,39 @@ namespace MyVedicStar.Astronomy.Jpl.Provider;
 public sealed class SpiceAstronomyEngine : IAstronomyEngine
 {
     private readonly SpiceConfiguration _configuration;
-    private readonly Lazy<bool> _available;
+    private readonly Lazy<SpiceAvailability> _availability;
 
     public SpiceAstronomyEngine(SpiceConfiguration configuration)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
-        _available = new Lazy<bool>(ProbeNativeLibrary, LazyThreadSafetyMode.ExecutionAndPublication);
+        // Furnishing happens HERE, once, behind the same Lazy as the probe. A construction that cannot furnish
+        // produces an engine that reports itself unavailable rather than one that appears ready and then throws
+        // SPICE(NOLOADEDFILES) on first use.
+        _availability = new Lazy<SpiceAvailability>(FurnishAndProbe, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public SpiceConfiguration Configuration => _configuration;
 
-    public bool IsNativeToolkitAvailable => _available.Value;
+    /// <summary>
+/// True only when the native library LOADED **and** at least one SPK kernel was furnished into it.
+/// </summary>
+/// <remarks>
+/// <para>
+/// api#282: this used to report only that <c>libcspice</c> loaded. A host could therefore be told the toolkit
+/// was available and then have every position call die with <c>SPICE(NOLOADEDFILES)</c> - a green signal
+/// observing the wrong property. "Available" now means "can compute", which is the only reading a caller
+/// can act on.
+/// </para>
+/// <para>
+/// The two reasons for absence stay distinguishable through <see cref="UnavailabilityReason"/> rather than
+/// collapsing into one false: "the library is not on this host" and "the library is here but no kernel was
+/// furnished" have different remedies (install vs mount).
+/// </para>
+/// </remarks>
+public bool IsNativeToolkitAvailable => _availability.Value.IsAvailable;
+
+/// <summary>Why the engine cannot compute, or null when it can.</summary>
+public SpiceUnavailability? UnavailabilityReason => _availability.Value.Reason;
 
     public AstronomyResult GetPositions(JulianDayUt time, AstronomySettings settings) =>
         GetPositions(time, settings, AstronomyCapabilities.SupportedBodies);
@@ -186,30 +208,107 @@ public sealed class SpiceAstronomyEngine : IAstronomyEngine
 
     private void EnsureAvailable()
     {
-        if (!_available.Value)
-            throw new SpiceUnavailableException(
-                $"The native SPICE toolkit ('{SpiceNative.LibraryName}') could not be loaded. The container image must "
-                + "supply it; this engine never downloads a toolkit or kernel at run time.");
+        if (!_availability.Value.IsAvailable)
+            throw new SpiceUnavailableException(_availability.Value.Reason!.Value.Message);
     }
 
-    private static bool ProbeNativeLibrary()
+    /// <summary>
+    /// Loads the native library, furnishes every configured kernel, and reports whether the engine can compute.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// api#282. Three distinct failures are reported separately, because they have three different remedies and a
+    /// caller cannot act on a single boolean:
+    /// </para>
+    /// <list type="number">
+    /// <item><see cref="SpiceUnavailabilityKind.LibraryMissing"/> - install the toolkit.</item>
+    /// <item><see cref="SpiceUnavailabilityKind.KernelMissing"/> - mount the named kernel.</item>
+    /// <item><see cref="SpiceUnavailabilityKind.NoEphemerisFurnished"/> - the library loaded but no SPK was furnished</item>
+    /// </list>
+    /// <para>
+    /// A declared kernel that is absent is a <b>refusal that names it</b>, never a skip: "loaded 2 of 4 kernels" is
+    /// a silent partial of exactly the kind this project keeps finding. Non-ephemeris kernels (leap seconds, planetary
+    /// constants) are furnished too, but do not count toward the SPK condition - they cannot answer a position query on
+    /// their own.
+    /// </para>
+    /// </remarks>
+    private SpiceAvailability FurnishAndProbe()
     {
+        // Probe first with a call that CANNOT abort. The previous probe called unload_c("") - an empty kernel name -
+        // which CSPICE treats as SPICE(EMPTYSTRING) and, with the default error action, terminates the process.
+        // Measured: a correctly built libcspice.so made the test host crash on the very call meant to detect it.
+        // tkvrsn_c takes no state and no file name, so a missing library raises DllNotFoundException here.
+        string? version;
         try
         {
-            // Probe with a call that CANNOT abort. The previous probe called unload_c("") - an empty kernel name - which
-            // CSPICE treats as a SPICE(EMPTYSTRING) error and, with the default error action, terminates the process.
-            // Measured: a correctly built libcspice.so made the test host crash on the very call meant to detect it.
-            // A availability probe must never be able to kill the host it is probing.
-            //
-            // tkvrsn_c("TOOLKIT") returns the toolkit version string and takes no state and no file name, so a missing
-            // library raises DllNotFoundException here instead of a native abort.
-            // Pointer, not string: see the marshalling note in SpiceNative. Reading it is enough to prove the library
-            // loaded and exported the symbol; nothing is freed because CSPICE owns the buffer.
-            var version = System.Runtime.InteropServices.Marshal.PtrToStringUTF8(SpiceNative.tkvrsn_c("TOOLKIT"));
-            return !string.IsNullOrEmpty(version);
+            version = System.Runtime.InteropServices.Marshal.PtrToStringUTF8(SpiceNative.tkvrsn_c("TOOLKIT"));
         }
-        catch (DllNotFoundException) { return false; }
-        catch (EntryPointNotFoundException) { return false; }
-        catch (BadImageFormatException) { return false; }
+        catch (DllNotFoundException)
+        {
+            return SpiceAvailability.Unavailable(new SpiceUnavailability(
+                SpiceUnavailabilityKind.LibraryMissing,
+                0,
+                $"The native SPICE toolkit ('{SpiceNative.LibraryName}') could not be loaded. The container image "
+                + "must supply it; this engine never downloads a toolkit or kernel at run time."));
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return SpiceAvailability.Unavailable(new SpiceUnavailability(
+                SpiceUnavailabilityKind.LibraryMissing, 0,
+                $"The native SPICE library loaded but does not export tkvrsn_c; it is not a usable CSPICE build."));
+        }
+        catch (BadImageFormatException)
+        {
+            return SpiceAvailability.Unavailable(new SpiceUnavailability(
+                SpiceUnavailabilityKind.LibraryMissing, 0,
+                "The native SPICE library is present but cannot be loaded by this process (architecture or ABI mismatch)."));
+        }
+
+        if (string.IsNullOrEmpty(version))
+        {
+            return SpiceAvailability.Unavailable(new SpiceUnavailability(
+                SpiceUnavailabilityKind.LibraryMissing, 0,
+                "The native SPICE library responded with an empty toolkit version, so it is not trusted as available."));
+        }
+
+        // Furnish. Every declared kernel must exist; a missing one names itself and refuses.
+        var furnished = 0;
+        var ephemerisFurnished = 0;
+        foreach (var kernel in _configuration.Kernels)
+        {
+            if (!File.Exists(kernel.Path))
+            {
+                return SpiceAvailability.Unavailable(new SpiceUnavailability(
+                    SpiceUnavailabilityKind.KernelMissing, furnished,
+                    $"The SPICE kernel '{kernel.Path}' is declared but not present on this host. Refusing rather than "
+                    + $"furnishing the remaining {_configuration.Kernels.Count - furnished} kernel(s): a partial kernel "
+                    + "set computes some bodies and not others, which is a silent partial."));
+            }
+
+            try
+            {
+                SpiceNative.furnsh_c(kernel.Path);
+                furnished++;
+                if (kernel.CoverageFrom is not null && kernel.CoverageTo is not null) ephemerisFurnished++;
+            }
+            catch (Exception ex) when (ex is not SpiceUnavailableException)
+            {
+                return SpiceAvailability.Unavailable(new SpiceUnavailability(
+                    SpiceUnavailabilityKind.KernelMissing, furnished,
+                    $"CSPICE refused to furnish the kernel '{kernel.Path}': {ex.Message}"));
+            }
+        }
+
+        if (ephemerisFurnished == 0)
+        {
+            // The library loaded and every declared file was furnished, but nothing here can answer a position
+            // query. This is the exact state that used to report IsNativeToolkitAvailable = true.
+            return SpiceAvailability.Unavailable(new SpiceUnavailability(
+                SpiceUnavailabilityKind.NoEphemerisFurnished, furnished,
+                "The SPICE toolkit loaded but no SPK ephemeris kernel was furnished, so no planetary position can be "
+                + "computed. A toolkit that loads is not a toolkit that can compute."));
+        }
+
+        return SpiceAvailability.Available(version!, furnished);
     }
 }
