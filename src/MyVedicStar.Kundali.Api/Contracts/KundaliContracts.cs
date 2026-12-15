@@ -361,10 +361,15 @@ public sealed record KundaliAshtakavargaResponse(
     string Availability,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? Reason,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? RulesVersion,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<KundaliAshtakavargaBhinnaRow>? Bhinna,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<int>? Sarva,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     KundaliAshtakavargaTotalsResponse? Totals,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     KundaliAshtakavargaLegendResponse? Legend)
 {
     public static KundaliAshtakavargaResponse From(MyVedicStar.Kundali.Shared.KundaliAshtakavargaSection value)
@@ -382,6 +387,14 @@ public sealed record KundaliAshtakavargaResponse(
         var unavailable = bhinna.Length == 0 && value.Sarva.Count == 0 && value.Unsupported.Count > 0;
         var availability = unavailable ? "unsupported" : "computed";
         var reason = unavailable ? AvailabilityReason.From(value.Unsupported[0].Reason) : null;
+
+        if (unavailable)
+        {
+            // api#316: only the discriminator and the reason. The UI schema enforces the full payload solely when
+            // availability is computed; sending empty arrays alongside unsupported fails safeParse with too_small
+            // on sarva (expected exactly 12) and the section errors again.
+            return new KundaliAshtakavargaResponse(availability, reason, null, null, null, null, null);
+        }
 
         return new KundaliAshtakavargaResponse(
             availability,
