@@ -10,6 +10,7 @@ on:
     types: [opened, synchronize, reopened, labeled]
     paths:
       - 'src/**'
+      - 'astronomy/**'
       - 'tests/**'
       - '*sln*'
       - 'Directory.Build.props'
