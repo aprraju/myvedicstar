@@ -52,6 +52,24 @@ public static class KundaliCapabilities
 
     public static bool IsSupportedDivisional(int divisions) => SupportedDivisionalCharts.Contains(divisions);
     public static bool IsProvisionalDivisional(int divisions) => ProvisionalDivisionalCharts.Contains(divisions);
+
+    /// <summary>
+    /// The UI schema's closed divisional-chart enum, as wire strings (api#323).
+    /// </summary>
+    /// <remarks>
+    /// Mirrors <c>divisionalChartValues</c> in the UI contract. It is one list here, not a mapping scattered over the
+    /// serialiser, so the facade can refuse a division the UI could not name BEFORE a response record is built.
+    /// `BhavaChalit` is in the schema but has no numeric division, so it is not reachable from the int the API takes.
+    /// </remarks>
+    public static readonly IReadOnlyList<string> WireDivisionalCharts =
+        ["D1", "D2", "D3", "D7", "D9", "D10", "D12", "D30", "D60", "BhavaChalit"];
+
+    /// <summary>
+    /// Whether a divisional NUMBER has a name in the UI schema's enum. False for divisions the engine supports but the
+    /// schema cannot label (D4, D16, D20, D24, D27, D40, D45) - those must be refused, not served with a guess.
+    /// </summary>
+    public static bool IsNamedDivisional(int divisions) => WireDivisionalCharts.Contains("D" + divisions);
+
     public static bool IsSupportedBirthDate(DateOnly dateOfBirth) =>
         dateOfBirth >= MinimumSupportedBirthDate && dateOfBirth <= MaximumSupportedBirthDate;
 

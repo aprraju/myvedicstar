@@ -166,6 +166,14 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
         Ok(KundaliInterpretationsResponse.From(await facade.GetInterpretationsAsync(User, profileId,
             domain, token)));
 
+    /// <summary>KUN-14 (api#320) Varshaphal for one owned profile. The shape is a capability statement: the engine has no
+    /// annual chart, so <c>available</c> is false with a reason from the closed set and no chart is ever invented. A
+    /// foreign profile id is a 404, exactly as for the other sections - the answer is account-independent but the read
+    /// is not, so this route is not a membership oracle.</summary>
+    [HttpGet("{profileId:guid}/sections/varshaphal")]
+    public async Task<ActionResult<KundaliVarshaphalResponse>> Varshaphal(Guid profileId, CancellationToken token) =>
+        Ok(KundaliVarshaphalResponse.From(await facade.GetVarshaphalAsync(User, profileId, token)));
+
     /// <summary>Starts a generation. Idempotent per profile, input snapshot and settings, so repeated clicks enqueue
     /// once. Returns 202 with the running revision.</summary>
     [HttpPost("{profileId:guid}/generations"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None),

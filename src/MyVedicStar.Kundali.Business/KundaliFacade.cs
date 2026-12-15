@@ -332,6 +332,22 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             missing);
     }
 
+    /// <summary>
+    /// KUN-14 (api#320): the Varshaphal section for one owned profile.
+    /// </summary>
+    /// <remarks>
+    /// <para>The engine has no annual chart, so the answer is the capability gap, not a chart. The READ is still
+    /// ownership-scoped: a foreign or missing id raises the same not-found every other section raises, so this route
+    /// cannot be used to probe for another account's profile ids. A route that answered without reading the profile
+    /// would be a membership oracle.</para>
+    /// </remarks>
+    public async Task<KundaliVarshaphalSection> GetVarshaphalAsync(ClaimsPrincipal user, Guid profileId,
+        CancellationToken token)
+    {
+        await ReadOwnedDisplayAsync(user, profileId, token);
+        return InterpretationSection.Varshaphal();
+    }
+
     public KundaliCapabilityReport GetCapabilities() => KundaliCapabilities.Report();
 
     /// <summary>
@@ -662,6 +678,17 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
         {
             throw new ValidationException(
                 "Unknown divisional chart. See the capabilities endpoint for the supported divisions.");
+        }
+
+        // A division the engine supports but the UI schema cannot name (D4, D16, D20, D24, D27, D40, D45) is refused
+        // the same way as an unknown one - a 400, not a 500 from the serialiser and never a guess at a neighbour
+        // (api#323). The rule lives here so every caller gets it, including a division the capabilities endpoint
+        // currently advertises.
+        if (!KundaliCapabilities.IsNamedDivisional(divisional))
+        {
+            throw new ValidationException(
+                "Unsupported divisional chart: this division has no name in the response contract. " +
+                "See the capabilities endpoint for the servable divisions.");
         }
 
         var display = await ReadOwnedDisplayAsync(user, profileId, token);
