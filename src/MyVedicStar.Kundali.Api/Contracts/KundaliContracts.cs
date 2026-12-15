@@ -779,15 +779,32 @@ public sealed record KundaliAlertPreferenceResponse(
 /// <summary>KUN-13 alert subscription request. <c>EventTypes</c> is required; an empty list is a 400, not a no-op.</summary>
 public sealed record KundaliAlertSubscriptionRequest(IReadOnlyList<string> EventTypes, string Channel);
 
-/// <summary>The full consent state for a profile, so the client never has to merge a response into cached state.</summary>
-public sealed record KundaliAlertsResponse(IReadOnlyList<KundaliAlertPreferenceResponse> Subscriptions,
-    IReadOnlyList<string> SupportedEventTypes, IReadOnlyList<string> SupportedChannels)
+/// <summary>The full consent state for a profile, shaped for the UI contract (api#322).</summary>
+/// <remarks>
+/// <para>
+/// The UI validates this payload against <c>kundaliAlertsSchema</c> (<c>kundali-transits.ts</c>), which is
+/// <c>{ subscriptions: [{ eventTypes: string[], channel }] }</c> - grouped per channel, with field name
+/// <c>eventTypes</c> (plural). The API had been sending one row per consent (<c>eventType</c>, plus the consent
+/// timestamps), so every GET/PUT 200 failed safeParse exactly as yogas/ashtakavarga/varshaphal did.
+/// </para>
+/// <para>
+/// Nothing is dropped by the grouping: the same consents are represented, per channel. <c>supportedEventTypes</c>
+/// and <c>supportedChannels</c> are no longer on the wire because the schema does not declare them and zod would
+/// strip them anyway.
+/// </para>
+/// </remarks>
+public sealed record KundaliAlertsResponse(IReadOnlyList<KundaliAlertSubscriptionResponse> Subscriptions)
 {
     public static KundaliAlertsResponse From(IReadOnlyList<MyVedicStar.Kundali.Shared.KundaliAlertPreference> values) =>
-        new(values.Select(KundaliAlertPreferenceResponse.From).ToArray(),
-            MyVedicStar.Kundali.Shared.KundaliAlertEventTypes.All.ToArray(),
-            MyVedicStar.Kundali.Shared.KundaliAlertEventTypes.Channels.ToArray());
+        new(values
+            .GroupBy(value => value.Channel, StringComparer.Ordinal)
+            .Select(channel => new KundaliAlertSubscriptionResponse(
+                channel.Select(value => value.EventType).ToArray(), channel.Key))
+            .ToArray());
 }
+
+/// <summary>One channel and the event types consented on it, matching the UI's subscription object.</summary>
+public sealed record KundaliAlertSubscriptionResponse(IReadOnlyList<string> EventTypes, string Channel);
 
 /// <summary>KUN-10 yoga and dosha section, shaped for the UI contract (api#308).</summary>
 /// <remarks>
