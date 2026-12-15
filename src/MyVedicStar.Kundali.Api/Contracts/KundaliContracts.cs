@@ -332,7 +332,7 @@ public sealed record KundaliAshtakavargaResponse(
     {
         var bhinna = value.Bhinna
             .Select(pair => new KundaliAshtakavargaBhinnaRow(
-                pair.Key,
+                PlanetName(pair.Key),
                 pair.Value.ToArray(),
                 pair.Value.Sum()))
             .ToArray();
@@ -346,6 +346,23 @@ public sealed record KundaliAshtakavargaResponse(
             KundaliAshtakavargaTotalsResponse.From(value.Totals),
             new KundaliAshtakavargaLegendResponse(value.RulesVersion, "Sarvashtakavarga", null));
     }
+
+    /// <summary>
+    /// Maps an engine planet name onto the UI schema's planet enum, which is lowercase (api#312).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The engine's own casing (<c>Ashtakavarga.ScoredPlanets</c> = "Sun", "Moon", ...) stays internal. The schema's
+    /// <c>ashtakavargaPlanetValues</c> is a closed lowercase enum, and <c>totals.perPlanet</c> is a partialRecord over
+    /// that same enum, so both the row key and the totals key must be normalised - fixing one and not the other still
+    /// fails <c>safeParse</c>, with <c>unrecognized_keys</c> on perPlanet.
+    /// </para>
+    /// <para>
+    /// Applied here, in the serialisation boundary, not scattered through the domain: the engine's naming is not a
+    /// contract, the response shape is.
+    /// </para>
+    /// </remarks>
+    internal static string PlanetName(string enginePlanetName) => enginePlanetName.ToLowerInvariant();
 }
 
 /// <summary>One planet's twelve sign-wise bindu counts plus its total - the UI's row shape.</summary>
@@ -426,7 +443,8 @@ public sealed record KundaliAshtakavargaTotalsResponse(
     int GrandTotal)
 {
     public static KundaliAshtakavargaTotalsResponse From(MyVedicStar.Kundali.Shared.KundaliAshtakavargaTotals value) =>
-        new(value.PerPlanet.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal), value.GrandTotal);
+        new(value.PerPlanet.ToDictionary(pair => KundaliAshtakavargaResponse.PlanetName(pair.Key), pair => pair.Value,
+            StringComparer.Ordinal), value.GrandTotal);
 }
 
 

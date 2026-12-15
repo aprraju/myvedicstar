@@ -174,4 +174,91 @@ public sealed class UiContractConformanceTests
         var json = JsonSerializer.Serialize(response, ApiJson);
         AssertUiSchemaAccepts("kundali-ashtakavarga.ts", "kundaliAshtakavargaSchema", json, "ashtakavarga");
     }
+
+    // ---- api#312: real engine results, not hand-built fixtures ----
+    //
+    // The #309 guard was shaped right and valued wrong: its fixtures matched the schema by construction and never
+    // exercised what the engine actually produces. These tests call the engine and serialise the real response, so a
+    // casing or status mismatch fails here the way it failed in production.
+
+    private static MyVedicStar.Kundali.Shared.KundaliYogasSection RealYogasSection()
+    {
+        var signs = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["Sun"] = 0, ["Moon"] = 1, ["Mars"] = 2, ["Mercury"] = 3,
+            ["Jupiter"] = 4, ["Venus"] = 5, ["Saturn"] = 6, ["Rahu"] = 7, ["Ketu"] = 8,
+        };
+        var result = MyVedicStar.Kundali.Calculation.Yogas.Evaluate(signs);
+        return new MyVedicStar.Kundali.Shared.KundaliYogasSection(
+            result.RulesVersion,
+            result.Assessments.Select(ToShared).ToArray(),
+            result.Indeterminate.Select(ToShared).ToArray(),
+            []);
+    }
+
+    private static MyVedicStar.Kundali.Shared.KundaliYogaAssessment ToShared(
+        MyVedicStar.Kundali.Calculation.Yogas.Assessment a) =>
+        new(a.Code, a.Name, a.Scope, a.Status,
+            a.Conditions.Select(c => new MyVedicStar.Kundali.Shared.KundaliYogaCondition(c.Text, c.Truth)).ToArray(),
+            a.Supporting, a.Opposing, a.Exceptions, a.Cancellations, a.Complete, a.Reason, a.UntestedComponents);
+
+    private static MyVedicStar.Kundali.Shared.KundaliAshtakavargaSection RealAshtakavargaSection()
+    {
+        var references = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["Sun"] = 0, ["Moon"] = 1, ["Mars"] = 2, ["Mercury"] = 3,
+            ["Jupiter"] = 4, ["Venus"] = 5, ["Saturn"] = 6, ["Ascendant"] = 7,
+        };
+        var scored = MyVedicStar.Kundali.Calculation.Ashtakavarga.ScoredPlanets;
+        var bhinna = scored.ToDictionary(
+            planet => planet,
+            planet => (IReadOnlyList<int>)MyVedicStar.Kundali.Calculation.Ashtakavarga.Bhinna(planet, references),
+            StringComparer.Ordinal);
+        var sarva = MyVedicStar.Kundali.Calculation.Ashtakavarga.Sarva(
+            bhinna.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.Ordinal));
+        var perPlanet = bhinna.ToDictionary(p => p.Key, p => p.Value.Sum(), StringComparer.Ordinal);
+        return new MyVedicStar.Kundali.Shared.KundaliAshtakavargaSection(
+            MyVedicStar.Kundali.Calculation.Ashtakavarga.RulesVersion,
+            bhinna, sarva,
+            new MyVedicStar.Kundali.Shared.KundaliAshtakavargaTotals(perPlanet, sarva.Sum()),
+            []);
+    }
+
+    [Fact]
+    public void Real_engine_yogas_section_parses_against_the_UI_schema()
+    {
+        var json = JsonSerializer.Serialize(KundaliYogasResponse.From(RealYogasSection()), ApiJson);
+        AssertUiSchemaAccepts("kundali-yogas.ts", "kundaliYogasSchema", json, "yogas-real-engine");
+    }
+
+    [Fact]
+    public void Real_engine_ashtakavarga_section_parses_against_the_UI_schema()
+    {
+        // The #312 defect: the engine names planets "Sun", the schema enum is lowercase, and totals.perPlanet is a
+        // partialRecord over that same enum - so both the row key and the totals key must be normalised.
+        var json = JsonSerializer.Serialize(KundaliAshtakavargaResponse.From(RealAshtakavargaSection()), ApiJson);
+        AssertUiSchemaAccepts("kundali-ashtakavarga.ts", "kundaliAshtakavargaSchema", json, "ashtakavarga-real-engine");
+
+        using var doc = JsonDocument.Parse(json);
+        var planets = doc.RootElement.GetProperty("bhinna").EnumerateArray()
+            .Select(row => row.GetProperty("planet").GetString()).ToArray();
+        Assert.Equal(7, planets.Length);
+        Assert.All(planets, p => Assert.Equal(p!.ToLowerInvariant(), p));
+    }
+
+    [Fact]
+    public void Every_status_the_engine_emits_is_preserved_in_the_serialised_yogas_section()
+    {
+        // manglik is always indeterminate; the scored rules produce satisfied/not-satisfied. Assert the mapping does
+        // not flatten the distinction the schema relies on.
+        var response = KundaliYogasResponse.From(RealYogasSection());
+        var statuses = response.Assessments.Select(a => a.Status).Distinct().ToArray();
+
+        Assert.Contains("indeterminate", statuses);
+        Assert.Contains(statuses, s => s is "satisfied" or "not-satisfied");
+
+        var manglik = response.Assessments.Single(a => a.Code == "manglik");
+        Assert.Equal("indeterminate", manglik.Status);
+        Assert.Contains(manglik.Conditions, c => c.Truth == "unknown" && c.Text.Length > 0);
+    }
 }
