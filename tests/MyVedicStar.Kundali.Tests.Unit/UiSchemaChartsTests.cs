@@ -3,6 +3,7 @@ using System.Text.Json;
 using MyVedicStar.API.Contracts;
 using MyVedicStar.Kundali.Business;
 using MyVedicStar.Kundali.Shared;
+using MyVedicStar.Shared.Exceptions;
 using MyVedicStar.VedicProfiles.Shared;
 using NSubstitute;
 using Xunit;
@@ -66,10 +67,23 @@ public sealed class UiSchemaChartsTests
     [Theory]
     [InlineData(4)] [InlineData(16)] [InlineData(20)] [InlineData(24)] [InlineData(27)]
     [InlineData(40)] [InlineData(45)]
-    public void A_division_outside_the_UI_enum_is_refused_not_mapped(int divisional)
+    public async Task A_division_the_UI_enum_cannot_name_is_refused_at_the_facade_not_served(int divisional)
     {
+        // These are engine-SUPPORTED divisions the UI schema cannot name. Before api#323's fix the facade accepted
+        // them and the serialiser threw InvalidOperationException -> 500 on a division the capabilities endpoint
+        // advertises. The refusal must be the facade's existing ValidationException (a 400), and it must happen
+        // BEFORE a response record is built.
+        await Assert.ThrowsAsync<ValidationException>(
+            () => facade.GetChartsAsync(user, profileId, divisional, Token));
+    }
+
+    [Fact]
+    public void A_division_outside_the_enum_is_refused_by_the_serialiser_not_snapped()
+    {
+        // Defence in depth: even bypassing the facade, the serialiser refuses rather than publishing a chart labelled
+        // with a neighbour's division. This is the second line; the guard above is the reachable one.
         var ex = Assert.Throws<InvalidOperationException>(
-            () => KundaliChartsSectionResponse.DivisionalName(divisional));
-        Assert.Contains(divisional.ToString(), ex.Message);
+            () => KundaliChartsSectionResponse.DivisionalName(16));
+        Assert.Contains("16", ex.Message);
     }
 }
