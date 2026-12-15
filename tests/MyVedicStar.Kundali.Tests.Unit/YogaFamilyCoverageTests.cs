@@ -16,9 +16,8 @@ using Xunit;
 public sealed class YogaFamilyCoverageTests
 {
     /// <summary>
-    /// A section assessing every catalogue code that HAS a family, so availability is not decided by this fixture.
-    /// The codes with no honest family (api#310) are withheld here, because a response containing one is a contract
-    /// error and is asserted as its own case below.
+    /// A section assessing every catalogue code the engine can report, so availability is not decided by this
+    /// fixture and every code's family mapping is exercised.
     /// </summary>
     private static MyVedicStar.Kundali.Shared.KundaliYogasSection SectionWithEveryMappedCatalogueCode()
     {
@@ -53,6 +52,25 @@ public sealed class YogaFamilyCoverageTests
         Assert.DoesNotContain("raja", KundaliYogaAssessmentResponse.FamiliesOf("kemadruma"));
         Assert.DoesNotContain("raja", KundaliYogaAssessmentResponse.FamiliesOf("chandra-mangala"));
         Assert.DoesNotContain("raja", KundaliYogaAssessmentResponse.FamiliesOf("budha-aditya"));
+    }
+
+    [Fact]
+    public void A_six_code_engine_response_serialises_through_From_without_throwing()
+    {
+        // The case that would 500 if FamilyOf still threw for the three corrected codes: Yogas.Evaluate always returns
+        // all six catalogue codes, and every assessment is serialised through KundaliYogaAssessmentResponse.From.
+        var section = SectionWithEveryMappedCatalogueCode();
+        Assert.Equal(6, section.Evaluated.Count);
+
+        var response = KundaliYogasResponse.From(section);
+
+        Assert.Equal(6, response.Assessments.Count);
+        Assert.All(response.Assessments, a => Assert.False(string.IsNullOrWhiteSpace(a.Family)));
+        Assert.All(response.Assessments, a => Assert.NotNull(a.Families));
+
+        Assert.Equal(["arishta"], response.Assessments.Single(a => a.Code == "kemadruma").Families);
+        Assert.Equal(["dhana"], response.Assessments.Single(a => a.Code == "chandra-mangala").Families);
+        Assert.Equal(["graha-samyoga"], response.Assessments.Single(a => a.Code == "budha-aditya").Families);
     }
 
     [Fact]
