@@ -57,4 +57,42 @@ public sealed class UiSchemaAlertsTests
         UiContractConformanceTests.AssertUiSchemaAccepts(
             "kundali-transits.ts", "kundaliAlertsSchema", json, "alerts");
     }
+
+    /// <summary>
+    /// Grouping the consents by channel must be LOSSLESS: the same consents are represented, per channel, with
+    /// nothing silently dropped. Two event types on one channel become ONE row carrying both, and the round-trip
+    /// of the wire payload still names every consent the store returned.
+    /// </summary>
+    [Fact]
+    public async Task Grouping_alerts_by_channel_drops_no_consent()
+    {
+        var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        alerts.GetAsync(accountId, profileId, Token).Returns(
+        [
+            new KundaliAlertPreference(KundaliAlertEventTypes.SadeSatiRising, "email", now, now),
+            new KundaliAlertPreference(KundaliAlertEventTypes.SaturnIngress, "email", now, now)
+        ]);
+
+        var list = await facade.GetAlertsAsync(user, profileId, Token);
+        var json = JsonSerializer.Serialize(KundaliAlertsResponse.From(list), ApiJson);
+
+        using var doc = JsonDocument.Parse(json);
+        var subscriptions = doc.RootElement.GetProperty("subscriptions");
+        Assert.Equal(1, subscriptions.GetArrayLength());
+
+        var eventTypes = subscriptions[0].GetProperty("eventTypes")
+            .EnumerateArray().Select(e => e.GetString()).ToArray();
+        Assert.Equal(2, eventTypes.Length);
+        Assert.Contains(KundaliAlertEventTypes.SadeSatiRising, eventTypes);
+        Assert.Contains(KundaliAlertEventTypes.SaturnIngress, eventTypes);
+        Assert.Equal("email", subscriptions[0].GetProperty("channel").GetString());
+
+        // Nothing from the store was lost in the reshape: every (eventType, channel) pair still appears.
+        var roundTripped = eventTypes.Select(t => (t, "email")).OrderBy(p => p.t).ToArray();
+        var source = list.Select(p => (p.EventType, p.Channel)).OrderBy(p => p.EventType).ToArray();
+        Assert.Equal(source, roundTripped);
+
+        UiContractConformanceTests.AssertUiSchemaAccepts(
+            "kundali-transits.ts", "kundaliAlertsSchema", json, "alerts-two-events-one-channel");
+    }
 }
