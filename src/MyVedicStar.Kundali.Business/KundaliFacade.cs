@@ -1544,9 +1544,6 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
 
         // Capability-path entries: a graha without a published longitude. Kept separate so the merge below has two
         // genuine producers rather than one list pretending to be two.
-        // api#319: only a graha WITHOUT a published longitude is unvalidated. With a partial reference set (Sun and
-        // Moon publish, Mercury-Saturn withheld) `Where(position => true)` reported the published bodies as
-        // unvalidated-reference too - naming a validated placement as missing. Filter on the withheld marker instead.
         var capabilityUnsupported = (engine.GrahaPositions ?? [])
             .Where(position => !position.SiderealLongitude.HasValue)
             .Select(position => new KundaliUnsupportedField(position.Graha,
