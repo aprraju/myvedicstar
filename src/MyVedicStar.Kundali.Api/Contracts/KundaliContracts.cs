@@ -135,11 +135,36 @@ public sealed record KundaliInterpretationFactorResponse(string Id, string Descr
         new(value.Id, value.Description);
 }
 
-/// <summary>KUN-14 varshaphal: the only shape the engine supports, which is not-available.</summary>
-public sealed record KundaliVarshaphalResponse(bool Available, string Reason)
+/// <summary>KUN-14 varshaphal, shaped for the UI contract (api#322).</summary>
+/// <remarks>
+/// <para>
+/// The UI validates this payload against <c>kundali-varshaphal.ts</c> before rendering, and that schema is a
+/// discriminated union on <c>availability</c> - there is no <c>available</c> boolean in it, and its reason enum is the
+/// shared <c>unsupportedReasonSchema</c>, not the API's own <c>KundaliVarshaphalReasons</c> strings. The first shape
+/// this route sent (<c>{ available: false, reason: "engine-has-no-annual-chart" }</c>) therefore failed safeParse on
+/// every 200 response, exactly as yogas and ashtakavarga did before #308/#311.
+/// </para>
+/// <para>
+/// The engine has no annual chart, so the only response is the capability gap: <c>availability: unsupported</c> with a
+/// reason from the UI's closed enum. No chart field exists on this type, so one can never be sent alongside the gap.
+/// </para>
+/// </remarks>
+public sealed record KundaliVarshaphalResponse(string Availability, string Reason)
 {
     public static KundaliVarshaphalResponse From(MyVedicStar.Kundali.Shared.KundaliVarshaphalSection value) =>
-        new(value.Available, value.Reason);
+        new(value.Available ? "computed" : "unsupported",
+            value.Available ? value.Reason : VarshaphalUnavailableReason(value.Reason));
+
+    /// <summary>
+    /// Maps the API's own varshaphal reason onto the UI's closed <c>unsupportedReasonValues</c>. The two vocabularies
+    /// are different on purpose (the UI enum is shared across sections), so the mapping is explicit rather than a
+    /// pass-through: an unknown string fails the client's safeParse and the section stops rendering at all.
+    /// </summary>
+    private static string VarshaphalUnavailableReason(string apiReason) => apiReason switch
+    {
+        MyVedicStar.Kundali.Shared.KundaliVarshaphalReasons.EngineHasNoAnnualChart => "engine-unavailable",
+        _ => "engine-unavailable"
+    };
 }
 
 /// <summary>The published capability boundary (ADR-0016 section 3), returned as data.</summary>
