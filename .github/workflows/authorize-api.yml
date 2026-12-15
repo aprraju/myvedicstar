@@ -4,6 +4,7 @@ on:
     paths:
       - 'tests/MyVedicStar.Caching.Tests/**'
       - 'src/MyVedicStar.*/**'
+      - 'astronomy/**'
       - 'tests/MyVedicStar.*/**'
       - 'MyVedicStar.slnx'
       - 'Directory.Build.props'
@@ -17,6 +18,7 @@ on:
     paths:
       - 'tests/MyVedicStar.Caching.Tests/**'
       - 'src/MyVedicStar.*/**'
+      - 'astronomy/**'
       - 'tests/MyVedicStar.*/**'
       - 'MyVedicStar.slnx'
       - 'Directory.Build.props'
