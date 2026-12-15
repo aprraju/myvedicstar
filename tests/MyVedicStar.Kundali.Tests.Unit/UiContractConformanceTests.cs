@@ -85,26 +85,22 @@ public sealed class UiContractConformanceTests
         // Covers every status the engine can emit. The #309 guard had only a satisfied assessment and an
         // indeterminate that already carried conditions, so it missed the indeterminate-with-no-conditions case
         // that every production response contains via `manglik` (api#312).
-        var response = new KundaliYogasResponse(
-            "computed",
-            null,
+        // Built through the real From() mapping so the payload carries the corrected families (api#325) rather
+        // than a hand-written family that could drift from the contract.
+        var response = KundaliYogasResponse.From(new MyVedicStar.Kundali.Shared.KundaliYogasSection(
+            "yogas-classical-1",
             [
-                new KundaliYogaAssessmentResponse("gaja-kesari", "gaja-kesari", "gaja-kesari", "Gaja Kesari Yoga",
-                    "natal", "satisfied",
-                    [new KundaliYogaConditionResponse("jupiter-kendra-moon", "Jupiter in a kendra from the Moon", "true")],
-                    [new KundaliYogaFactorResponse("jupiter", "Jupiter in the 10th")], [], [], [], "yogas-classical-1"),
-                new KundaliYogaAssessmentResponse("kemadruma", "raja", "kemadruma", "Kemadruma Yoga",
-                    "natal", "not-satisfied",
-                    [new KundaliYogaConditionResponse("moon-adjacent-graha", "A graha sits next to the Moon", "false")],
-                    [], [], [], [], "yogas-classical-1"),
-                new KundaliYogaAssessmentResponse("manglik", "manglik", "manglik", "Manglik Dosha",
-                    "natal", "indeterminate",
-                    [new KundaliYogaConditionResponse("Ascendant (house frame)", "Ascendant (house frame)", "unknown")],
-                    [], [], [], [], "yogas-classical-1"),
+                new MyVedicStar.Kundali.Shared.KundaliYogaAssessment("gaja-kesari", "Gaja Kesari Yoga", "natal", "satisfied",
+                    [new MyVedicStar.Kundali.Shared.KundaliYogaCondition("Jupiter in a kendra from the Moon", true)],
+                    ["jupiter in the 10th"],
+                    [], [], [], true, null, []),
+                new MyVedicStar.Kundali.Shared.KundaliYogaAssessment("kemadruma", "Kemadruma Yoga", "natal", "not-satisfied",
+                    [new MyVedicStar.Kundali.Shared.KundaliYogaCondition("A graha sits next to the Moon", false)],
+                    [], [], [], [], true, null, []),
+                new MyVedicStar.Kundali.Shared.KundaliYogaAssessment("manglik", "Manglik Dosha", "natal", "indeterminate",
+                    [], [], [], [], [], false, null, ["Ascendant (house frame)"]),
             ],
-            [new KundaliYogaFamilyResponse("gaja-kesari", true, null),
-             new KundaliYogaFamilyResponse("raja", false, "rule-not-implemented")],
-            ["yogas-classical-1"]);
+            [], []));
 
         var json = JsonSerializer.Serialize(response, ApiJson);
 

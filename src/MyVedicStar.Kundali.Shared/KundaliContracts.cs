@@ -853,6 +853,23 @@ public static class KundaliAlertEventTypes
 }
 
 /// <summary>
+/// The yoga catalogue's codes, as published domain data.
+/// </summary>
+/// <remarks>
+/// api#317: the API layer cannot reference <c>MyVedicStar.Kundali.Calculation</c> (it is the engine side of the
+/// boundary and is reached through <c>IKundaliYogaRules</c>), but the yoga coverage list must be derived from the
+/// catalogue rather than from a hand-kept list. Both sides therefore read this one list: the calculation project
+/// asserts in its tests that its own <c>Yogas.CatalogueCodes</c> equals this, so the two cannot drift without a red
+/// test.
+/// </remarks>
+public static class KundaliYogaCatalogue
+{
+    /// <summary>Every yoga code the installed rule catalogue can report.</summary>
+    public static readonly IReadOnlyList<string> Codes =
+        ["gaja-kesari", "kemadruma", "chandra-mangala", "budha-aditya", "manglik", "kaal-sarp"];
+}
+
+/// <summary>
 /// KUN-13 transit section for an explicit reference instant.
 /// </summary>
 /// <remarks>
