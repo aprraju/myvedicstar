@@ -59,9 +59,15 @@ public sealed class UiSchemaAlertsTests
     }
 
     /// <summary>
-    /// Grouping the consents by channel must be LOSSLESS: the same consents are represented, per channel, with
-    /// nothing silently dropped. Two event types on one channel become ONE row carrying both, and the round-trip
-    /// of the wire payload still names every consent the store returned.
+    /// Grouping the consents by channel must be LOSSLESS: three event types on the one approved channel collapse to
+    /// ONE row carrying all three, and every (channel, eventType) consent the store returned is still present in the
+    /// wire payload. The grouped form - not the trivial two-row snapshot - is what must parse against the UI schema.
+    /// <para>
+    /// A second channel cannot be exercised with real data: <c>KundaliAlertEventTypes.Channels</c> and the UI
+    /// <c>kundaliAlertChannelValues</c> are both ["email"] (owner decision #23), so an invented "sms" row would fail
+    /// the very schema assertion that makes the test worthwhile. Multi-row behaviour is therefore covered only as
+    /// far as the domain allows; the per-channel grouping branch is what three events on one channel pins.
+    /// </para>
     /// </summary>
     [Fact]
     public async Task Grouping_alerts_by_channel_drops_no_consent()
@@ -70,7 +76,8 @@ public sealed class UiSchemaAlertsTests
         alerts.GetAsync(accountId, profileId, Token).Returns(
         [
             new KundaliAlertPreference(KundaliAlertEventTypes.SadeSatiRising, "email", now, now),
-            new KundaliAlertPreference(KundaliAlertEventTypes.SaturnIngress, "email", now, now)
+            new KundaliAlertPreference(KundaliAlertEventTypes.SaturnIngress, "email", now, now),
+            new KundaliAlertPreference(KundaliAlertEventTypes.JupiterIngress, "email", now, now)
         ]);
 
         var list = await facade.GetAlertsAsync(user, profileId, Token);
@@ -78,21 +85,75 @@ public sealed class UiSchemaAlertsTests
 
         using var doc = JsonDocument.Parse(json);
         var subscriptions = doc.RootElement.GetProperty("subscriptions");
+
+        // Three consents on the one approved channel collapse to a SINGLE row - the grouping, not a snapshot.
+        // (A second channel is not constructible: KundaliAlertEventTypes.Channels is ["email"] and the UI enum
+        //  kundaliAlertChannelValues is ['email']; an "sms" row would be rejected by the schema below.)
         Assert.Equal(1, subscriptions.GetArrayLength());
+        var row = subscriptions[0];
+        Assert.Equal("email", row.GetProperty("channel").GetString());
 
-        var eventTypes = subscriptions[0].GetProperty("eventTypes")
-            .EnumerateArray().Select(e => e.GetString()).ToArray();
-        Assert.Equal(2, eventTypes.Length);
-        Assert.Contains(KundaliAlertEventTypes.SadeSatiRising, eventTypes);
-        Assert.Contains(KundaliAlertEventTypes.SaturnIngress, eventTypes);
-        Assert.Equal("email", subscriptions[0].GetProperty("channel").GetString());
+        var eventTypes = row.GetProperty("eventTypes")
+            .EnumerateArray().Select(e => e.GetString()!).ToArray();
+        Assert.Equal(3, eventTypes.Length);
+        Assert.Equal(
+            [
+                KundaliAlertEventTypes.JupiterIngress,
+                KundaliAlertEventTypes.SadeSatiRising,
+                KundaliAlertEventTypes.SaturnIngress
+            ],
+            eventTypes.OrderBy(t => t, StringComparer.Ordinal).ToArray());
 
-        // Nothing from the store was lost in the reshape: every (eventType, channel) pair still appears.
-        var roundTripped = eventTypes.Select(t => (t, "email")).OrderBy(p => p.t).ToArray();
-        var source = list.Select(p => (p.EventType, p.Channel)).OrderBy(p => p.EventType).ToArray();
-        Assert.Equal(source, roundTripped);
+        // Nothing was lost in the reshape: the flattened (channel, eventType) set equals the store's consents.
+        var flattened = eventTypes
+            .Select(eventType => (Channel: "email", EventType: eventType))
+            .OrderBy(p => p.EventType, StringComparer.Ordinal)
+            .ToArray();
+        var source = list
+            .Select(p => (Channel: p.Channel, EventType: p.EventType))
+            .OrderBy(p => p.EventType, StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(source, flattened);
 
         UiContractConformanceTests.AssertUiSchemaAccepts(
-            "kundali-transits.ts", "kundaliAlertsSchema", json, "alerts-two-events-one-channel");
+            "kundali-transits.ts", "kundaliAlertsSchema", json, "alerts-three-events-one-channel-grouped");
+    }
+
+    /// <summary>
+    /// What the grouping does with a duplicate (channel, eventType) consent, stated rather than assumed: it does
+    /// NOT deduplicate - <c>From</c> maps each stored row's event type into its channel row verbatim, so two rows
+    /// with the same event type would appear twice in that channel's <c>eventTypes</c>.
+    /// <para>
+    /// That is safe only because a duplicate cannot arise: <c>UX_KundaliAlertPreferences_UserProfileEvent</c> is
+    /// unique on (UserId, ProfileId, EventType), and <c>GrantAsync</c> upserts keyed by event type after
+    /// <c>Distinct</c>. So one row exists per event type and the grouping has nothing to collapse. This test pins
+    /// the actual behaviour so that if the index is ever dropped the silence becomes a visible failure here.
+    /// </para>
+    /// </summary>
+    [Fact]
+    public void A_duplicate_consent_is_passed_through_by_the_grouping()
+    {
+        var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var duplicated = new List<KundaliAlertPreference>
+        {
+            new(KundaliAlertEventTypes.SaturnIngress, "email", now, now),
+            new(KundaliAlertEventTypes.SaturnIngress, "email", now, now)
+        };
+
+        var json = JsonSerializer.Serialize(KundaliAlertsResponse.From(duplicated), ApiJson);
+
+        using var doc = JsonDocument.Parse(json);
+        var subscriptions = doc.RootElement.GetProperty("subscriptions");
+        Assert.Equal(1, subscriptions.GetArrayLength());
+
+        // Documented, not desired-by-accident: no dedupe happens in the reshape; the store is what prevents this.
+        var eventTypes = subscriptions[0].GetProperty("eventTypes")
+            .EnumerateArray().Select(e => e.GetString()).ToArray();
+        Assert.Equal(
+            [KundaliAlertEventTypes.SaturnIngress, KundaliAlertEventTypes.SaturnIngress],
+            eventTypes);
+
+        UiContractConformanceTests.AssertUiSchemaAccepts(
+            "kundali-transits.ts", "kundaliAlertsSchema", json, "alerts-duplicate-group");
     }
 }
