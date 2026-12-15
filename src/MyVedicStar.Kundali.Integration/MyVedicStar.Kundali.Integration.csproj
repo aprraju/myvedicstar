@@ -12,4 +12,10 @@
     <PackageReference Include="MyVedicStar.Caching" Version="1.12.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.12" />
   </ItemGroup>
+
+  <!-- api#318: the planetary accuracy references. GrahaReferences reads AppContext.BaseDirectory first, so the file
+       must travel with the publish output; it is read by PlanetaryReferences.Load at composition time. -->
+  <ItemGroup>
+    <Content Include="../../astronomy/planetary-references.json" Link="astronomy/planetary-references.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
