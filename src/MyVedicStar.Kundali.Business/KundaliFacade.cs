@@ -332,6 +332,22 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             missing);
     }
 
+    /// <summary>
+    /// KUN-14 (api#320): the Varshaphal section for one owned profile.
+    /// </summary>
+    /// <remarks>
+    /// <para>The engine has no annual chart, so the answer is the capability gap, not a chart. The READ is still
+    /// ownership-scoped: a foreign or missing id raises the same not-found every other section raises, so this route
+    /// cannot be used to probe for another account's profile ids. A route that answered without reading the profile
+    /// would be a membership oracle.</para>
+    /// </remarks>
+    public async Task<KundaliVarshaphalSection> GetVarshaphalAsync(ClaimsPrincipal user, Guid profileId,
+        CancellationToken token)
+    {
+        await ReadOwnedDisplayAsync(user, profileId, token);
+        return InterpretationSection.Varshaphal();
+    }
+
     public KundaliCapabilityReport GetCapabilities() => KundaliCapabilities.Report();
 
     /// <summary>

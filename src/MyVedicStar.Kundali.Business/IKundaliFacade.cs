@@ -118,6 +118,17 @@ public interface IKundaliFacade
     Task<KundaliInterpretationsSection> GetInterpretationsAsync(ClaimsPrincipal user, Guid profileId, string? domain,
         CancellationToken token);
 
+    /// <summary>
+    /// KUN-14 (api#320): the Varshaphal section for one owned profile. A capability statement, not a chart: the engine has
+    /// no annual chart, so the only shape this returns is `Available: false` with a reason from the closed set.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The profile is still read as the principal.</b> The answer is account-independent, but the question is
+    /// not: an unowned or missing profile id must refuse exactly as every other section does, so this route cannot be
+    /// used to probe for another account's profile ids.</para>
+    /// </remarks>
+    Task<KundaliVarshaphalSection> GetVarshaphalAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token);
+
     KundaliCapabilityReport GetCapabilities();
 
     /// <summary>
