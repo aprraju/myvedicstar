@@ -902,7 +902,9 @@ public sealed record KundaliYogaAssessmentResponse(
     /// </summary>
     /// <remarks>
     /// api#325: the three corrected codes carry their corrected family here (<c>arishta</c>, <c>dhana</c>,
-    /// <c>graha-samyoga</c>) instead of the raja inflation they had before.
+    /// <c>graha-samyoga</c>) instead of the raja inflation they had before. The classical basis for each mapping is
+    /// recorded in <c>docs/kundali/yoga-family-classification.md</c>; a yoga may carry more than one family, so this
+    /// returns a list and is never truncated to one member.
     /// </remarks>
     internal static IReadOnlyList<string> FamiliesOf(string code) => code switch
     {
