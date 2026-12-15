@@ -680,6 +680,17 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
                 "Unknown divisional chart. See the capabilities endpoint for the supported divisions.");
         }
 
+        // A division the engine supports but the UI schema cannot name (D4, D16, D20, D24, D27, D40, D45) is refused
+        // the same way as an unknown one - a 400, not a 500 from the serialiser and never a guess at a neighbour
+        // (api#323). The rule lives here so every caller gets it, including a division the capabilities endpoint
+        // currently advertises.
+        if (!KundaliCapabilities.IsNamedDivisional(divisional))
+        {
+            throw new ValidationException(
+                "Unsupported divisional chart: this division has no name in the response contract. " +
+                "See the capabilities endpoint for the servable divisions.");
+        }
+
         var display = await ReadOwnedDisplayAsync(user, profileId, token);
         var metadata = await metadataReader.GetAsync(user, token);
 
