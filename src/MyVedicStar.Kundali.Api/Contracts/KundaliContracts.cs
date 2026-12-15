@@ -318,6 +318,45 @@ public sealed record KundaliPlanetAspectResponse(string To, string Type)
 /// twelve sign values per row, plus <c>availability</c>, <c>legend</c> and reconciled totals. The old shape failed
 /// <c>safeParse</c>, which is why the section never rendered.
 /// </remarks>
+/// <summary>
+/// Maps an engine unsupported-reason onto the UI's closed assessment-reason enum (api#311).
+/// </summary>
+/// <remarks>
+/// <para>
+/// The UI schema's <c>assessmentReasonValues</c> is a closed enum of fourteen. The engine's vocabulary is different and
+/// has values the enum does not - <c>unvalidated-reference</c> most importantly. Sending an unknown string makes the
+/// UI transport reject the payload on <c>safeParse</c>, which is how these sections stopped rendering before api#308,
+/// so a raw pass-through is not an option.
+/// </para>
+/// <para>
+/// <c>unvalidated-reference</c> maps to <c>unknown</c> - <b>never</b> to <c>birth-time-unknown</c>. The facade comment
+/// at KundaliFacade.cs explains why: an unvalidated ascendant is not an inexact birth time, and labelling it so tells a
+/// user to fix a birth time that is already correct. <c>unknown</c> loses specificity but does not lie; the enum will
+/// gain an <c>unvalidated-reference</c> value in a UI story, at which point this mapping becomes a pass-through.
+/// </para>
+/// </remarks>
+public static class AvailabilityReason
+{
+    /// <summary>The UI enum's members, which are the only values this API may send.</summary>
+    private static readonly HashSet<string> Known = new(StringComparer.Ordinal)
+    {
+        "engine-unavailable", "rule-not-implemented", "rule-set-version-missing", "postponed",
+        "not-in-scope", "storage-disabled", "birth-time-unknown", "birth-time-approximate",
+        "birth-data-incomplete", "chart-style-unsupported", "transit-data-unavailable",
+        "reference-date-invalid", "reconciliation-failed", "unknown"
+    };
+
+    /// <summary>Maps one engine reason onto the closed UI enum, falling back to <c>unknown</c>.</summary>
+    public static string From(string? engineReason)
+    {
+        if (string.IsNullOrWhiteSpace(engineReason)) return "unknown";
+        if (Known.Contains(engineReason)) return engineReason;
+        // unvalidated-reference, not-yet-active, no-interval-in-span, outside-dasha-span and any future engine value
+        // all land here. Specificity is lost; the payload stays parseable and the message stays true.
+        return "unknown";
+    }
+}
+
 public sealed record KundaliAshtakavargaResponse(
     string Availability,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -337,9 +376,16 @@ public sealed record KundaliAshtakavargaResponse(
                 pair.Value.Sum()))
             .ToArray();
 
+        // api#311: the facade returns this exact shape when sign references are incomplete - empty Bhinna/Sarva with
+        // two UnvalidatedReference entries. Serialising that as "computed" told the UI the table was built and simply
+        // happened to be empty.
+        var unavailable = bhinna.Length == 0 && value.Sarva.Count == 0 && value.Unsupported.Count > 0;
+        var availability = unavailable ? "unsupported" : "computed";
+        var reason = unavailable ? AvailabilityReason.From(value.Unsupported[0].Reason) : null;
+
         return new KundaliAshtakavargaResponse(
-            "computed",
-            null,
+            availability,
+            reason,
             value.RulesVersion,
             bhinna,
             value.Sarva.ToArray(),
@@ -699,9 +745,18 @@ public sealed record KundaliYogasResponse(
             .Select(a => KundaliYogaAssessmentResponse.From(a, value.RulesVersion))
             .ToArray();
 
+        // api#311: a section with unsupported entries AND no assessments is one the engine could not build. Emitting
+        // "computed" here is the "empty array alone" shape the schema comment calls a day-one bug - the consumer
+        // cannot tell it from a chart where no yoga applies. The reason names the cause; it is mapped onto the UI's
+        // closed enum rather than passed through, because an unknown string fails safeParse.
+        var unavailable = value.Evaluated.Count == 0 && value.NotEvaluated.Count == 0
+            && value.Unsupported.Count > 0;
+        var availability = unavailable ? "unsupported" : "computed";
+        var reason = unavailable ? AvailabilityReason.From(value.Unsupported[0].Reason) : null;
+
         return new KundaliYogasResponse(
-            "computed",
-            null,
+            availability,
+            reason,
             assessments,
             KundaliYogaFamilyResponse.From(value),
             [value.RulesVersion]);
