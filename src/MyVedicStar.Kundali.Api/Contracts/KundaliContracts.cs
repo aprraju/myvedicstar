@@ -332,7 +332,7 @@ public sealed record KundaliAshtakavargaResponse(
     {
         var bhinna = value.Bhinna
             .Select(pair => new KundaliAshtakavargaBhinnaRow(
-                pair.Key,
+                PlanetName(pair.Key),
                 pair.Value.ToArray(),
                 pair.Value.Sum()))
             .ToArray();
@@ -346,6 +346,23 @@ public sealed record KundaliAshtakavargaResponse(
             KundaliAshtakavargaTotalsResponse.From(value.Totals),
             new KundaliAshtakavargaLegendResponse(value.RulesVersion, "Sarvashtakavarga", null));
     }
+
+    /// <summary>
+    /// Maps an engine planet name onto the UI schema's planet enum, which is lowercase (api#312).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The engine's own casing (<c>Ashtakavarga.ScoredPlanets</c> = "Sun", "Moon", ...) stays internal. The schema's
+    /// <c>ashtakavargaPlanetValues</c> is a closed lowercase enum, and <c>totals.perPlanet</c> is a partialRecord over
+    /// that same enum, so both the row key and the totals key must be normalised - fixing one and not the other still
+    /// fails <c>safeParse</c>, with <c>unrecognized_keys</c> on perPlanet.
+    /// </para>
+    /// <para>
+    /// Applied here, in the serialisation boundary, not scattered through the domain: the engine's naming is not a
+    /// contract, the response shape is.
+    /// </para>
+    /// </remarks>
+    internal static string PlanetName(string enginePlanetName) => enginePlanetName.ToLowerInvariant();
 }
 
 /// <summary>One planet's twelve sign-wise bindu counts plus its total - the UI's row shape.</summary>
@@ -426,7 +443,8 @@ public sealed record KundaliAshtakavargaTotalsResponse(
     int GrandTotal)
 {
     public static KundaliAshtakavargaTotalsResponse From(MyVedicStar.Kundali.Shared.KundaliAshtakavargaTotals value) =>
-        new(value.PerPlanet.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal), value.GrandTotal);
+        new(value.PerPlanet.ToDictionary(pair => KundaliAshtakavargaResponse.PlanetName(pair.Key), pair => pair.Value,
+            StringComparer.Ordinal), value.GrandTotal);
 }
 
 
@@ -713,12 +731,43 @@ public sealed record KundaliYogaAssessmentResponse(
         value.Name,
         value.Scope,
         value.Status,
-        value.Conditions.Select(KundaliYogaConditionResponse.From).ToArray(),
+        ConditionsOf(value),
         value.Supporting.Select(KundaliYogaFactorResponse.From).ToArray(),
         value.Opposing.Select(KundaliYogaFactorResponse.From).ToArray(),
         value.Exceptions.Select(KundaliYogaFactorResponse.From).ToArray(),
         value.Cancellations.Select(KundaliYogaFactorResponse.From).ToArray(),
         ruleSetVersion);
+
+    /// <summary>
+    /// The conditions to serialise. For an <c>indeterminate</c> assessment the engine reports no
+    /// <c>Conditions</c> but does report <c>UntestedComponents</c> - the inputs it could not use. The UI schema
+    /// requires at least one <c>truth:"unknown"</c> condition on an indeterminate verdict ("the user would see
+    /// 'cannot decide' with nothing to expand and no way to learn why", kundali-yogas.ts), so each untested
+    /// component becomes one unknown condition carrying the engine's own wording.
+    /// </summary>
+    /// <remarks>
+    /// Nothing is invented: the text is <c>UntestedComponents</c> verbatim. An indeterminate assessment with no
+    /// untested component cannot be explained honestly, and is refused rather than given filler - the schema would
+    /// reject it anyway, and failing here names the rule that broke.
+    /// </remarks>
+    private static IReadOnlyList<KundaliYogaConditionResponse> ConditionsOf(
+        MyVedicStar.Kundali.Shared.KundaliYogaAssessment value)
+    {
+        var conditions = value.Conditions.Select(KundaliYogaConditionResponse.From).ToList();
+
+        if (value.Status == "indeterminate" && conditions.All(c => c.Truth != "unknown"))
+        {
+            if (value.UntestedComponents.Count == 0)
+                throw new InvalidOperationException(
+                    $"yoga '{value.Code}' is indeterminate but reports no untested component, so the reason it " +
+                    "could not be decided cannot be stated. The explanation must come from the engine, not filler.");
+
+            foreach (var component in value.UntestedComponents)
+                conditions.Add(new KundaliYogaConditionResponse(component, component, "unknown"));
+        }
+
+        return conditions;
+    }
 
     /// <summary>
     /// Maps a rule code to the UI's named family. The schema's family enum is closed, so a code with no family is a
