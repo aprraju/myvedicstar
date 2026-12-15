@@ -82,14 +82,26 @@ public sealed class UiContractConformanceTests
     [Fact]
     public void Yogas_response_serialises_to_what_the_UI_schema_accepts()
     {
+        // Covers every status the engine can emit. The #309 guard had only a satisfied assessment and an
+        // indeterminate that already carried conditions, so it missed the indeterminate-with-no-conditions case
+        // that every production response contains via `manglik` (api#312).
         var response = new KundaliYogasResponse(
             "computed",
             null,
-            [new KundaliYogaAssessmentResponse("gaja-kesari", "gaja-kesari", "gaja-kesari", "Gaja Kesari Yoga",
-                "natal", "satisfied",
-                [new KundaliYogaConditionResponse("jupiter-kendra-moon", "Jupiter in a kendra from the Moon", "true")],
-                [new KundaliYogaFactorResponse("jupiter", "Jupiter in the 10th")], [], [], [],
-                "yogas-classical-1")],
+            [
+                new KundaliYogaAssessmentResponse("gaja-kesari", "gaja-kesari", "gaja-kesari", "Gaja Kesari Yoga",
+                    "natal", "satisfied",
+                    [new KundaliYogaConditionResponse("jupiter-kendra-moon", "Jupiter in a kendra from the Moon", "true")],
+                    [new KundaliYogaFactorResponse("jupiter", "Jupiter in the 10th")], [], [], [], "yogas-classical-1"),
+                new KundaliYogaAssessmentResponse("kemadruma", "raja", "kemadruma", "Kemadruma Yoga",
+                    "natal", "not-satisfied",
+                    [new KundaliYogaConditionResponse("moon-adjacent-graha", "A graha sits next to the Moon", "false")],
+                    [], [], [], [], "yogas-classical-1"),
+                new KundaliYogaAssessmentResponse("manglik", "manglik", "manglik", "Manglik Dosha",
+                    "natal", "indeterminate",
+                    [new KundaliYogaConditionResponse("Ascendant (house frame)", "Ascendant (house frame)", "unknown")],
+                    [], [], [], [], "yogas-classical-1"),
+            ],
             [new KundaliYogaFamilyResponse("gaja-kesari", true, null),
              new KundaliYogaFamilyResponse("raja", false, "rule-not-implemented")],
             ["yogas-classical-1"]);
@@ -101,6 +113,49 @@ public sealed class UiContractConformanceTests
         Assert.True(doc.RootElement.TryGetProperty("assessments", out _), "yogas payload must carry assessments[]");
 
         AssertUiSchemaAccepts("kundali-yogas.ts", "kundaliYogasSchema", json, "yogas");
+    }
+
+    [Fact]
+    public void An_indeterminate_assessment_is_never_serialised_without_an_unknown_condition()
+    {
+        // The exact production failure: `manglik` is indeterminate with no conditions, and the schema rejects the
+        // whole section ("indeterminate assessment ... requires at least one unknown condition"). The API must emit
+        // the engine's UntestedComponents as unknown conditions - not nothing, and not filler.
+        var shared = new MyVedicStar.Kundali.Shared.KundaliYogaAssessment(
+            "manglik", "Manglik Dosha", "natal", "indeterminate",
+            [], [], [], [], [],
+            Complete: false,
+            Reason: "unvalidated-reference",
+            UntestedComponents: ["Ascendant (house frame)"]);
+
+        var response = KawholeYogas(shared);
+
+        // The schema must be the thing that fails, not this test's own assertion: the point is that the UI rejects
+        // the payload, and the failure message must name it. So assertUiSchemaAccepts runs first.
+        var json = JsonSerializer.Serialize(response, ApiJson);
+        AssertUiSchemaAccepts("kundali-yogas.ts", "kundaliYogasSchema", json, "yogas-indeterminate");
+
+        foreach (var assessment in response.Assessments.Where(a => a.Status == "indeterminate"))
+        {
+            Assert.Contains(assessment.Conditions, c => c.Truth == "unknown");
+        }
+
+        using var doc = JsonDocument.Parse(json);
+        var conditions = doc.RootElement.GetProperty("assessments")[0].GetProperty("conditions");
+        Assert.Equal("unknown", conditions[0].GetProperty("truth").GetString());
+        Assert.Equal("Ascendant (house frame)", conditions[0].GetProperty("text").GetString());
+    }
+
+    /// <summary>Wraps a shared assessment into the response record the controller would return.</summary>
+    private static KundaliYogasResponse KawholeYogas(
+        MyVedicStar.Kundali.Shared.KundaliYogaAssessment assessment)
+    {
+        var section = new MyVedicStar.Kundali.Shared.KundaliYogasSection(
+            "yogas-classical-1",
+            [assessment],
+            [],
+            []);
+        return KundaliYogasResponse.From(section);
     }
 
     [Fact]
