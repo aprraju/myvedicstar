@@ -74,19 +74,36 @@ public sealed class YogaFamilyCoverageTests
     }
 
     [Fact]
-    public void The_single_family_field_stays_inside_the_closed_UI_enum_until_ui181_widens_it()
+    public void The_single_family_field_carries_the_corrected_family_for_all_six_codes()
     {
-        // The additive `families[]` carries the corrected classification; the single `family` field must still be a
-        // member of the UI enum the shipped schema accepts, or a real response fails safeParse.
+        // api#325 after ui#181 (ui main e1696b3): arishta and graha-samyoga are in the shipped UI enum, so the
+        // single `family` field states the corrected family itself. No code is labelled raja.
         Assert.Equal("gaja-kesari", KundaliYogaAssessmentResponse.FamilyOf("gaja-kesari"));
         Assert.Equal("manglik", KundaliYogaAssessmentResponse.FamilyOf("manglik"));
         Assert.Equal("kaal-sarp", KundaliYogaAssessmentResponse.FamilyOf("kaal-sarp"));
+        Assert.Equal("arishta", KundaliYogaAssessmentResponse.FamilyOf("kemadruma"));
         Assert.Equal("dhana", KundaliYogaAssessmentResponse.FamilyOf("chandra-mangala"));
+        Assert.Equal("graha-samyoga", KundaliYogaAssessmentResponse.FamilyOf("budha-aditya"));
 
-        Assert.Contains(KundaliYogaAssessmentResponse.FamilyOf("kemadruma"),
-            new[] { "raja", "dhana", "gaja-kesari", "panch-mahapurusha", "manglik", "kaal-sarp", "pitra" });
-        Assert.Contains(KundaliYogaAssessmentResponse.FamilyOf("budha-aditya"),
-            new[] { "raja", "dhana", "gaja-kesari", "panch-mahapurusha", "manglik", "kaal-sarp", "pitra" });
+        Assert.All(Yogas.CatalogueCodes, code =>
+            Assert.NotEqual("raja", KundaliYogaAssessmentResponse.FamilyOf(code)));
+    }
+
+    [Fact]
+    public void A_catalogue_code_with_no_family_mapping_throws_on_the_coverage_path()
+    {
+        // The coverage list is derived by mapping every catalogue code; a code added to the catalogue with no
+        // FamiliesOf arm must fail here (the coverage path), not silently drop out of OwnedFamilies().
+        var seen = new List<string>();
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+        {
+            foreach (var code in new[] { "gaja-kesari", "not-a-real-code" })
+            {
+                seen.Add(KundaliYogaAssessmentResponse.FamilyOf(code));
+            }
+        });
+        Assert.Contains("not-a-real-code", ex.Message);
+        Assert.Single(seen);
     }
 
     [Fact]

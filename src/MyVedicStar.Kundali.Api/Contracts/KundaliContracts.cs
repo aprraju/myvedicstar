@@ -822,7 +822,7 @@ public sealed record KundaliYogaAssessmentResponse(
     IReadOnlyList<KundaliYogaFactorResponse> Exceptions,
     IReadOnlyList<KundaliYogaFactorResponse> Cancellations,
     string RuleSetVersion,
-    IReadOnlyList<string>? Families = null)
+    IReadOnlyList<string> Families)
 {
     public static KundaliYogaAssessmentResponse From(
         MyVedicStar.Kundali.Shared.KundaliYogaAssessment value, string ruleSetVersion) => new(
@@ -872,29 +872,17 @@ public sealed record KundaliYogaAssessmentResponse(
     }
 
     /// <summary>
-    /// The single <c>family</c> field, which must stay a member of the closed UI enum until ui#181 widens it.
+    /// The single <c>family</c> field: the first (primary) family of <see cref="FamiliesOf"/>, so a yoga is never
+    /// labelled a family the classical references do not support.
     /// </summary>
     /// <remarks>
-    /// api#325 (owner decision on api#310): the corrected classification is carried by <see cref="FamiliesOf"/>
-    /// (<c>kemadruma</c> -&gt; <c>arishta</c>, <c>chandra-mangala</c> -&gt; <c>dhana</c>, <c>budha-aditya</c> -&gt;
-    /// <c>graha-samyoga</c>). This legacy field cannot take those strings while the UI enum is closed (a real payload
-    /// would fail the UI schema safeParse), so for those codes it keeps a value the enum already has rather than
-    /// inventing a family or claiming raja: <c>family</c> is the compat shim, <c>families</c> is the truth.
+    /// api#325 (owner decision on api#310): ui#181 widened the UI enum with <c>arishta</c> and <c>graha-samyoga</c>
+    /// (ui main <c>e1696b3</c>), so all three corrected classifications are sent as the single family as well -
+    /// <c>kemadruma</c> -&gt; <c>arishta</c>, <c>chandra-mangala</c> -&gt; <c>dhana</c>, <c>budha-aditya</c> -&gt;
+    /// <c>graha-samyoga</c>. The earlier raja fallback is deleted; the classical basis is in
+    /// <c>docs/kundali/yoga-family-classification.md</c>.
     /// </remarks>
-    internal static string FamilyOf(string code)
-    {
-        var family = FamiliesOf(code)[0];
-        return family switch
-        {
-            "gaja-kesari" or "manglik" or "kaal-sarp" => family,
-            // Already in the closed UI enum, so it can be sent as the single family as well.
-            "dhana" => "dhana",
-            // arishta / graha-samyoga are not in the enum yet (ui#181). Keep the field parseable; `families` carries
-            // the corrected classification.
-            "arishta" or "graha-samyoga" => "raja",
-            _ => throw new InvalidOperationException($"yoga code '{code}' has no UI family mapping"),
-        };
-    }
+    internal static string FamilyOf(string code) => FamiliesOf(code)[0];
 
     /// <summary>
     /// Every family a code belongs to. Additive alongside the single <c>family</c>: a yoga may carry more than one
@@ -936,8 +924,8 @@ public sealed record KundaliYogaFamilyResponse(
     /// <summary>
     /// api#317: the families this payload emits, derived from the published rule catalogue rather than a hand-kept
     /// list. A family is owned only when the catalogue has at least one code that maps to it, so a family with no
-    /// rule cannot appear available by accident - and a code added to the catalogue with no <c>FamilyOf</c> member
-    /// fails loudly in <c>From</c> instead of silently vanishing from the coverage list.
+    /// rule cannot appear available by accident - and a code added to the catalogue with no family mapping throws
+    /// here, on the coverage path itself, instead of silently vanishing from the list.
     /// </summary>
     /// <remarks>
     /// The catalogue is read from <c>KundaliYogaCatalogue.Codes</c> (Shared) because the API layer cannot reference
