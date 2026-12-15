@@ -137,5 +137,44 @@ public sealed class YogaGrahaSignTests
         Assert.NotEmpty(section.Evaluated);
         Assert.All(section.Evaluated, assessment => Assert.NotEqual("indeterminate", assessment.Status));
     }
-}
 
+    /// <summary>The deployed state after api#318: Sun and Moon references are checked in, the five planets are not.</summary>
+    private static KundaliEngineResult SunAndMoonPublished() => new(
+        SiderealSunLongitude: 0d,
+        SiderealMoonLongitude: 0d,
+        SunSign: 0,
+        MoonSign: 0,
+        VimshottariMahadashas: null,
+        YoginiPeriods: null,
+        CharaSignPeriods: null,
+        Gaps: Array.Empty<KundaliEngineGap>(),
+        GrahaPositions: NineGrahas
+            .Select(graha => graha is "Sun" or "Moon"
+                ? new KundaliEngineGrahaPosition(graha, SiderealLongitude: 10d, Sign: "Aries", Reason: null)
+                : new KundaliEngineGrahaPosition(graha, SiderealLongitude: null, Sign: null,
+                    Reason: KundaliUnsupportedReasons.UnvalidatedReference))
+            .ToArray());
+
+    [Fact]
+    public async Task With_Sun_and_Moon_published_the_section_names_fewer_withheld_grahas()
+    {
+        // api#318, deployed state: the reference set covers Sun and Moon only. The section must stop naming every
+        // graha as unvalidated - it should name the seven planets, not nine, and the per-assessment reasons should no
+        // longer list Moon as an untested component.
+        var facade = FacadeWith(SunAndMoonPublished());
+
+        var section = await facade.GetYogasAsync(user, profileId, Token);
+
+        var withheld = section.Unsupported
+            .Where(field => field.Reason == KundaliUnsupportedReasons.UnvalidatedReference)
+            .Select(field => field.Path)
+            .ToArray();
+        Assert.DoesNotContain("Sun", withheld);
+        Assert.DoesNotContain("Moon", withheld);
+        Assert.Equal(7, withheld.Count(path => NineGrahas.Contains(path)));
+
+        var gaja = section.NotEvaluated.Single(assessment => assessment.Code == "gaja-kesari");
+        Assert.Contains("Placement of Jupiter", gaja.UntestedComponents);
+        Assert.DoesNotContain("Placement of Moon", gaja.UntestedComponents);
+    }
+}
