@@ -26,7 +26,7 @@ public sealed class UiContractConformanceTests
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    private static void AssertUiSchemaAccepts(string schemaModule, string schemaExport, string json, string label)
+    internal static void AssertUiSchemaAccepts(string schemaModule, string schemaExport, string json, string label)
     {
         var uiRepo = Environment.GetEnvironmentVariable("MYVEDICSTAR_UI_REPO") ?? "/mnt/disk/repos/myvedicstar-ui";
         var schemaPath = $"{uiRepo}/packages/contracts/src/{schemaModule}";
