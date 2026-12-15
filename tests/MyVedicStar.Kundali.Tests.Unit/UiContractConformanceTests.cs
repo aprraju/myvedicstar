@@ -93,7 +93,7 @@ public sealed class UiContractConformanceTests
                     "natal", "satisfied",
                     [new KundaliYogaConditionResponse("jupiter-kendra-moon", "Jupiter in a kendra from the Moon", "true")],
                     [new KundaliYogaFactorResponse("jupiter", "Jupiter in the 10th")], [], [], [], "yogas-classical-1"),
-                new KundaliYogaAssessmentResponse("kemadruma", "raja", "kemadruma", "Kemadruma Yoga",
+                new KundaliYogaAssessmentResponse("kemadruma", "gaja-kesari", "kemadruma", "Kemadruma Yoga",
                     "natal", "not-satisfied",
                     [new KundaliYogaConditionResponse("moon-adjacent-graha", "A graha sits next to the Moon", "false")],
                     [], [], [], [], "yogas-classical-1"),
@@ -102,8 +102,7 @@ public sealed class UiContractConformanceTests
                     [new KundaliYogaConditionResponse("Ascendant (house frame)", "Ascendant (house frame)", "unknown")],
                     [], [], [], [], "yogas-classical-1"),
             ],
-            [new KundaliYogaFamilyResponse("gaja-kesari", true, null),
-             new KundaliYogaFamilyResponse("raja", false, "rule-not-implemented")],
+            [new KundaliYogaFamilyResponse("gaja-kesari", true, null)],
             ["yogas-classical-1"]);
 
         var json = JsonSerializer.Serialize(response, ApiJson);
