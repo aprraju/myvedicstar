@@ -202,12 +202,17 @@ public sealed record KundaliOverviewResponse(
     Guid ProfileId,
     KundaliBirthDetailsResponse BirthDetails,
     KundaliConventionsResponse Conventions,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     KundaliAscendantResponse? Ascendant,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? MoonSign,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? SunSign,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     KundaliDashaResponse? CurrentDasha,
     IReadOnlyList<KundaliPlacementResponse> KeyPlacements,
     IReadOnlyList<KundaliUnsupportedResponse> Unsupported,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     KundaliFreshnessResponse? Freshness)
 {
     public static KundaliOverviewResponse From(MyVedicStar.Kundali.Shared.KundaliOverview value) => new(
@@ -229,7 +234,9 @@ public sealed record KundaliOverviewResponse(
 public sealed record KundaliDashaTimelineResponse(
     string System,
     string DisplayTimezone,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     double? MoonLongitude,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     DateTimeOffset? At,
     IReadOnlyList<KundaliDashaResponse> Mahadashas,
     IReadOnlyList<KundaliDashaResponse> PeriodPath,
@@ -570,17 +577,29 @@ public sealed record KundaliBirthDetailsResponse(
     string? Name,
     DateOnly BirthDate,
     string BirthTimeMode,
-    TimeOnly? BirthTime,
-    TimeOnly? WindowStart,
-    TimeOnly? WindowEnd,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? BirthTime,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? WindowStart,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? WindowEnd,
     string PlaceName,
     decimal Latitude,
     decimal Longitude,
     string TimeZoneId)
 {
     public static KundaliBirthDetailsResponse From(MyVedicStar.Kundali.Shared.KundaliBirthDetails value) => new(
-        value.Name, value.BirthDate, value.BirthTimeMode.ToString().ToLowerInvariant(), value.BirthTime,
-        value.BirthTimeFrom, value.BirthTimeTo, value.PlaceName, value.Latitude, value.Longitude, value.TimezoneId);
+        value.Name, value.BirthDate, value.BirthTimeMode.ToString().ToLowerInvariant(),
+        FormatTime(value.BirthTime), FormatTime(value.BirthTimeFrom), FormatTime(value.BirthTimeTo),
+        value.PlaceName, value.Latitude, value.Longitude, value.TimezoneId);
+
+    /// <summary>
+    /// api#322: the UI's birthDetailsSchema declares birthTime/windowStart/windowEnd as
+    /// /^\d{2}:\d{2}$/ and optional — a TimeOnly serialises with seconds ("06:15:00") and a null, both of which
+    /// fail safeParse. Emit HH:mm, and null when the value is withheld so the key is omitted.
+    /// </summary>
+    private static string? FormatTime(TimeOnly? value) =>
+        value is null ? null : value.Value.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 }
 
 public sealed record KundaliConventionsResponse(
