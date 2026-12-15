@@ -162,16 +162,20 @@ public sealed class UiContractConformanceTests
     public void Ashtakavarga_response_serialises_to_what_the_UI_schema_accepts()
     {
         int[] bindus = [1,2,3,4,5,6,7,8,9,10,11,12];
-        var response = new KundaliAshtakavargaResponse(
-            "computed",
-            null,
-            "ashtakavarga-1",
-            [new KundaliAshtakavargaBhinnaRow("sun", bindus, bindus.Sum())],
-            bindus,
-            new KundaliAshtakavargaTotalsResponse(new Dictionary<string, int> { ["sun"] = bindus.Sum() }, bindus.Sum()),
-            new KundaliAshtakavargaLegendResponse("ashtakavarga-1", "Sarvashtakavarga", null));
 
-        var json = JsonSerializer.Serialize(response, ApiJson);
+        // Built through the shared section + From, with the planet key in the ENGINE's casing ("Sun"). The earlier
+        // version of this fixture hand-wrote the schema's own lowercase "sun" and constructed the response record
+        // directly - skipping the mapping that normalises - so it passed by construction and hid the value-level
+        // defect (api#312). Keep it going through From, and keep the key as the engine spells it.
+        var section = new MyVedicStar.Kundali.Shared.KundaliAshtakavargaSection(
+            "ashtakavarga-1",
+            new Dictionary<string, IReadOnlyList<int>>(StringComparer.Ordinal) { ["Sun"] = bindus },
+            bindus,
+            new MyVedicStar.Kundali.Shared.KundaliAshtakavargaTotals(
+                new Dictionary<string, int>(StringComparer.Ordinal) { ["Sun"] = bindus.Sum() }, bindus.Sum()),
+            []);
+
+        var json = JsonSerializer.Serialize(KundaliAshtakavargaResponse.From(section), ApiJson);
         AssertUiSchemaAccepts("kundali-ashtakavarga.ts", "kundaliAshtakavargaSchema", json, "ashtakavarga");
     }
 
