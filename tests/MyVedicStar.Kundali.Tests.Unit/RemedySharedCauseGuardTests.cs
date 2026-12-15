@@ -117,4 +117,51 @@ public sealed class RemedySharedCauseGuardTests
         var emitted = Assert.Single(section.Items, item => item.FindingCode == CataloguedCode);
         Assert.Equal("evaluated", emitted.FindingStatus);
     }
+
+    // ---- partial publication: Sun and Moon published, the other seven withheld (api#318 partial data) ----
+
+    private void EnginePublishesSunAndMoonOnly()
+    {
+        engine.Calculate(Arg.Any<KundaliEngineInput>()).Returns(new KundaliEngineResult(
+            null, null, null, null, null, null, null, Array.Empty<KundaliEngineGap>(),
+            NineGrahas.Select(graha => graha is "Sun" or "Moon"
+                ? new KundaliEngineGrahaPosition(graha, 12.5, "Aries", null)
+                : new KundaliEngineGrahaPosition(graha, null, null, "unvalidated-reference")).ToArray()));
+    }
+
+    [Fact]
+    public async Task In_the_partial_state_the_entries_name_only_the_seven_withheld_grahas()
+    {
+        // api#318 partial data: Sun and Moon publish signs at 0.01 arcsec, Mercury-Saturn stay withheld. The capability
+        // path is driven by !SiderealLongitude.HasValue, so published grahas must drop out rather than be reported
+        // unvalidated. If this ever names Sun or Moon, the unsupported list is telling the user a lie about a value
+        // we published.
+        EnginePublishesSunAndMoonOnly();
+        YogaReports([], [Finding(CataloguedCode)]);
+
+        var section = await facade.GetRemediesAsync(user, profileId, Token);
+
+        var capability = section.Unsupported
+            .Where(field => NineGrahas.Contains(field.Path, StringComparer.Ordinal))
+            .ToArray();
+        Assert.Equal(7, capability.Length);
+        Assert.DoesNotContain(capability, field => field.Path is "Sun" or "Moon");
+        Assert.All(capability, field => Assert.Equal("unvalidated-reference", field.Reason));
+    }
+
+    [Fact]
+    public async Task In_the_partial_state_the_section_is_still_empty_and_findings_stay_not_evaluated()
+    {
+        // The other half of the owner's question: with Sun and Moon published, do remedies still emit nothing?
+        // The yoga rules still need Mars/Mercury/Jupiter (withheld), so every finding remains NotEvaluated and
+        // RemedyEmission emits nothing. If this starts emitting a remedy, it is fabricating from an unassessed finding.
+        EnginePublishesSunAndMoonOnly();
+        YogaReports([], [Finding(CataloguedCode)]);
+
+        var section = await facade.GetRemediesAsync(user, profileId, Token);
+
+        Assert.Empty(section.Items);
+        var reported = Assert.Single(section.Unsupported, field => field.Path == CataloguedCode);
+        Assert.Equal("input-missing", reported.Reason);
+    }
 }
