@@ -105,8 +105,13 @@ public sealed partial class SharedHostTests
         // Composition is only correct if it is the composition the host configured: one selection, one port. A second
         // registration behind the same interface would leave the resolved instance unrelated to the key that provenance
         // and the parity gate report.
+        //
+        // api#318 (owner Option A, SPICE accepted, 2026-12-15): the astronomy default flipped from analytical to spice
+        // (astronomy 1.23.0, ProductProviderSelection.DefaultKey = SpiceKey). The host composes the provider the
+        // selected key names, so an absent Astronomy:Provider now yields spice - deliberately, with the evaluation
+        // updated rather than the assertion dropped.
         var selection = factory.Services.GetRequiredService<SelectedAstronomyProvider>();
-        Assert.Equal("analytical", selection.Key);
+        Assert.Equal("spice", selection.Key);
         Assert.NotNull(factory.Services.GetService<IEphemeris>());
     }
 }
