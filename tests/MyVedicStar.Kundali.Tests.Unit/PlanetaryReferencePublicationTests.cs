@@ -47,7 +47,7 @@ public sealed class PlanetaryReferencePublicationTests
     [Fact]
     public void A_planet_with_a_reference_publishes_and_its_yoga_rules_evaluate()
     {
-        var result = Engine(Request(), FivePlanets()).Calculate(Request());
+        var result = Engine(Request(), SunMoonAndFivePlanets()).Calculate(Request());
 
         var grahas = result.GrahaPositions!;
         foreach (var name in new[] { "Mercury", "Venus", "Mars", "Jupiter", "Saturn" })
