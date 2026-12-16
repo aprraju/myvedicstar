@@ -96,12 +96,30 @@ public sealed class PartialPlanetaryReferenceTests
         var references = PlanetaryReferences.Load(root!.FullName);
 
         Assert.NotEmpty(references);
-        Assert.All(references, reference => Assert.Equal(0.01, reference.ToleranceArcseconds));
         Assert.Contains(references, reference => reference.Graha == Graha.Sun);
         Assert.Contains(references, reference => reference.Graha == Graha.Moon);
-        // The five planets stay out: no published precision exists for them, so they must not be asserted here.
-        Assert.DoesNotContain(references, reference => reference.Graha == Graha.Mars);
-        Assert.DoesNotContain(references, reference => reference.Graha == Graha.Jupiter);
+        // api#318 (owner Option A, SPICE accepted): the five planets now carry a SPICE-(DE440)-provider reference
+        // row at J2000. Their tolerance is the measured SPICE dense in-range residual envelope
+        // (SPICE-RESIDUAL-TABLE-282.md, n=31 in 1800-2050, DE440) - a capability limit, not the 0.01" of the
+        // Meeus mean-longitude identities. The Sun/Moon rows keep their published 0.01".
+        Assert.All(references.Where(r => r.Graha is Graha.Sun or Graha.Moon),
+            reference => Assert.Equal(0.01, reference.ToleranceArcseconds));
+
+        // Per-planet cap: the measured SPICE dense in-range maximum (n=31, 1800-01-01..2050-12-31, DE440).
+        // The 1" target is UNMET for every one of these in range; these are capability limits, never 1".
+        var spiceCeiling = new Dictionary<Graha, double>
+        {
+            [Graha.Mercury] = 1.085, [Graha.Venus] = 2.318, [Graha.Mars] = 3.649,
+            [Graha.Jupiter] = 1.747, [Graha.Saturn] = 3.316
+        };
+        foreach (var (graha, ceiling) in spiceCeiling)
+        {
+            var row = references.Single(r => r.Graha == graha);
+            Assert.Equal(ceiling, row.ToleranceArcseconds);
+            Assert.Equal(2451545.0, row.JulianDayUt);
+            Assert.True(row.ToleranceArcseconds > 1.0, $"{graha} tolerance must state the 1\" miss, not claim 1\".");
+        }
+
         Assert.All(references, reference => Assert.False(string.IsNullOrWhiteSpace(reference.Source)));
     }
 
