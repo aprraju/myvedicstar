@@ -175,11 +175,8 @@ public sealed class UiSchemaSectionGuardsTests
     }
 
     /// <summary>
-    /// KUN-14: the interpretations section with the narrator OFF (production today). Every domain must come back as
-    /// a refusal with a reason, never as ready text.
-    /// <para>No UI schema check here: the UI contract package has no `kundali-interpretations.ts` (the contracts
-    /// directory has no interpretations module), so there is no schema the Kundali page parses the section with.
-    /// Asserting one would be inventing a contract. The payload is still serialised so a shape change is visible.</para>
+    /// KUN-14: the interpretations section with the narrator OFF (production today) through the UI schema the
+    /// Kundali page parses it with. Every domain must come back as a refusal with a reason, never as ready text.
     /// </summary>
     [Fact]
     public async Task Interpretations_with_the_narrator_disabled_never_returns_ready_text()
@@ -188,6 +185,8 @@ public sealed class UiSchemaSectionGuardsTests
         Assert.DoesNotContain(section.Sections, entry => entry.Status == KundaliInterpretationStatuses.Ready);
 
         var json = JsonSerializer.Serialize(KundaliInterpretationsResponse.From(section), ApiJson);
-        Assert.Contains("\"sections\"", json, StringComparison.Ordinal);
+        // The Kundali page parses this with kundali-interpretations.ts (added in ui#193).
+        UiContractConformanceTests.AssertUiSchemaAccepts(
+            "kundali-interpretations.ts", "kundaliInterpretationsSchema", json, "interpretations-disabled");
     }
 }

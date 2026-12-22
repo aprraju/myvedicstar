@@ -1264,17 +1264,13 @@ public sealed record KundaliReportResponse(
     }
 }
 
-/// <summary>Where a generation failure happened and what happened, on the wire as the UI's
-/// `reportFailureSchema` parses it: `{ path, reason }` (strict - no other keys). `path` is the section id the
-/// failure is about (empty for a whole-report failure); `reason` is the closed `KundaliReportFailureCodes`
-/// code. `Detail` is diagnostic text that is never rendered to a user and is not published on the wire.
-/// <para>This was `{ section, code, detail }` until the KUN-17 guard (PR #356) caught the drift: the UI schema
-/// rejects unrecognised keys, so the old shape failed every parse with a populated `failures` array (the
-/// earlier guard passed only because its fixture had no failures).</para></summary>
-public sealed record KundaliReportFailureResponse(string Path, string Reason)
+/// <summary>Where a generation failure happened and what happened. `Code` is from the closed
+/// `KundaliReportFailureCodes` set so a client can translate it; `Detail` is diagnostic text that is never
+/// rendered to a user.</summary>
+public sealed record KundaliReportFailureResponse(string Section, string Code, string? Detail)
 {
     public static KundaliReportFailureResponse From(MyVedicStar.Kundali.Shared.KundaliReportFailure value) =>
-        new(value.Section, value.Code);
+        new(value.Section, value.Code, value.Detail);
 }
 
 /// <summary>KUN-16 remedies (api#128). Every item is bound to the finding it addresses, with that finding's status.
