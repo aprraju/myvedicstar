@@ -152,6 +152,14 @@ public interface IKundaliAshtakavargaRules
 
     /// <summary>Sarvashtakavarga: twelve sign totals derived from the bhinnas.</summary>
     IReadOnlyList<int> Sarva(IReadOnlyDictionary<string, int[]> bhinnaByPlanet);
+
+    /// <summary>Prastharashtakavarga for one planet: reference point to a 0/1 per sign. Null when the rule set does not
+    /// publish contributor rows, in which case the section simply omits them.</summary>
+    IReadOnlyDictionary<string, IReadOnlyList<int>>? Prastara(string planet,
+        IReadOnlyDictionary<string, int> signByReference) => null;
+
+    /// <summary>Sarva total below which a sign is weak, when the rule set states one; null otherwise.</summary>
+    int? SarvaStrongThreshold => null;
 }
 
 /// <summary>

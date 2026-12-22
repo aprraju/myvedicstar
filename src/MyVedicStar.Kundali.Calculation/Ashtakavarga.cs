@@ -27,6 +27,13 @@ public static class Ashtakavarga
     /// <summary>Identifies the exact table set used. Persisted with every result so a later table change is visible.</summary>
     public const string RulesVersion = "ashtakavarga-bphs-2";
 
+    /// <summary>
+    /// Sarvashtakavarga strength threshold: a sign with fewer bindus is weak. 28 is the classical mark (337 bindus over
+    /// twelve signs averages just over 28); B.V. Raman, "Ashtakavarga System of Prediction", treats signs above 28 as
+    /// favourable and those below as unfavourable.
+    /// </summary>
+    public const int SarvaStrongThreshold = 28;
+
     /// <summary>The seven planets that contribute bindus. The nodes do not, and the Sun and Moon are not scored.</summary>
     public static readonly IReadOnlyList<string> ScoredPlanets =
         ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
@@ -165,6 +172,38 @@ public static class Ashtakavarga
         }
 
         return bindus;
+    }
+
+    /// <summary>
+    /// Prastharashtakavarga for one scored planet: for each of the eight reference points, a 0/1 per sign (indexed from
+    /// Aries) marking whether that reference gives the planet a bindu there. The bhinna is exactly the column sum.
+    /// </summary>
+    /// <remarks>Built from the same table rows as <see cref="Bhinna"/>, so the two cannot disagree.</remarks>
+    public static IReadOnlyDictionary<string, int[]> Prastara(string planet,
+        IReadOnlyDictionary<string, int> signByReference)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(planet);
+        ArgumentNullException.ThrowIfNull(signByReference);
+
+        if (!Tables.TryGetValue(planet, out var table))
+            throw new ArgumentException($"'{planet}' is not a scored Ashtakavarga planet.", nameof(planet));
+
+        var rows = new Dictionary<string, int[]>(StringComparer.Ordinal);
+        foreach (var reference in References)
+        {
+            if (!signByReference.TryGetValue(reference, out var referenceSign))
+            {
+                throw new ArgumentException(
+                    $"Missing sign for reference point '{reference}'; cannot score {planet}.", nameof(signByReference));
+            }
+
+            var row = new int[12];
+            foreach (var house in table[reference])
+                row[((referenceSign + house - 1) % 12 + 12) % 12] = 1;
+            rows[reference] = row;
+        }
+
+        return rows;
     }
 
     /// <summary>

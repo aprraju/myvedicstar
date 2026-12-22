@@ -17,6 +17,13 @@ internal sealed class KundaliAshtakavargaRulesAdapter : IKundaliAshtakavargaRule
 
     public IReadOnlyList<int> Sarva(IReadOnlyDictionary<string, int[]> bhinnaByPlanet) =>
         Ashtakavarga.Sarva(bhinnaByPlanet);
+
+    public IReadOnlyDictionary<string, IReadOnlyList<int>> Prastara(string planet,
+        IReadOnlyDictionary<string, int> signByReference) =>
+        Ashtakavarga.Prastara(planet, signByReference)
+            .ToDictionary(pair => pair.Key, pair => (IReadOnlyList<int>)pair.Value, StringComparer.Ordinal);
+
+    public int? SarvaStrongThreshold => Ashtakavarga.SarvaStrongThreshold;
 }
 
 public static class KundaliAshtakavargaRulesRegistration
