@@ -7,11 +7,18 @@ namespace MyVedicStar.Kundali.Calculation;
 /// <remarks>
 /// <para><b>Scope limit, stated up front.</b> Only the <b>cyclical equal-partition</b> families are implemented: the
 /// divisional sign is obtained by taking the part index within the source sign and adding it to a starting sign
-/// determined by the source sign's element or mobility. This covers D1, D2, D3, D7, D9, D10, D12 and D30.</para>
+/// determined by the source sign's element or mobility. This covers D1, D2, D3, D7, D9, D10, D12, D30 and D60.</para>
 /// <para>Charts whose rule is not a cyclic shift - D16 (Kalamsa), D20 (Bhamsa), D24 (Siddhamsa), D27 (Bhamsa), D40
 /// (Khavedamsa), D45 (Akshavedamsa) - use a different construction with their own starting-sign rules. They are
 /// <b>not</b> implemented here, and the caller must report them as unsupported rather than falling back to a nearest
-/// approximation. D60 (Shashtiamsa) is listed as provisional for the same reason.</para>
+/// approximation.</para>
+/// <para><b>D60 (Shashtiamsa)</b> follows BPHS ch. 6, slokas 33-41 (R. Santhanam translation, vol. 1): "ignore the sign
+/// position of a planet and take the degrees etc. it traversed in that sign. Multiply that figure by 2 and divide the
+/// degrees by 12. Add 1 to the remainder which will indicate the sign" - counted from the sign the graha occupies. The
+/// part index is the whole number of half-degrees elapsed (0-59), and the D60 sign is that index modulo 12 counted on
+/// from the source sign. Santhanam's worked note: Venus at Capricorn 13 deg 25 min gives 26 parts, remainder 2, the
+/// 3rd sign from Capricorn: Pisces. The capability boundary still lists D60 as provisional: the rule is exact, but a
+/// half-degree cut is narrower than the position accuracy budget, so the chart is published as provisional.</para>
 /// <para>No claim is made that any mapping here matches a published ephemeris: these are the classical construction
 /// rules, tested as rules. Validating them against a computed chart is a separate task requiring a reference.</para>
 /// </remarks>
@@ -21,7 +28,7 @@ public static class DivisionalCharts
     private const double DegreesPerSign = 30.0;
 
     /// <summary>Divisions whose rule is a cyclic shift from the source sign and which this class implements.</summary>
-    public static readonly IReadOnlyList<int> ImplementedDivisions = [1, 2, 3, 7, 9, 10, 12, 30];
+    public static readonly IReadOnlyList<int> ImplementedDivisions = [1, 2, 3, 7, 9, 10, 12, 30, 60];
 
     /// <summary>True when the mapping rule for this division is implemented here.</summary>
     public static bool IsImplemented(int divisions) => ImplementedDivisions.Contains(divisions);
@@ -74,6 +81,9 @@ public static class DivisionalCharts
 
             // D30 (Trimsamsa): unequal parts by sign parity - five divisions in odd signs, five different ones in even.
             30 => TrimsamsaSign(sourceSign, withinSign),
+
+            // D60 (Shashtiamsa): sixty half-degree parts counted on from the sign itself, BPHS 6.33.
+            60 => (sourceSign + (part % 12)) % 12,
 
             _ => throw new ArgumentOutOfRangeException(nameof(divisions), divisions,
                 "This divisional chart's mapping rule is not implemented.")

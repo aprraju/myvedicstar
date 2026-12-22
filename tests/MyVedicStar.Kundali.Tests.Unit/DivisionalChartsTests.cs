@@ -82,7 +82,43 @@ public sealed class DivisionalChartsTests
         // real one.
         Assert.False(DivisionalCharts.IsImplemented(16));
         Assert.Throws<ArgumentOutOfRangeException>(() => DivisionalCharts.SignIn(16, 45.0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => DivisionalCharts.SignIn(60, 45.0));
+    }
+
+    [Fact]
+    public void D60_reproduces_the_BPHS_worked_example()
+    {
+        // BPHS 6.33-41, Santhanam's note: Venus at Capricorn 13 deg 25 min; 13 deg 25 min x 2 = 26 deg 50 min; 26 / 12
+        // leaves 2; add 1: the 3rd sign counted from Capricorn - Pisces.
+        Assert.Equal(11, DivisionalCharts.SignIn(60, 270.0 + 13.0 + (25.0 / 60.0)));
+    }
+
+    [Theory]
+    [InlineData(0.0, 0)]                 // first half-degree of Aries: Aries itself
+    [InlineData(0.49, 0)]
+    [InlineData(0.5, 1)]                 // second part: the next sign
+    [InlineData(5.75, 11)]               // part 11: the 12th from Aries
+    [InlineData(6.0, 0)]                 // part 12: the cycle restarts at the sign itself
+    [InlineData(29.99, 11)]              // part 59: 59 mod 12 = 11
+    [InlineData(30.0 + 15.2, 7)]         // Taurus 15.2: part 30, 30 mod 12 = 6 -> 7th from Taurus = Scorpio
+    [InlineData(330.0 + 22.6, 8)]        // Pisces 22.6: part 45, 45 mod 12 = 9 -> 10th from Pisces = Sagittarius
+    public void D60_counts_half_degree_parts_on_from_the_sign_itself(double longitude, int expected)
+    {
+        Assert.Equal(expected, DivisionalCharts.SignIn(60, longitude));
+    }
+
+    [Fact]
+    public void D60_parts_cycle_through_all_twelve_signs_five_times_per_sign()
+    {
+        // Sixty parts, twelve signs: each sign receives exactly five parts of every source sign. A rule that counted
+        // from a fixed sign, or reversed in even signs (only the deity NAMES reverse, BPHS 6.41), would break this.
+        for (var source = 0; source < 12; source++)
+        {
+            var counts = new int[12];
+            for (var part = 0; part < 60; part++)
+                counts[DivisionalCharts.SignIn(60, (source * 30.0) + (part * 0.5) + 0.25)]++;
+            Assert.All(counts, count => Assert.Equal(5, count));
+            Assert.Equal(source, DivisionalCharts.SignIn(60, (source * 30.0) + 0.25));
+        }
     }
 
     [Fact]
@@ -110,8 +146,12 @@ public sealed class DivisionalChartsTests
     public void The_implemented_division_list_matches_what_the_capability_report_calls_supported()
     {
         // Guards against the two lists drifting: a division advertised by the capabilities endpoint but not
-        // implemented here would 400 or throw, and one implemented but unadvertised would be unreachable.
-        var advertised = MyVedicStar.Kundali.Shared.KundaliCapabilities.SupportedDivisionalCharts;
+        // implemented here would 400 or throw, and one implemented but unadvertised would be unreachable. D60 is
+        // advertised in the PROVISIONAL list (ADR-0016 keeps it out of the definitive one), which is still advertised:
+        // the facade serves it, marked provisional.
+        var advertised = MyVedicStar.Kundali.Shared.KundaliCapabilities.SupportedDivisionalCharts
+            .Concat(MyVedicStar.Kundali.Shared.KundaliCapabilities.ProvisionalDivisionalCharts)
+            .ToArray();
 
         foreach (var divisions in DivisionalCharts.ImplementedDivisions)
             Assert.Contains(divisions, advertised);
