@@ -231,7 +231,9 @@ public sealed class ShadbalaPublishedExampleTests
             Assert.Equal(JainMasa[i], kala["Masa"]);
             Assert.Equal(JainVara[i], kala["Vara"]);
             Assert.Equal(JainHora[i], kala["Hora"]);
-            Assert.InRange(kala["Ayana"] * (Planets[i] == "Sun" ? 2 : 1), JainAyana[i] - 0.2, JainAyana[i] + 0.2);
+            // 0.3: the books' Kranti tables (see remarks). Since astronomy 1.24.0 the planets are of date rather than
+            // J2000 (13' earlier in 1981), which leaves Mars 0.204 virupa from the book.
+            Assert.InRange(kala["Ayana"] * (Planets[i] == "Sun" ? 2 : 1), JainAyana[i] - 0.3, JainAyana[i] + 0.3);
         }
 
         AssertComponent(chart, "Dig", JainDig, 0.15);

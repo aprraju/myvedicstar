@@ -3,7 +3,7 @@
   <ItemGroup>
     
     
-    <PackageReference Include="MyVedicStar.Astronomy.Configuration" Version="1.23.0" />
+    <PackageReference Include="MyVedicStar.Astronomy.Configuration" Version="1.24.0" />
     <ProjectReference Include="../MyVedicStar.Authorize.Business/MyVedicStar.Authorize.Business.csproj" />
     <ProjectReference Include="../MyVedicStar.Authorize.Data/MyVedicStar.Authorize.Data.csproj" />
     <ProjectReference Include="../MyVedicStar.Authorize.Integration/MyVedicStar.Authorize.Integration.csproj" />
