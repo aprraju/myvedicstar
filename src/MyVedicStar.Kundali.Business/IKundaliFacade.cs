@@ -46,6 +46,9 @@ public interface IKundaliFacade
     Task<KundaliChartsSection> GetChartsAsync(ClaimsPrincipal user, Guid profileId, int divisional,
         CancellationToken token);
 
+    /// <summary>Shodashvarga: all sixteen BPHS ch. 6 vargas from one engine run, each with its own precision.</summary>
+    Task<KundaliVargasSection> GetVargasAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token);
+
 
     /// <summary>KUN-08: planet placements plus the dignity/aspect rule capabilities. A placement is only returned when
     /// the engine produced a position for it; the rule list is independent of any chart.</summary>

@@ -78,9 +78,10 @@ public sealed class UiSchemaChartsTests
     }
 
     [Theory]
-    [InlineData(1, "D1")] [InlineData(2, "D2")] [InlineData(3, "D3")] [InlineData(7, "D7")]
-    [InlineData(9, "D9")] [InlineData(10, "D10")] [InlineData(12, "D12")] [InlineData(30, "D30")]
-    [InlineData(60, "D60")]
+    [InlineData(1, "D1")] [InlineData(2, "D2")] [InlineData(3, "D3")] [InlineData(4, "D4")] [InlineData(7, "D7")]
+    [InlineData(9, "D9")] [InlineData(10, "D10")] [InlineData(12, "D12")] [InlineData(16, "D16")]
+    [InlineData(20, "D20")] [InlineData(24, "D24")] [InlineData(27, "D27")] [InlineData(30, "D30")]
+    [InlineData(40, "D40")] [InlineData(45, "D45")] [InlineData(60, "D60")]
     public void Each_supported_division_maps_to_the_enum_string(int divisional, string expected)
     {
         Assert.Equal(expected, KundaliChartsSectionResponse.DivisionalName(divisional));
@@ -89,12 +90,66 @@ public sealed class UiSchemaChartsTests
     [Theory]
     [InlineData(4)] [InlineData(16)] [InlineData(20)] [InlineData(24)] [InlineData(27)]
     [InlineData(40)] [InlineData(45)]
-    public async Task A_division_the_UI_enum_cannot_name_is_refused_at_the_facade_not_served(int divisional)
+    public async Task A_higher_varga_is_served_placed_and_parses(int divisional)
     {
-        // These are engine-SUPPORTED divisions the UI schema cannot name. Before api#323's fix the facade accepted
-        // them and the serialiser threw InvalidOperationException -> 500 on a division the capabilities endpoint
-        // advertises. The refusal must be the facade's existing ValidationException (a 400), and it must happen
-        // BEFORE a response record is built.
+        // These were refused (api#323) while the engine had no rule and the UI enum no name for them. Both now exist,
+        // so the chart is placed by its BPHS ch. 6 rule and parses with the real UI schema.
+        engine.Calculate(Arg.Any<KundaliEngineInput>()).Returns(new KundaliEngineResult(293.7857, 327.8196, 9, 10,
+            null, null, null, Array.Empty<KundaliEngineGap>(), SiderealAscendantLongitude: 101.25));
+
+        var section = await facade.GetChartsAsync(user, profileId, divisional, Token);
+        var json = JsonSerializer.Serialize(KundaliChartsSectionResponse.From(section), ApiJson);
+
+        UiContractConformanceTests.AssertUiSchemaAccepts(
+            "kundali-charts.ts", "divisionalChartResponseSchema", json, $"charts-d{divisional}");
+        Assert.Equal("validated", section.Precision.Status);
+        Assert.Equal(2, section.Houses.Sum(house => house.Placements.Count));
+        Assert.NotNull(section.AscendantSign);
+    }
+
+    [Fact]
+    public async Task The_vargas_section_returns_all_sixteen_in_order_and_parses()
+    {
+        engine.Calculate(Arg.Any<KundaliEngineInput>()).Returns(new KundaliEngineResult(293.7857, 327.8196, 9, 10,
+            null, null, null, Array.Empty<KundaliEngineGap>(), SiderealAscendantLongitude: 101.25));
+
+        var section = await facade.GetVargasAsync(user, profileId, Token);
+        var json = JsonSerializer.Serialize(KundaliVargasResponse.From(section), ApiJson);
+
+        UiContractConformanceTests.AssertUiSchemaAccepts("kundali-vargas.ts", "kundaliVargasSchema", json, "vargas");
+        Assert.Equal([1, 2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60],
+            section.Vargas.Select(varga => varga.Divisional));
+
+        // D60 keeps its provisional flag and has no Lagna (ADR-0016); every other varga is definitive with one.
+        var d60 = section.Vargas.Single(varga => varga.Divisional == 60);
+        Assert.Equal("provisional", d60.Precision.Status);
+        Assert.Null(d60.AscendantSign);
+        Assert.All(section.Vargas.Where(varga => varga.Divisional != 60), varga =>
+        {
+            Assert.Equal("validated", varga.Precision.Status);
+            Assert.NotNull(varga.AscendantSign);
+        });
+    }
+
+    [Fact]
+    public async Task Each_varga_in_the_set_equals_the_single_chart_endpoint()
+    {
+        engine.Calculate(Arg.Any<KundaliEngineInput>()).Returns(new KundaliEngineResult(293.7857, 327.8196, 9, 10,
+            null, null, null, Array.Empty<KundaliEngineGap>(), SiderealAscendantLongitude: 101.25));
+
+        var set = await facade.GetVargasAsync(user, profileId, Token);
+        foreach (var varga in set.Vargas)
+        {
+            var single = await facade.GetChartsAsync(user, profileId, varga.Divisional, Token);
+            Assert.Equal(JsonSerializer.Serialize(KundaliChartsSectionResponse.From(single), ApiJson),
+                JsonSerializer.Serialize(KundaliChartsSectionResponse.From(varga), ApiJson));
+        }
+    }
+
+    [Theory]
+    [InlineData(5)] [InlineData(8)] [InlineData(11)]
+    public async Task A_division_outside_the_Shodashvarga_is_refused_at_the_facade(int divisional)
+    {
         await Assert.ThrowsAsync<ValidationException>(
             () => facade.GetChartsAsync(user, profileId, divisional, Token));
     }
@@ -105,7 +160,7 @@ public sealed class UiSchemaChartsTests
         // Defence in depth: even bypassing the facade, the serialiser refuses rather than publishing a chart labelled
         // with a neighbour's division. This is the second line; the guard above is the reachable one.
         var ex = Assert.Throws<InvalidOperationException>(
-            () => KundaliChartsSectionResponse.DivisionalName(16));
-        Assert.Contains("16", ex.Message);
+            () => KundaliChartsSectionResponse.DivisionalName(8));
+        Assert.Contains("8", ex.Message);
     }
 }

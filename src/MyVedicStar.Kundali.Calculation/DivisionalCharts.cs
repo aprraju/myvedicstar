@@ -5,13 +5,21 @@ namespace MyVedicStar.Kundali.Calculation;
 /// higher-division chart.
 /// </summary>
 /// <remarks>
-/// <para><b>Scope limit, stated up front.</b> Only the <b>cyclical equal-partition</b> families are implemented: the
-/// divisional sign is obtained by taking the part index within the source sign and adding it to a starting sign
-/// determined by the source sign's element or mobility. This covers D1, D2, D3, D7, D9, D10, D12, D30 and D60.</para>
-/// <para>Charts whose rule is not a cyclic shift - D16 (Kalamsa), D20 (Bhamsa), D24 (Siddhamsa), D27 (Bhamsa), D40
-/// (Khavedamsa), D45 (Akshavedamsa) - use a different construction with their own starting-sign rules. They are
-/// <b>not</b> implemented here, and the caller must report them as unsupported rather than falling back to a nearest
-/// approximation.</para>
+/// <para><b>Scope: the sixteen vargas of BPHS ch. 6 (Shodashavarga).</b> Every chart is an equal partition of the sign
+/// (D30 excepted, whose parts are unequal) and the divisional sign is the part index counted on from a starting sign
+/// fixed by the source sign's parity, mobility or element. The starting-sign rules are BPHS ch. 6 as translated by
+/// R. Santhanam (Ranjan Publications, vol. 1), the varga-construction slokas that precede the Shashtiamsa:</para>
+/// <list type="bullet">
+/// <item>D4 Chaturthamsa: the sign itself, then the 4th, 7th and 10th from it.</item>
+/// <item>D16 Shodasamsa: from Aries for a movable sign, Leo for a fixed sign, Sagittarius for a dual sign.</item>
+/// <item>D20 Vimsamsa: from Aries for a movable sign, Sagittarius for a fixed sign, Leo for a dual sign.</item>
+/// <item>D24 Chaturvimsamsa: from Leo for an odd sign, Cancer for an even sign.</item>
+/// <item>D27 Saptavimsamsa / Bhamsa: from Aries, Cancer, Libra and Capricorn for fiery, earthy, airy and
+/// watery signs.</item>
+/// <item>D40 Khavedamsa: from Aries for an odd sign, Libra for an even sign.</item>
+/// <item>D45 Akshavedamsa: from Aries for a movable sign, Leo for a fixed sign, Sagittarius for a dual
+/// sign.</item>
+/// </list>
 /// <para><b>D60 (Shashtiamsa)</b> follows BPHS ch. 6, slokas 33-41 (R. Santhanam translation, vol. 1): "ignore the sign
 /// position of a planet and take the degrees etc. it traversed in that sign. Multiply that figure by 2 and divide the
 /// degrees by 12. Add 1 to the remainder which will indicate the sign" - counted from the sign the graha occupies. The
@@ -27,8 +35,8 @@ public static class DivisionalCharts
     /// <summary>Degrees per sign.</summary>
     private const double DegreesPerSign = 30.0;
 
-    /// <summary>Divisions whose rule is a cyclic shift from the source sign and which this class implements.</summary>
-    public static readonly IReadOnlyList<int> ImplementedDivisions = [1, 2, 3, 7, 9, 10, 12, 30, 60];
+    /// <summary>The sixteen vargas of BPHS ch. 6, every one of which this class implements.</summary>
+    public static readonly IReadOnlyList<int> ImplementedDivisions = [1, 2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60];
 
     /// <summary>True when the mapping rule for this division is implemented here.</summary>
     public static bool IsImplemented(int divisions) => ImplementedDivisions.Contains(divisions);
@@ -67,6 +75,9 @@ public static class DivisionalCharts
             // D3 (Drekkana): three parts, counted from the sign itself, the 5th and the 9th.
             3 => (sourceSign + (part * 4)) % 12,
 
+            // D4 (Chaturthamsa): the sign itself, then the 4th, 7th and 10th from it (BPHS ch. 6).
+            4 => (sourceSign + (part * 3)) % 12,
+
             // D7 (Saptamsa): counted from the sign itself for odd signs, from the 7th for even.
             7 => (sourceSign + (IsOddSign(sourceSign) ? part : part + 6)) % 12,
 
@@ -78,6 +89,25 @@ public static class DivisionalCharts
 
             // D12 (Dwadasamsa): twelve parts counted from the sign itself.
             12 => (sourceSign + part) % 12,
+
+            // D16 (Shodasamsa): from Aries / Leo / Sagittarius for movable / fixed / dual signs (BPHS ch. 6).
+            16 => (ByMobility(sourceSign, 0, 4, 8) + part) % 12,
+
+            // D20 (Vimsamsa): from Aries / Sagittarius / Leo for movable / fixed / dual signs (BPHS ch. 6).
+            20 => (ByMobility(sourceSign, 0, 8, 4) + part) % 12,
+
+            // D24 (Chaturvimsamsa): from Leo for odd signs, Cancer for even signs (BPHS ch. 6).
+            24 => ((IsOddSign(sourceSign) ? 4 : 3) + part) % 12,
+
+            // D27 (Saptavimsamsa): from Aries / Cancer / Libra / Capricorn for fiery / earthy / airy / watery signs
+            // (BPHS ch. 6). The element cycles every four signs from Aries, so the start is 3 x (sign mod 4).
+            27 => ((3 * (sourceSign % 4)) + part) % 12,
+
+            // D40 (Khavedamsa): from Aries for odd signs, Libra for even signs (BPHS ch. 6).
+            40 => ((IsOddSign(sourceSign) ? 0 : 6) + part) % 12,
+
+            // D45 (Akshavedamsa): from Aries / Leo / Sagittarius for movable / fixed / dual signs (BPHS ch. 6).
+            45 => (ByMobility(sourceSign, 0, 4, 8) + part) % 12,
 
             // D30 (Trimsamsa): unequal parts by sign parity - five divisions in odd signs, five different ones in even.
             30 => TrimsamsaSign(sourceSign, withinSign),
@@ -107,6 +137,14 @@ public static class DivisionalCharts
         0 => 0,   // movable: from the sign itself
         1 => 8,   // fixed: from the 9th
         _ => 4    // dual: from the 5th
+    };
+
+    /// <summary>The starting sign for a movable, fixed or dual source sign.</summary>
+    private static int ByMobility(int signIndex, int movable, int @fixed, int dual) => (signIndex % 3) switch
+    {
+        0 => movable,
+        1 => @fixed,
+        _ => dual
     };
 
     private static int HoraSign(int sourceSign, int part) =>
