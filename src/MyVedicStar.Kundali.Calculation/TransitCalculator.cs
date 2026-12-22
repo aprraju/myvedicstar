@@ -120,6 +120,20 @@ public sealed class TransitCalculator(IGrahaPositionsProvider grahas, IAyanamsa 
     public int TransitSign(string graha, Instant instant) => SignIndex(SiderealLongitude(graha, instant));
 
     /// <summary>
+    /// Every graha's sidereal position at an instant, in one provider call: longitude and motion, or the provider's
+    /// reason when it withheld either. For the gochar table, where all nine bodies are read at once.
+    /// </summary>
+    public IReadOnlyList<(string Graha, double? Longitude, bool? IsRetrograde, string? Reason)> AllPositions(
+        Instant instant)
+    {
+        var julianDayUt = JulianDay.FromInstant(instant);
+        return grahas.GetSiderealPositions(julianDayUt, ayanamsa.GetDegrees(julianDayUt))
+            .Select(entry => (entry.Graha.ToString(), entry.SiderealLongitude, entry.Retrograde,
+                entry.SiderealLongitude is null || entry.Retrograde is null ? $"{entry.Status}: {entry.Reason}" : null))
+            .ToArray();
+    }
+
+    /// <summary>
     /// The slow graha's sidereal longitude and retrograde state at an instant, under the calculator's own ayanamsa.
     /// Exposed as a pair because both come from the same position and a caller that had one but not the other would
     /// have to recompute - or, worse, infer retrograde from a sign change, which is a different property.
