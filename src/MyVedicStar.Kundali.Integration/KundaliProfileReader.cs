@@ -74,6 +74,7 @@ public static class KundaliIntegrationRegistration
         services.TryAddScoped<IKundaliResultCache, KundaliResultCacheAdapter>();
         services.AddKundaliShadbalaRules();
         services.AddKundaliYogaRules();
+        services.AddKundaliKpRules();
         return services;
     }
 }
