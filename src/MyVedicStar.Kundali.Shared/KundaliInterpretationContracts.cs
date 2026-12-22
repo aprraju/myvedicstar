@@ -163,6 +163,10 @@ public sealed record KundaliVarshaphalSection(bool Available, string Reason, Kun
 /// <param name="AyanamsaDegrees">The ayanamsa at the return, in degrees.</param>
 /// <param name="Grahas">Grahas whose longitude at the return the engine published.</param>
 /// <param name="Withheld">Annual values the engine withheld, each with its reason.</param>
+/// <param name="AnnualAscendantSiderealLongitude">The sidereal ascendant at the return for the birth place, when the
+/// engine published it; otherwise <see cref="Withheld"/> names it.</param>
+/// <param name="MunthaSign">The Muntha sign (natal ascendant sign advanced one sign per completed year), when the natal
+/// ascendant is published; otherwise <see cref="Withheld"/> names it.</param>
 public sealed record KundaliAnnualChart(
     int Year,
     int CompletedYears,
@@ -172,7 +176,9 @@ public sealed record KundaliAnnualChart(
     string Ayanamsa,
     double AyanamsaDegrees,
     IReadOnlyList<KundaliAnnualGraha> Grahas,
-    IReadOnlyList<KundaliUnsupportedField> Withheld);
+    IReadOnlyList<KundaliUnsupportedField> Withheld,
+    double? AnnualAscendantSiderealLongitude = null,
+    string? MunthaSign = null);
 
 /// <summary>One graha at the solar return.</summary>
 public sealed record KundaliAnnualGraha(string Graha, double SiderealLongitude, string Sign);

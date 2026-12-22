@@ -17,5 +17,7 @@
        must travel with the publish output; it is read by PlanetaryReferences.Load at composition time. -->
   <ItemGroup>
     <Content Include="../../astronomy/planetary-references.json" Link="astronomy/planetary-references.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The independent ascendant references (AscendantReferenceSet). Same deployment rule as the planetary set. -->
+    <Content Include="../../astronomy/ascendant-references.json" Link="astronomy/ascendant-references.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

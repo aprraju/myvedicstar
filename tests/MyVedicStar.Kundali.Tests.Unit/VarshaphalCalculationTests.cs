@@ -76,18 +76,21 @@ public sealed class VarshaphalCalculationTests
     }
 
     [Fact]
-    public void Ascendant_muntha_and_year_lord_are_withheld_with_the_natal_ascendant_reason()
+    public void Without_ascendant_references_the_ascendant_and_muntha_are_withheld_with_the_natal_ascendant_reason()
     {
         var engine = new KundaliEngine(new LinearSun(), new FixedAyanamsa(0));
 
         var chart = engine.CalculateAnnualChart(Birth, 2026);
 
-        foreach (var path in new[]
-                 {
-                     KundaliAnnualChartPaths.Ascendant, KundaliAnnualChartPaths.Muntha, KundaliAnnualChartPaths.YearLord
-                 })
+        foreach (var path in new[] { KundaliAnnualChartPaths.Ascendant, KundaliAnnualChartPaths.Muntha })
             Assert.Contains(chart.Gaps, gap => gap.Path == path
                 && gap.Reason == KundaliCalculationReasons.UnvalidatedReference);
+        Assert.Null(chart.AnnualAscendantSiderealLongitude);
+        Assert.Null(chart.MunthaSign);
+
+        // The lord of the year is not "unproven" - its Tajika selection rule is not built at all, and says so.
+        Assert.Contains(chart.Gaps, gap => gap.Path == KundaliAnnualChartPaths.YearLord
+            && gap.Reason == KundaliCalculationReasons.NotImplemented);
     }
 
     [Fact]

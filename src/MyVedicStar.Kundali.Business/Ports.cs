@@ -209,7 +209,9 @@ public sealed record KundaliEngineAnnualChart(
     double? NatalSunSiderealLongitude,
     double? AyanamsaDegrees,
     IReadOnlyList<KundaliEngineGrahaPosition>? GrahaPositions,
-    IReadOnlyList<KundaliEngineGap> Gaps);
+    IReadOnlyList<KundaliEngineGap> Gaps,
+    double? AnnualAscendantSiderealLongitude = null,
+    int? MunthaSign = null);
 
 /// <summary>
 /// Account-scoped cache for Kundali results (KUN-21). An optimisation only: the persisted result is the source of
@@ -311,7 +313,8 @@ public sealed record KundaliEngineResult(
     IReadOnlyList<KundaliEngineYoginiPeriod>? YoginiPeriods,
     IReadOnlyList<KundaliEngineCharaPeriod>? CharaSignPeriods,
     IReadOnlyList<KundaliEngineGap> Gaps,
-    IReadOnlyList<KundaliEngineGrahaPosition>? GrahaPositions = null);
+    IReadOnlyList<KundaliEngineGrahaPosition>? GrahaPositions = null,
+    double? SiderealAscendantLongitude = null);
 
 /// <summary>One Vimshottari mahadasha period, both ends in UTC. Rendering locally belongs to the caller.</summary>
 public sealed record KundaliEngineDasha(string Lord, DateTimeOffset StartUtc, DateTimeOffset EndUtc,

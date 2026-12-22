@@ -1,0 +1,114 @@
+[
+  {
+    "julianDayUt": 2451545.0,
+    "latitudeDegrees": 28.6,
+    "longitudeDegrees": 77.2,
+    "tropicalAscendantDegrees": 100.1764229444,
+    "toleranceArcseconds": 1.0,
+    "source": "Swiss Ephemeris 3.02.00 (Astrodienst AG), swetest as served by Astrodienst at https://www.astro.com/cgi/swetest.cgi?arg=-b1.1.2000+-ut12.00+-p0+-house77.2,28.6,W+-fPL - 'Ascendant 100°10'35.1226\"' (tropical, ecliptic of date, geocentric; retrieved 2026-12-22). The page prints the Julian Day UT used, which is the instant recorded here. The 1 arcsecond budget is the project's planetary parity budget; the published value is quoted to 0.0001 arcsecond."
+  },
+  {
+    "julianDayUt": 2432412.25,
+    "latitudeDegrees": 28.6333,
+    "longitudeDegrees": 77.2167,
+    "tropicalAscendantDegrees": 52.3881982778,
+    "toleranceArcseconds": 1.0,
+    "source": "Swiss Ephemeris 3.02.00 (Astrodienst AG), swetest as served by Astrodienst at https://www.astro.com/cgi/swetest.cgi?arg=-b14.8.1947+-ut18.30+-p0+-house77.2167,28.6333,W+-fPL - 'Ascendant 52°23'17.5138\"' (tropical, ecliptic of date, geocentric; retrieved 2026-12-22). The page prints the Julian Day UT used, which is the instant recorded here. The 1 arcsecond budget is the project's planetary parity budget; the published value is quoted to 0.0001 arcsecond."
+  },
+  {
+    "julianDayUt": 2446237.625,
+    "latitudeDegrees": 19.076,
+    "longitudeDegrees": 72.8777,
+    "tropicalAscendantDegrees": 121.996599,
+    "toleranceArcseconds": 1.0,
+    "source": "Swiss Ephemeris 3.02.00 (Astrodienst AG), swetest as served by Astrodienst at https://www.astro.com/cgi/swetest.cgi?arg=-b21.6.1985+-ut3.15+-p0+-house72.8777,19.076,W+-fPL - 'Ascendant 121°59'47.7564\"' (tropical, ecliptic of date, geocentric; retrieved 2026-12-22). The page prints the Julian Day UT used, which is the instant recorded here. The 1 arcsecond budget is the project's planetary parity budget; the published value is quoted to 0.0001 arcsecond."
+  },
+  {
+    "julianDayUt": 2442696.416666667,
+    "latitudeDegrees": 40.7128,
+    "longitudeDegrees": -74.006,
+    "tropicalAscendantDegrees": 8.4534374444,
+    "toleranceArcseconds": 1.0,
+    "source": "Swiss Ephemeris 3.02.00 (Astrodienst AG), swetest as served by Astrodienst at https://www.astro.com/cgi/swetest.cgi?arg=-b10.10.1975+-ut22.40+-p0+-house-74.006,40.7128,W+-fPL - 'Ascendant 8°27'12.3748\"' (tropical, ecliptic of date, geocentric; retrieved 2026-12-22). The page prints the Julian Day UT used, which is the instant recorded here. The 1 arcsecond budget is the project's planetary parity budget; the published value is quoted to 0.0001 arcsecond."
+  },
+  {
+    "julianDayUt": 2437726.75,
+    "latitudeDegrees": -33.8688,
+    "longitudeDegrees": 151.2093,
+    "tropicalAscendantDegrees": 114.7430226667,
+    "toleranceArcseconds": 1.0,
+    "source": "Swiss Ephemeris 3.02.00 (Astrodienst AG), swetest as served by Astrodienst at https://www.astro.com/cgi/swetest.cgi?arg=-b3.3.1962+-ut6.05+-p0+-house151.2093,-33.8688,W+-fPL - 'Ascendant 114°44'34.8816\"' (tropical, ecliptic of date, geocentric; retrieved 2026-12-22). The page prints the Julian Day UT used, which is the instant recorded here. The 1 arcsecond budget is the project's planetary parity budget; the published value is quoted to 0.0001 arcsecond."
+  },
+  {
+    "julianDayUt": 2460370.083333333,
+    "latitudeDegrees": 51.5072,
+    "longitudeDegrees": -0.1276,
+    "tropicalAscendantDegrees": 122.9162748333,
+    "toleranceArcseconds": 1.0,
+    "source": "Swiss Ephemeris 3.02.00 (Astrodienst AG), swetest as served by Astrodienst at https://www.astro.com/cgi/swetest.cgi?arg=-b29.2.2024+-ut14.20+-p0+-house-0.1276,51.5072,W+-fPL - 'Ascendant 122°54'58.5894\"' (tropical, ecliptic of date, geocentric; retrieved 2026-12-22). The page prints the Julian Day UT used, which is the instant recorded here. The 1 arcsecond budget is the project's planetary parity budget; the published value is quoted to 0.0001 arcsecond."
+  },
+  {
+    "julianDayUt": 2419030.875,
+    "latitudeDegrees": 13.0827,
+    "longitudeDegrees": 80.2707,
+    "tropicalAscendantDegrees": 44.6112728056,
+    "toleranceArcseconds": 1.0,
+    "source": "Swiss Ephemeris 3.02.00 (Astrodienst AG), swetest as served by Astrodienst at https://www.astro.com/cgi/swetest.cgi?arg=-b25.12.1910+-ut9.00+-p0+-house80.2707,13.0827,W+-fPL - 'Ascendant 44°36'40.5821\"' (tropical, ecliptic of date, geocentric; retrieved 2026-12-22). The page prints the Julian Day UT used, which is the instant recorded here. The 1 arcsecond budget is the project's planetary parity budget; the published value is quoted to 0.0001 arcsecond."
+  },
+  {
+    "julianDayUt": 2464516.333333333,
+    "latitudeDegrees": 59.9139,
+    "longitudeDegrees": 10.7522,
+    "tropicalAscendantDegrees": 277.976061,
+    "toleranceArcseconds": 1.0,
+    "source": "Swiss Ephemeris 3.02.00 (Astrodienst AG), swetest as served by Astrodienst at https://www.astro.com/cgi/swetest.cgi?arg=-b7.7.2035+-ut20.45+-p0+-house10.7522,59.9139,W+-fPL - 'Ascendant 277°58'33.8196\"' (tropical, ecliptic of date, geocentric; retrieved 2026-12-22). The page prints the Julian Day UT used, which is the instant recorded here. The 1 arcsecond budget is the project's planetary parity budget; the published value is quoted to 0.0001 arcsecond."
+  },
+  {
+    "julianDayUt": 2451299.5,
+    "latitudeDegrees": -23.55,
+    "longitudeDegrees": -46.6333,
+    "tropicalAscendantDegrees": 272.5018350278,
+    "toleranceArcseconds": 1.0,
+    "source": "Swiss Ephemeris 3.02.00 (Astrodienst AG), swetest as served by Astrodienst at https://www.astro.com/cgi/swetest.cgi?arg=-b1.5.1999+-ut0.00+-p0+-house-46.6333,-23.55,W+-fPL - 'Ascendant 272°30'6.6061\"' (tropical, ecliptic of date, geocentric; retrieved 2026-12-22). The page prints the Julian Day UT used, which is the instant recorded here. The 1 arcsecond budget is the project's planetary parity budget; the published value is quoted to 0.0001 arcsecond."
+  },
+  {
+    "julianDayUt": 2455512.958333333,
+    "latitudeDegrees": 22.5726,
+    "longitudeDegrees": 88.3639,
+    "tropicalAscendantDegrees": 44.1851081111,
+    "toleranceArcseconds": 1.0,
+    "source": "Swiss Ephemeris 3.02.00 (Astrodienst AG), swetest as served by Astrodienst at https://www.astro.com/cgi/swetest.cgi?arg=-b12.11.2010+-ut11.11+-p0+-house88.3639,22.5726,W+-fPL - 'Ascendant 44°11'6.3892\"' (tropical, ecliptic of date, geocentric; retrieved 2026-12-22). The page prints the Julian Day UT used, which is the instant recorded here. The 1 arcsecond budget is the project's planetary parity budget; the published value is quoted to 0.0001 arcsecond."
+  },
+  {
+    "julianDayUt": 2457191.458333333,
+    "latitudeDegrees": 64.1466,
+    "longitudeDegrees": -21.9426,
+    "tropicalAscendantDegrees": 258.8938885556,
+    "toleranceArcseconds": 1.0,
+    "source": "Swiss Ephemeris 3.02.00 (Astrodienst AG), swetest as served by Astrodienst at https://www.astro.com/cgi/swetest.cgi?arg=-b17.6.2015+-ut23+-p0+-house-21.9426,64.1466,W+-fPL - 'Ascendant 258°53'37.9988\"' (tropical, ecliptic of date, geocentric; retrieved 2026-12-22). The page prints the Julian Day UT used, which is the instant recorded here. The 1 arcsecond budget is the project's planetary parity budget; the published value is quoted to 0.0001 arcsecond."
+  },
+  {
+    "julianDayUt": 2435360.166666667,
+    "latitudeDegrees": -54.8019,
+    "longitudeDegrees": -68.303,
+    "tropicalAscendantDegrees": 284.6247068056,
+    "toleranceArcseconds": 1.0,
+    "source": "Swiss Ephemeris 3.02.00 (Astrodienst AG), swetest as served by Astrodienst at https://www.astro.com/cgi/swetest.cgi?arg=-b9.9.1955+-ut16+-p0+-house-68.303,-54.8019,W+-fPL - 'Ascendant 284°37'28.9445\"' (tropical, ecliptic of date, geocentric; retrieved 2026-12-22). The page prints the Julian Day UT used, which is the instant recorded here. The 1 arcsecond budget is the project's planetary parity budget; the published value is quoted to 0.0001 arcsecond."
+  },
+  {
+    "julianDayUt": 2469807.458333333,
+    "latitudeDegrees": 21.3069,
+    "longitudeDegrees": -157.8583,
+    "tropicalAscendantDegrees": 23.2369226389,
+    "toleranceArcseconds": 1.0,
+    "source": "Swiss Ephemeris 3.02.00 (Astrodienst AG), swetest as served by Astrodienst at https://www.astro.com/cgi/swetest.cgi?arg=-b31.12.2049+-ut23+-p0+-house-157.8583,21.3069,W+-fPL - 'Ascendant 23°14'12.9215\"' (tropical, ecliptic of date, geocentric; retrieved 2026-12-22). The page prints the Julian Day UT used, which is the instant recorded here. The 1 arcsecond budget is the project's planetary parity budget; the published value is quoted to 0.0001 arcsecond."
+  },
+  {
+    "julianDayUt": 2403972.583333333,
+    "latitudeDegrees": 21.64,
+    "longitudeDegrees": 69.6,
+    "tropicalAscendantDegrees": 198.9339619722,
+    "toleranceArcseconds": 1.0,
+    "source": "Swiss Ephemeris 3.02.00 (Astrodienst AG), swetest as served by Astrodienst at https://www.astro.com/cgi/swetest.cgi?arg=-b2.10.1869+-ut2+-p0+-house69.6,21.64,W+-fPL - 'Ascendant 198°56'2.2631\"' (tropical, ecliptic of date, geocentric; retrieved 2026-12-22). The page prints the Julian Day UT used, which is the instant recorded here. The 1 arcsecond budget is the project's planetary parity budget; the published value is quoted to 0.0001 arcsecond."
+  }
+]
