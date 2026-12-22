@@ -11,21 +11,16 @@ namespace MyVedicStar.Kundali.Calculation;
 /// varna; the koota classes of Muhurta Chintamani, Vivaha 23, with the half-sign rule, for vashya).</item>
 /// <item><b>Yoni, Gana, Nadi</b>: the nakshatra tables the Ashtakoota section scores with (one table, never two).</item>
 /// <item><b>Nakshatra lord</b>: the Vimshottari order (BPHS 46), Ketu from Ashwini.</item>
+/// <item><b>Paya, Yunja, name syllable</b>: <see cref="AvakhadaTables"/>; <b>favourable points</b>:
+/// <see cref="FavourablePoints"/>; <b>Ghatak</b>: <see cref="GhatakChakra"/>. Printed almanacs disagree on these, so
+/// each is read by one stated convention whose code travels with the value; sources and the variants not chosen are in
+/// <c>docs/kundali/avakhada-tables.md</c>.</item>
 /// </list>
-/// <para><b>Withheld, not guessed.</b> Paya, Yunja and the name syllable (Namakshar) have competing tables in the
-/// literature and no source checked in here; they are reported as unavailable with
-/// <see cref="NoCitedSource"/> rather than filled from one of them.</para>
 /// </remarks>
 public static class Avakhada
 {
     /// <summary>Identifies these tables. A table edit is a version bump.</summary>
-    public const string RulesVersion = "avakhada-bphs-2";
-
-    /// <summary>Reason code for an attribute this module has no cited table for.</summary>
-    public const string NoCitedSource = "no-cited-source";
-
-    /// <summary>The attributes reported as unavailable, in presentation order.</summary>
-    public static readonly IReadOnlyList<string> WithheldAttributes = ["paya", "yunja", "namakshar"];
+    public const string RulesVersion = "avakhada-bphs-3";
 
     private const double NakshatraSpan = 360.0 / 27.0;
     private const double PadaSpan = NakshatraSpan / 4.0;
@@ -50,6 +45,7 @@ public static class Avakhada
 
     /// <summary>The computed Avakhada attributes.</summary>
     /// <param name="LagnaSign">Zero-based ascendant sign, null when the ascendant is withheld.</param>
+    /// <param name="Paya">Paya by the Moon's house from the Lagna; null when the ascendant is withheld.</param>
     public sealed record Result(
         string Varna,
         string Vashya,
@@ -63,7 +59,13 @@ public static class Avakhada
         int? LagnaSign,
         string? LagnaLord,
         int SunSignSidereal,
-        int SunSignTropical);
+        int SunSignTropical,
+        string? Paya,
+        string PayaByNakshatra,
+        string Yunja,
+        AvakhadaTables.Syllable Namakshar,
+        FavourablePoints.Points Favourable,
+        GhatakChakra.Row Ghatak);
 
     /// <summary>Computes the table from the sidereal Moon, the Sun (both frames) and the ascendant when published.</summary>
     public static Result Compute(double moonSidereal, double sunSidereal, double sunTropical, double? ascendantSidereal)
@@ -86,7 +88,13 @@ public static class Avakhada
             lagna,
             lagna is { } sign ? PlanetaryDignity.SignRuler(sign) : null,
             KundaliEngine.SignOf(sunSidereal),
-            KundaliEngine.SignOf(sunTropical));
+            KundaliEngine.SignOf(sunTropical),
+            lagna is { } house ? AvakhadaTables.PayaOfHouse(AvakhadaTables.MoonHouse(moonSign, house)) : null,
+            AvakhadaTables.PayaOfNakshatra(nakshatra.Number),
+            AvakhadaTables.YunjaOf(nakshatra.Number),
+            AvakhadaTables.NamaksharOf(nakshatra.Number, nakshatra.Pada),
+            FavourablePoints.ForMoonSign(moonSign),
+            GhatakChakra.For(moonSign));
     }
 
     /// <summary>The nakshatra, pada and lord of a sidereal longitude.</summary>

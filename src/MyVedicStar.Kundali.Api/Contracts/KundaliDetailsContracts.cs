@@ -77,8 +77,8 @@ public sealed record KundaliAstronomicalDataResponse(
         value.AyanamsaDegrees, value.JulianDayUt, value.TrueObliquityDegrees, value.LocalSiderealTimeDegrees);
 }
 
-/// <summary>The Avakhada chakra. Null without the Moon; attributes with no cited table (paya, yunja, namakshar) and
-/// the favourable points and Ghatak tables are named in <c>unsupported</c> with <c>no-cited-source</c>.</summary>
+/// <summary>The Avakhada chakra with Paya, Yunja, the name syllable, favourable points and the Ghatak table. Null
+/// without the Moon. Each table-dependent value carries the <c>convention</c> it was read by.</summary>
 public sealed record KundaliAvakhadaResponse(
     string RulesVersion,
     KundaliAvakhadaTableResponse? Avakhada,
@@ -89,7 +89,8 @@ public sealed record KundaliAvakhadaResponse(
         value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray());
 }
 
-/// <summary>The Avakhada attributes. <c>lagna</c>/<c>lagnaLord</c> are null when the ascendant is withheld.</summary>
+/// <summary>The Avakhada attributes. <c>lagna</c>/<c>lagnaLord</c>/<c>paya</c> are null when the ascendant is
+/// withheld (and named in <c>unsupported</c>).</summary>
 public sealed record KundaliAvakhadaTableResponse(
     string Varna,
     string Vashya,
@@ -105,12 +106,54 @@ public sealed record KundaliAvakhadaTableResponse(
     string? Lagna,
     string? LagnaLord,
     string SunSignSidereal,
-    string SunSignTropical)
+    string SunSignTropical,
+    KundaliAvakhadaClassResponse? Paya,
+    KundaliAvakhadaClassResponse PayaByNakshatra,
+    KundaliAvakhadaClassResponse Yunja,
+    KundaliNamaksharResponse Namakshar,
+    KundaliFavourablePointsResponse FavourablePoints,
+    KundaliGhatakResponse Ghatak)
 {
     public static KundaliAvakhadaTableResponse From(KShared.KundaliAvakhada value) => new(value.Varna, value.Vashya,
         value.Yoni, value.Gana, value.Nadi, value.Tatva, value.MoonSign, value.MoonSignLord, value.Nakshatra,
         value.NakshatraPada, value.NakshatraLord, value.Lagna, value.LagnaLord, value.SunSignSidereal,
-        value.SunSignTropical);
+        value.SunSignTropical,
+        value.Paya is null ? null : KundaliAvakhadaClassResponse.From(value.Paya),
+        KundaliAvakhadaClassResponse.From(value.PayaByNakshatra), KundaliAvakhadaClassResponse.From(value.Yunja),
+        KundaliNamaksharResponse.From(value.Namakshar), KundaliFavourablePointsResponse.From(value.FavourablePoints),
+        KundaliGhatakResponse.From(value.Ghatak));
+}
+
+/// <summary>A classified value and the convention code of the table it was read by.</summary>
+public sealed record KundaliAvakhadaClassResponse(string Value, string Convention)
+{
+    public static KundaliAvakhadaClassResponse From(KShared.KundaliAvakhadaClass value) =>
+        new(value.Value, value.Convention);
+}
+
+/// <summary>The name syllable of the Moon's nakshatra pada, transliterated and in Devanagari.</summary>
+public sealed record KundaliNamaksharResponse(string Syllable, string Devanagari, string Convention)
+{
+    public static KundaliNamaksharResponse From(KShared.KundaliNamakshar value) =>
+        new(value.Syllable, value.Devanagari, value.Convention);
+}
+
+/// <summary>Favourable points read from <c>lord</c> (the Moon-sign lord).</summary>
+public sealed record KundaliFavourablePointsResponse(string Lord, string Weekday, int Number, string Colour,
+    string Gem, string Direction, string Deity, string Convention)
+{
+    public static KundaliFavourablePointsResponse From(KShared.KundaliFavourablePoints value) => new(value.Lord,
+        value.Weekday, value.Number, value.Colour, value.Gem, value.Direction, value.Deity, value.Convention);
+}
+
+/// <summary>The Ghatak chakra row of the Moon sign; <c>tithis</c> are the group's tithi numbers within a paksha.</summary>
+public sealed record KundaliGhatakResponse(string Month, string TithiGroup, IReadOnlyList<int> Tithis, string Weekday,
+    string Nakshatra, string Yoga, string Karana, int Prahar, string MoonSignMale, string MoonSignFemale,
+    string LagnaSameSex, string LagnaOppositeSex, string Convention)
+{
+    public static KundaliGhatakResponse From(KShared.KundaliGhatak value) => new(value.Month, value.TithiGroup,
+        value.Tithis, value.Weekday, value.Nakshatra, value.Yoga, value.Karana, value.Prahar, value.MoonSignMale,
+        value.MoonSignFemale, value.LagnaSameSex, value.LagnaOppositeSex, value.Convention);
 }
 
 /// <summary>Natural, temporal and compound relationships (BPHS 3.55-58) as 42 directed pairs over <c>grahas</c>.</summary>

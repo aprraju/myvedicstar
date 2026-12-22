@@ -23,9 +23,6 @@ public interface IKundaliDetailsRules
     /// <summary>The supported chara karaka schemes; the first is the default.</summary>
     IReadOnlyList<string> KarakaSchemes { get; }
 
-    /// <summary>Attribute names of the Avakhada table that have no cited source and are withheld.</summary>
-    IReadOnlyList<string> WithheldAvakhadaAttributes { get; }
-
     /// <summary>The civil weekday of a local date, English name.</summary>
     string CivilWeekday(DateOnly date);
 
@@ -78,7 +75,6 @@ internal sealed class UnconfiguredDetailsRules : IKundaliDetailsRules
     public string KarakasVersion => throw Missing();
     public string AvasthasVersion => throw Missing();
     public IReadOnlyList<string> KarakaSchemes => throw Missing();
-    public IReadOnlyList<string> WithheldAvakhadaAttributes => throw Missing();
     public IReadOnlyList<string> FriendshipGrahas => throw Missing();
     public IReadOnlyList<KundaliSthiraKaraka> SthiraKarakas => throw Missing();
     public string CivilWeekday(DateOnly date) => throw Missing();
