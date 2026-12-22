@@ -123,6 +123,55 @@ public sealed class UiSchemaPlanetsTests
         Assert.Equal("full", aspect.GetProperty("type").GetString());
     }
 
+    [Fact]
+    public async Task Rows_carry_their_lords_lordships_and_aspected_houses_and_the_Lagna_row()
+    {
+        // Synthetic chart: Lagna Cancer 11° (Pushya pada 3), Sun Capricorn 15° (Shravana), Moon Cancer 15° (Pushya).
+        engine.Calculate(Arg.Any<KundaliEngineInput>()).Returns(new KundaliEngineResult(285.0, 105.0, 9, 3,
+            null, null, null, Array.Empty<KundaliEngineGap>(), SiderealAscendantLongitude: 101.0));
+
+        var section = await facade.GetPlanetsAsync(user, profileId, Token);
+        var json = JsonSerializer.Serialize(KundaliPlanetsSectionResponse.From(section), ApiJson);
+
+        UiContractConformanceTests.AssertUiSchemaAccepts(
+            "kundali-planets.ts", "kundaliPlanetsSchema", json, "planets-lords");
+        using var document = JsonDocument.Parse(json);
+        var lagna = document.RootElement.GetProperty("ascendant");
+        Assert.Equal("Cancer", lagna.GetProperty("sign").GetString());
+        Assert.Equal("Pushya", lagna.GetProperty("nakshatra").GetString());
+        Assert.Equal(3, lagna.GetProperty("pada").GetInt32());
+        Assert.Equal("moon", lagna.GetProperty("signLord").GetString());
+        Assert.Equal("saturn", lagna.GetProperty("nakshatraLord").GetString());
+
+        var planets = document.RootElement.GetProperty("planets").EnumerateArray().ToArray();
+        var sun = planets.Single(planet => planet.GetProperty("planet").GetString() == "sun");
+        Assert.Equal("saturn", sun.GetProperty("signLord").GetString());
+        Assert.Equal("moon", sun.GetProperty("nakshatraLord").GetString());
+        // Leo is the 2nd from a Cancer Lagna; the Sun's 7th aspect from Capricorn falls on Cancer, the 1st.
+        Assert.Equal([2], sun.GetProperty("lordOfHouses").EnumerateArray().Select(house => house.GetInt32()));
+        Assert.Equal([1], sun.GetProperty("aspectedHouses").EnumerateArray().Select(house => house.GetInt32()));
+        var moon = planets.Single(planet => planet.GetProperty("planet").GetString() == "moon");
+        Assert.Equal([1], moon.GetProperty("lordOfHouses").EnumerateArray().Select(house => house.GetInt32()));
+        Assert.Equal([7], moon.GetProperty("aspectedHouses").EnumerateArray().Select(house => house.GetInt32()));
+    }
+
+    [Theory]
+    [InlineData(0, "Ketu")] // Ashwini
+    [InlineData(9, "Ketu")] // Magha
+    [InlineData(18, "Ketu")] // Mula
+    [InlineData(3, "Moon")] // Rohini
+    [InlineData(26, "Mercury")] // Revati
+    public void Nakshatra_lords_follow_the_Vimshottari_sequence(int nakshatra, string lord) =>
+        Assert.Equal(lord, KundaliLordships.NakshatraLord(nakshatra));
+
+    [Fact]
+    public void Nodes_lord_no_house()
+    {
+        Assert.Empty(KundaliLordships.HousesLordedBy("Rahu", 0));
+        // Aries Lagna: Mars lords the 1st and 8th.
+        Assert.Equal([1, 8], KundaliLordships.HousesLordedBy("Mars", 0));
+    }
+
     // api#322 (recorded on the issue, not fixed here): GET /sections/charts cannot parse in the UI today.
     // KundaliChartsSectionResponse.Divisional is an int while the UI enum divisionalChartValues is a closed
     // string set (D1|D2|...|BhavaChalit), so safeParse fails with invalid_value at path divisional. That is a
