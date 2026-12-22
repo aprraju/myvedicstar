@@ -98,10 +98,24 @@ public sealed class UiSchemaSectionGuardsTests
     [Fact]
     public async Task Varshaphal_serialises_to_what_the_UI_schema_accepts()
     {
-        var section = await facade.GetVarshaphalAsync(user, profileId, Token);
+        // The computed branch, as the facade builds it from an engine answer: published grahas, the withheld ascendant,
+        // Muntha and year lord, and a withheld graha.
+        engine.CalculateAnnualChart(Arg.Any<KundaliAnnualChartQuery>()).Returns(new KundaliEngineAnnualChart(2026, 36,
+            new DateTimeOffset(2026, 4, 11, 21, 3, 9, TimeSpan.Zero), 358.2711, 24.21,
+            [new KundaliEngineGrahaPosition("Sun", 358.2711, "Pisces", null),
+             new KundaliEngineGrahaPosition("Moon", 72.5, "Gemini", null),
+             new KundaliEngineGrahaPosition("Mars", null, null, "unvalidated-reference")],
+            [new KundaliEngineGap("varshaphal/annual/ascendant", "unvalidated-reference"),
+             new KundaliEngineGap("varshaphal/annual/muntha", "unvalidated-reference"),
+             new KundaliEngineGap("varshaphal/annual/year-lord", "unvalidated-reference"),
+             new KundaliEngineGap("varshaphal/annual/mars", "unvalidated-reference")]));
+
+        var section = await facade.GetVarshaphalAsync(user, profileId, 2026, Token);
         var json = JsonSerializer.Serialize(KundaliVarshaphalResponse.From(section), ApiJson);
         UiContractConformanceTests.AssertUiSchemaAccepts(
             "kundali-varshaphal.ts", "varshaphalResponseSchema", json, "varshaphal");
+        Assert.Contains("\"availability\":\"computed\"", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"reason\":\"computed\"", json, StringComparison.Ordinal);
     }
 
     [Fact]

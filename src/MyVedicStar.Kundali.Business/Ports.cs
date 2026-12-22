@@ -188,7 +188,28 @@ public interface IKundaliCalculationEngine
     /// birth snapshot: folding it into the natal result would make one cached result depend on a moving target.
     /// </remarks>
     KundaliEngineTransits CalculateTransits(KundaliTransitQuery query);
+
+    /// <summary>
+    /// KUN-14 (api#210): the Varshaphal for one year - the sidereal solar return and the grahas at it. Pure, like
+    /// <see cref="Calculate"/>; a return already persisted for this input and year is passed in rather than searched for.
+    /// </summary>
+    KundaliEngineAnnualChart CalculateAnnualChart(KundaliAnnualChartQuery query);
 }
+
+/// <summary>KUN-14 request: the birth inputs, the year, and a stored return instant when one exists.</summary>
+public sealed record KundaliAnnualChartQuery(KundaliEngineInput Input, int Year, DateTimeOffset? KnownReturnUtc);
+
+/// <summary>
+/// KUN-14 output. Every nullable is explained by a matching <see cref="Gaps"/> entry, as for every other engine result.
+/// </summary>
+public sealed record KundaliEngineAnnualChart(
+    int Year,
+    int CompletedYears,
+    DateTimeOffset? ReturnInstantUtc,
+    double? NatalSunSiderealLongitude,
+    double? AyanamsaDegrees,
+    IReadOnlyList<KundaliEngineGrahaPosition>? GrahaPositions,
+    IReadOnlyList<KundaliEngineGap> Gaps);
 
 /// <summary>
 /// Account-scoped cache for Kundali results (KUN-21). An optimisation only: the persisted result is the source of

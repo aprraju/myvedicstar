@@ -36,11 +36,16 @@ internal sealed class KundaliTestProvider
 {
     private readonly ServiceCollection services = new();
 
-    private KundaliTestProvider() =>
+    private KundaliTestProvider()
+    {
         // Every test needs a clock that does not move, and the business module defaults to the system clock. Registered
         // before AddKundaliBusiness so the module's TryAddSingleton keeps this one rather than replacing it. A test that
         // wants a movable clock overrides TimeProvider explicitly.
         services.AddSingleton<TimeProvider>(new FixedClock());
+        // The Varshaphal store is a Data port with no business fallback. A test that does not exercise Varshaphal gets an
+        // inert substitute; one that does overrides it with With(store), and the later registration wins.
+        services.AddSingleton(NSubstitute.Substitute.For<IKundaliVarshaphalStore>());
+    }
 
     /// <summary>Starts a builder with the business module pending and a fixed clock in place.</summary>
     internal static KundaliTestProvider Create() => new();

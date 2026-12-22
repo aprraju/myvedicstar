@@ -14,21 +14,21 @@ namespace MyVedicStar.Kundali.Tests.Unit;
 /// 200 carrying a flag.
 /// </para>
 /// <para>
-/// The <c>UnvalidatedReference</c> mapping is the coordinator's call: the UI's reason enum has no
-/// <c>unvalidated-reference</c>, and <c>birth-time-unknown</c> is explicitly prohibited because an unvalidated
-/// ascendant is not an inexact birth time. Until a UI story extends the enum, the API maps it to <c>unknown</c> -
-/// never <c>birth-time-unknown</c>, and never a bare <c>unsupported</c> with no reason.
+/// The <c>UnvalidatedReference</c> mapping: <c>birth-time-unknown</c> is explicitly prohibited because an unvalidated
+/// ascendant is not an inexact birth time. ui#179 added <c>unvalidated-reference</c> to the UI's assessment reason
+/// enum, with its own sentence, so the API passes it through (it had been mapped to <c>unknown</c>, which showed
+/// Ashtakavarga as "the reason was not reported" in production).
 /// </para>
 /// </remarks>
 public sealed class AvailabilityMappingTests
 {
     [Fact]
-    public void An_unvalidated_reference_maps_to_unknown_not_to_birth_time_unknown()
+    public void An_unvalidated_reference_passes_through_and_is_never_birth_time_unknown()
     {
         var mapped = MyVedicStar.API.Contracts.AvailabilityReason.From(
             MyVedicStar.Kundali.Shared.KundaliUnsupportedReasons.UnvalidatedReference);
 
-        Assert.Equal("unknown", mapped);
+        Assert.Equal("unvalidated-reference", mapped);
 
         // The sentence the facade comment warns about: an unvalidated ascendant is not an inexact birth time, and
         // telling the user to fix a birth time that is already correct is the worst version of this bug.

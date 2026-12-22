@@ -117,6 +117,9 @@ public sealed class KundaliFacadeTests : IDisposable
             MyVedicStar.Kundali.Shared.KundaliSigns.NameOf((int)(SaturnLongitude / 30d)), [],
             MyVedicStar.Kundali.Shared.KundaliSigns.NameOf((int)(JupiterLongitude / 30d)), [],
             null, [], SaturnLongitude, SaturnRetrograde, JupiterLongitude, JupiterRetrograde);
+
+        public KundaliEngineAnnualChart CalculateAnnualChart(KundaliAnnualChartQuery query) =>
+            throw new NotSupportedException("This test only exercises transits.");
     }
 
     [Fact]

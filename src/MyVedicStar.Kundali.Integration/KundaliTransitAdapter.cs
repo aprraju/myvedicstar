@@ -25,6 +25,9 @@ internal sealed class KundaliTransitAdapter(TransitCalculator calculator, IKunda
     public KundaliEngineDashaTimeline CalculateDashaTimeline(KundaliDashaQuery query) =>
         natalEngine.CalculateDashaTimeline(query);
 
+    public KundaliEngineAnnualChart CalculateAnnualChart(KundaliAnnualChartQuery query) =>
+        natalEngine.CalculateAnnualChart(query);
+
     public KundaliEngineTransits CalculateTransits(KundaliTransitQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);

@@ -17,7 +17,8 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
     TimeProvider clock,
     IKundaliResultCache cache,
     IKundaliReportStore reportStore,
-    IKundaliReportRenderer reportRenderer) : IKundaliFacade
+    IKundaliReportRenderer reportRenderer,
+    IKundaliVarshaphalStore varshaphalStore) : IKundaliFacade
 {
     /// <summary>How long a finished report remains downloadable. MaxValue means "until the profile is deleted", the
     /// approved default; the download lease still caps each URL at its issue window.</summary>
@@ -332,21 +333,87 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             missing);
     }
 
+    /// <summary>Furthest Varsha year served, counted from birth. Beyond any lifespan, and inside every ephemeris span.</summary>
+    private const int MaximumVarshaYears = 150;
+
     /// <summary>
-    /// KUN-14 (api#320): the Varshaphal section for one owned profile.
+    /// KUN-14 (api#210, api#320): the Varshaphal for one owned profile and year.
     /// </summary>
     /// <remarks>
-    /// <para>The engine has no annual chart, so the answer is the capability gap, not a chart. The READ is still
-    /// ownership-scoped: a foreign or missing id raises the same not-found every other section raises, so this route
-    /// cannot be used to probe for another account's profile ids. A route that answered without reading the profile
-    /// would be a membership oracle.</para>
+    /// <para>The READ is ownership-scoped: a foreign or missing id raises the same not-found every other section raises,
+    /// so this route cannot be used to probe for another account's profile ids.</para>
+    /// <para>Persistence is per (profile, revision, year), the owner ruling on the store: the first request for a year
+    /// finds the return and stores it, and every later one casts the chart at the stored instant rather than searching
+    /// again. A new profile revision is a new key, so an edited birth time never reads a return found for the old one.</para>
     /// </remarks>
-    public async Task<KundaliVarshaphalSection> GetVarshaphalAsync(ClaimsPrincipal user, Guid profileId,
+    public async Task<KundaliVarshaphalSection> GetVarshaphalAsync(ClaimsPrincipal user, Guid profileId, int? year,
         CancellationToken token)
     {
-        await ReadOwnedDisplayAsync(user, profileId, token);
-        return InterpretationSection.Varshaphal();
+        var accountId = await profiles.GetRegisteredAccountIdAsync(user, token);
+        var snapshot = await ReadOwnedSnapshotAsync(user, profileId, token);
+        var metadata = await metadataReader.GetAsync(user, token);
+        var input = new KundaliEngineInput(snapshot.DateOfBirth, snapshot.BirthTimeMode, snapshot.BirthTime,
+            snapshot.Latitude, snapshot.Longitude, snapshot.TimezoneId, metadata.Ayanamsa);
+
+        var resolvedYear = year ?? CurrentVarshaYear(input);
+        ValidateVarshaYear(resolvedYear, snapshot.DateOfBirth.Year);
+
+        var stored = await varshaphalStore.FindAsync(accountId, profileId, snapshot.ProfileRevision, resolvedYear,
+            token);
+        var chart = calculationEngine.CalculateAnnualChart(new KundaliAnnualChartQuery(input, resolvedYear,
+            stored is { IsPublishable: true } ? stored.ReturnInstantUtc : null));
+
+        if (chart.ReturnInstantUtc is not { } returnInstant || chart.NatalSunSiderealLongitude is not { } natalSun)
+            return KundaliVarshaphalSection.Unavailable(VarshaphalGapReason(snapshot));
+
+        if (stored is null)
+            await varshaphalStore.SaveAsync(accountId, profileId, new KundaliVarshaphal(profileId,
+                snapshot.ProfileRevision, resolvedYear, KundaliVarshaphalStatuses.Ready, null, returnInstant, natalSun,
+                metadata.Ayanamsa, default, Guid.Empty), token);
+
+        var grahas = (chart.GrahaPositions ?? [])
+            .Where(graha => graha.SiderealLongitude.HasValue && graha.Sign is not null)
+            .Select(graha => new KundaliAnnualGraha(graha.Graha, graha.SiderealLongitude!.Value, graha.Sign!))
+            .ToArray();
+        var withheld = chart.Gaps.Select(gap => new KundaliUnsupportedField(gap.Path, gap.Reason)).ToArray();
+
+        return KundaliVarshaphalSection.Computed(new KundaliAnnualChart(resolvedYear, chart.CompletedYears,
+            snapshot.ProfileRevision, returnInstant, natalSun, metadata.Ayanamsa, chart.AyanamsaDegrees ?? 0d, grahas,
+            withheld));
     }
+
+    /// <summary>
+    /// The Varsha year running now: this year's return if it has already happened, otherwise last year's. Never the
+    /// birth year itself, whose "return" is the birth.
+    /// </summary>
+    private int CurrentVarshaYear(KundaliEngineInput input)
+    {
+        var now = clock.GetUtcNow();
+        var firstVarsha = input.BirthDate.Year + 1;
+        if (now.Year <= firstVarsha) return firstVarsha;
+
+        var thisYear = calculationEngine.CalculateAnnualChart(new KundaliAnnualChartQuery(input, now.Year, null));
+        return thisYear.ReturnInstantUtc is { } instant && instant > now ? now.Year - 1 : now.Year;
+    }
+
+    private static void ValidateVarshaYear(int year, int birthYear)
+    {
+        if (year <= birthYear || year > birthYear + MaximumVarshaYears)
+            throw new ValidationException(
+                $"The Varshaphal year must be after the birth year and at most {MaximumVarshaYears} years after it.");
+    }
+
+    /// <summary>
+    /// The section reason for an engine result with no return. Read from the profile, not inferred from engine gaps: a
+    /// profile with an exact time and no return is a search failure, never a birth-time fault.
+    /// </summary>
+    private static string VarshaphalGapReason(KundaliInputSnapshot snapshot) => snapshot switch
+    {
+        { HasExactBirthTime: true } => KundaliVarshaphalReasons.SolarReturnNotFound,
+        { BirthTimeMode: MyVedicStar.VedicProfiles.Shared.BirthTimeMode.Approximate } =>
+            KundaliVarshaphalReasons.BirthTimeApproximate,
+        _ => KundaliVarshaphalReasons.BirthTimeUnknown
+    };
 
     public KundaliCapabilityReport GetCapabilities() => KundaliCapabilities.Report();
 

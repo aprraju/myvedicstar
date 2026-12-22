@@ -49,16 +49,34 @@ public sealed class VarshaphalAvailabilityGuardTests
     }
 
     [Fact]
-    public void The_computed_availability_cannot_be_produced_by_this_response_record()
+    public void A_computed_section_serialises_to_the_computed_branch_with_no_reason_and_parses()
     {
-        // The union's computed branch carries a required chart; the record has no chart field at all. A guard that
-        // "covered" computed would have to hand-build a response the API cannot produce - the #309 trap. Assert the
-        // absence instead: the record exposes exactly Availability and Reason.
-        var properties = typeof(KundaliVarshaphalResponse).GetProperties()
-            .Select(property => property.Name)
-            .OrderBy(name => name, StringComparer.Ordinal)
-            .ToArray();
-        Assert.Equal(["Availability", "Reason"], properties);
+        // api#210: the computed branch exists now. It must carry the chart and no reason (the strict union rejects a
+        // computed payload with a reason key), and a chart with the ascendant withheld must still parse.
+        var chart = new KundaliAnnualChart(2026, 41, 3, new DateTimeOffset(2026, 8, 13, 22, 41, 7, TimeSpan.Zero),
+            117.6867, "Lahiri", 24.21, [new KundaliAnnualGraha("Sun", 117.6867, "Cancer")],
+            [new KundaliUnsupportedField("varshaphal/annual/ascendant", "unvalidated-reference"),
+             new KundaliUnsupportedField("varshaphal/annual/mars", "not-implemented")]);
+        var json = JsonSerializer.Serialize(KundaliVarshaphalResponse.From(KundaliVarshaphalSection.Computed(chart)),
+            ApiJson);
+
+        using var document = JsonDocument.Parse(json);
+        Assert.False(document.RootElement.TryGetProperty("reason", out _));
+        Assert.False(document.RootElement.GetProperty("chart").TryGetProperty("annualAscendant", out _));
+        UiContractConformanceTests.AssertUiSchemaAccepts(
+            "kundali-varshaphal.ts", "varshaphalResponseSchema", json, "varshaphal:computed");
+    }
+
+    [Fact]
+    public void A_graha_longitude_is_written_as_sign_and_arc_to_the_arcsecond()
+    {
+        var chart = new KundaliAnnualChart(2026, 41, 3, DateTimeOffset.UnixEpoch, 117.6867, "Lahiri", 24.21,
+            [new KundaliAnnualGraha("Sun", 117.6867, "Cancer")], []);
+
+        var values = KundaliVarshaphalChartResponse.From(chart).Values;
+
+        Assert.Contains(values, value => value.Path == "varshaphal/annual/sun" && value.Value == "Cancer 27°41′12″");
+        Assert.Contains(values, value => value.Path == "varshaphal/natal/sun" && value.Value == "Cancer 27°41′12″");
     }
 
     [Fact]
