@@ -104,6 +104,8 @@ public sealed partial class SharedHostTests
             "GET api/v1/kundali/{profileId:guid}/reports/{reportId:guid}",
             "GET api/v1/kundali/{profileId:guid}/reports/{reportId:guid}/download",
             "GET api/v1/kundali/comparisons/{profileA:guid}/{profileB:guid}",
+            "GET api/v1/kundali/{profileId:guid}/sections/kp",
+            "GET api/v1/kundali/kp/ruling-planets",
         ];
         var actual = endpoints.SelectMany(endpoint => endpoint.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods
             .Select(method => $"{method} {endpoint.RoutePattern.RawText}"));
@@ -115,6 +117,7 @@ public sealed partial class SharedHostTests
             ["EmailController"] = "MyVedicStar.Email.Api",
             ["VedicProfilesController"] = "MyVedicStar.VedicProfiles.Api",
             ["KundaliController"] = "MyVedicStar.Kundali.Api",
+            ["KundaliSystemsController"] = "MyVedicStar.Kundali.Api",
         };
         Assert.All(endpoints, endpoint =>
         {
