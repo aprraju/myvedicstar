@@ -5,7 +5,7 @@
     <ProjectReference Include="../MyVedicStar.Authorize.Business/MyVedicStar.Authorize.Business.csproj" />
     <ProjectReference Include="../MyVedicStar.VedicProfiles.Business/MyVedicStar.VedicProfiles.Business.csproj" />
     <ProjectReference Include="../MyVedicStar.Settings.Business/MyVedicStar.Settings.Business.csproj" />
-    <PackageReference Include="MyVedicStar.Astronomy.Calculation" Version="1.25.0" />
+    <PackageReference Include="MyVedicStar.Astronomy.Calculation" Version="1.26.0" />
     <ProjectReference Include="../MyVedicStar.Kundali.Calculation/MyVedicStar.Kundali.Calculation.csproj" />
     <!-- api#54 (KUN-14): interpretation narration reuses the existing AI integration port (ADR-0012); no new provider. -->
     <PackageReference Include="MyVedicStar.Ai.Shared" Version="1.12.0" />

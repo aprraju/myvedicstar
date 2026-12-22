@@ -15,8 +15,9 @@ It is a mean ayanamsa, like the engine's Lahiri, so a published Lahiri longitude
 Validated: `KpReferenceTests` - Swiss Ephemeris 3.02 `swetest -ay5` (true value minus the printed nutation) at
 1900, 1950, 1975, 2000 and 2026, all within 2″.
 
-Note: `MyVedicStar.Astronomy.Coordinates.Ayanamsa.For(Krishnamurti)` adds +6′05.5″ to Lahiri, which has the wrong sign
-(KP is below Lahiri). The KP section does not use it.
+The value comes from the astronomy package, `Ayanamsa.For(AyanamsaKind.Krishnamurti)` (1.26.0 and later; earlier
+versions added an offset to Lahiri with the wrong sign). The package has its own regression test against Swiss
+Ephemeris.
 
 ## Houses
 
