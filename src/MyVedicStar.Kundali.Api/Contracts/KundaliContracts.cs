@@ -205,6 +205,8 @@ public sealed record KundaliVarshaphalChartResponse(
             values.Add(new("varshaphal/annual/ascendant", annualAscendant));
         if (chart.MunthaSign is { } muntha)
             values.Add(new("varshaphal/annual/muntha", muntha));
+        if (chart.YearLord is { } yearLord)
+            values.Add(new("varshaphal/annual/year-lord", yearLord));
 
         return new KundaliVarshaphalChartResponse(chart.Year, annualAscendant, values,
             chart.Withheld.Select(field => new KundaliVarshaphalWithheldResponse(field.Path, WithheldReason(field.Reason)))

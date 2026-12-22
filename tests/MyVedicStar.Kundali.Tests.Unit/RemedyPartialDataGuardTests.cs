@@ -51,7 +51,7 @@ public sealed class RemedyPartialDataGuardTests
     private void YogaReports(IReadOnlyList<KundaliYogaResult> evaluated, IReadOnlyList<KundaliYogaResult> notEvaluated)
     {
         yoga.RulesVersion.Returns("test-rules-1");
-        yoga.Evaluate(Arg.Any<IReadOnlyDictionary<string, int>>()).Returns(
+        yoga.Evaluate(Arg.Any<IReadOnlyDictionary<string, int>>(), Arg.Any<IReadOnlyDictionary<string, double>>()).Returns(
             new KundaliYogaEvaluation("test-rules-1", evaluated, notEvaluated));
     }
 

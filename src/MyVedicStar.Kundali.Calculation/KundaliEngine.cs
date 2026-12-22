@@ -126,16 +126,44 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
                 period.StartUtc.ToDateTimeOffset(), period.EndUtc.ToDateTimeOffset(), period.IsRemainder))
             .ToArray();
 
-        // The Chara progression is not built: the only Chara code is an equal-sign progression, not a validated Chara
-        // dasha (see CharaDasha), so it stays withheld as unvalidated-reference whether or not the ascendant is
-        // published.
-        AddGap(gaps, nameof(KundaliCalculationResult.CharaSignPeriods),
-            KundaliCalculationReasons.UnvalidatedReference);
-
         var grahas = BuildGrahaPositions(julianDayUt, ayanamsaDegrees, gaps);
 
+        // K. N. Rao's Chara dasha (see CharaDasha) is counted from the Lagna to each sign's lord, so it needs the
+        // published ascendant and all nine published grahas; with any of them withheld it inherits that gate.
+        var chara = BuildCharaPeriods(ascendant, grahas, birthInstant);
+        if (chara is null)
+            AddGap(gaps, nameof(KundaliCalculationResult.CharaSignPeriods),
+                KundaliCalculationReasons.UnvalidatedReference);
+
         return new KundaliCalculationResult(conventions, sunSidereal, moonSidereal,
-            SignOf(sunSidereal), SignOf(moonSidereal), mahadashas, yogini, null, gaps, grahas, ascendant);
+            SignOf(sunSidereal), SignOf(moonSidereal), mahadashas, yogini, chara, gaps, grahas, ascendant);
+    }
+
+    /// <summary>The nine graha names Chara dasha counts to, Rahu and Ketu included for Scorpio and Aquarius.</summary>
+    private static readonly string[] NineGrahas =
+        ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"];
+
+    /// <summary>Published longitudes of the named grahas, or null when any of them is withheld.</summary>
+    private static Dictionary<string, double>? PublishedLongitudes(KundaliGrahaPositions? grahas,
+        IReadOnlyList<string> names)
+    {
+        var published = (grahas?.Published ?? [])
+            .ToDictionary(graha => graha.Graha, graha => graha.SiderealLongitude!.Value, StringComparer.Ordinal);
+        return names.All(published.ContainsKey)
+            ? names.ToDictionary(name => name, name => published[name], StringComparer.Ordinal)
+            : null;
+    }
+
+    private static IReadOnlyList<KundaliCharaPeriod>? BuildCharaPeriods(double? ascendant,
+        KundaliGrahaPositions? grahas, Instant birthInstant)
+    {
+        if (ascendant is not { } lagna || PublishedLongitudes(grahas, NineGrahas) is not { } longitudes)
+            return null;
+
+        return CharaDasha.BuildRaoMahadashas(SignOf(lagna), longitudes, birthInstant)
+            .Select(period => new KundaliCharaPeriod(period.Sign, period.StartUtc.ToDateTimeOffset(),
+                period.EndUtc.ToDateTimeOffset(), period.Years))
+            .ToArray();
     }
 
     /// <summary>The gap path the ascendant is reported under. Stable: the facade and its tests bind to it.</summary>
@@ -198,10 +226,6 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
         if (muntha is null)
             AddGap(gaps, KundaliAnnualChartPaths.Muntha, KundaliCalculationReasons.UnvalidatedReference);
 
-        // The lord of the year (Varshesha) is chosen among five office-bearers by Tajika aspect to the annual ascendant
-        // and Pancha-vargiya bala. Neither is implemented, so it is not built - not "unproven", absent.
-        AddGap(gaps, KundaliAnnualChartPaths.YearLord, KundaliCalculationReasons.NotImplemented);
-
         if (returnJulianDay is not { } returnDay)
         {
             AddGap(gaps, KundaliAnnualChartPaths.ReturnInstant, KundaliCalculationReasons.NotImplemented);
@@ -228,10 +252,23 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
                     ? KundaliCalculationReasons.NotImplemented
                     : KundaliCalculationReasons.UnvalidatedReference);
 
+        // The lord of the year (Varsheshwara): Tajika Neelakanthi's selection among the five office-bearers, which needs
+        // the natal ascendant (Janma lagna, Muntha), the annual ascendant and the seven grahas at the return. Any of them
+        // withheld withholds it under the same reason.
+        var yearLord = natalAscendant is { } natalLagna && muntha is { } munthaSign && annualAscendant is { } annualLagna
+                       && PublishedLongitudes(grahas, Tajika.Grahas) is { } sevenGrahas
+            ? Varsheshwara.Select(SignOf(natalLagna), munthaSign, annualLagna, sevenGrahas)
+            : null;
+        if (yearLord is null)
+            AddGap(gaps, KundaliAnnualChartPaths.YearLord, KundaliCalculationReasons.UnvalidatedReference);
+
         // A stored instant is echoed exactly; a Julian-day round trip would shift it by microseconds.
         return new KundaliAnnualChartResult(year, completedYears,
             knownReturnUtc ?? JulianDay.ToInstant(returnDay).ToDateTimeOffset(), natalSun, ayanamsaAtReturn, grahas,
-            gaps, annualAscendant, muntha);
+            gaps, annualAscendant, muntha, yearLord is null
+                ? null
+                : new KundaliYearLord(yearLord.YearLord, yearLord.Rule, yearLord.DayReturn,
+                    yearLord.Strengths[yearLord.YearLord].VishwaBala));
     }
 
     /// <summary>Sidereal solar longitude at a Julian Day UT, under the injected ayanamsa.</summary>

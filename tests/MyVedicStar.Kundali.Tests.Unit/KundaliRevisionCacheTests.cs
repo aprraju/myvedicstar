@@ -419,7 +419,8 @@ internal sealed class NoYogaRules : IKundaliYogaRules
 
     public IReadOnlyList<string> Catalogue => [];
 
-    public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha) =>
+    public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha,
+        IReadOnlyDictionary<string, double> longitudeByGraha) =>
         new("none", [], []);
 }
 
@@ -708,5 +709,6 @@ internal sealed class CacheTestYogaRules : IKundaliYogaRules
     public string RulesVersion => "none";
     public IReadOnlyList<string> Statuses => [];
     public IReadOnlyList<string> Catalogue => [];
-    public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha) => new("none", [], []);
+    public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha,
+        IReadOnlyDictionary<string, double> longitudeByGraha) => new("none", [], []);
 }
