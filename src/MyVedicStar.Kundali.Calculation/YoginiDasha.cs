@@ -74,6 +74,37 @@ public static class YoginiDasha
         return result;
     }
 
+    /// <summary>Years a lifetime timeline covers: the same span as the Vimshottari cycle, so both systems answer for
+    /// every moment the Vimshottari timeline does.</summary>
+    public const double LifetimeYears = VimshottariDasha.CycleYears;
+
+    /// <summary>
+    /// The Yogini periods from birth, repeating the 36-year cycle until at least <see cref="LifetimeYears"/> are covered.
+    /// </summary>
+    /// <remarks>
+    /// The Yogini cycle recurs for the whole of life in the same order: after Sankata comes Mangala again. Building only
+    /// the first cycle left anyone older than about 36 with no current period - the selected moment "fell outside the
+    /// calculated span". Only the very first period is a remainder; every later one runs its full term.
+    /// </remarks>
+    public static IReadOnlyList<YoginiPeriod> BuildLifetime(double siderealMoonLongitude, Instant birthInstant)
+    {
+        var first = BuildPeriods(siderealMoonLongitude, birthInstant);
+        var result = new List<YoginiPeriod>(first);
+        var horizon = birthInstant + Duration.FromSeconds(LifetimeYears * DaysPerDashaYear * 86400.0);
+        var cursor = first[^1].EndUtc;
+        var startIndex = Array.FindIndex(Periods, period => period.Name == first[0].Name);
+
+        for (var step = 0; cursor < horizon; step++)
+        {
+            var (name, ruler, years) = Periods[(startIndex + step) % Periods.Length];
+            var end = cursor + Duration.FromSeconds(years * DaysPerDashaYear * 86400.0);
+            result.Add(new YoginiPeriod(name, ruler, cursor, end, false));
+            cursor = end;
+        }
+
+        return result;
+    }
+
     /// <summary>The period containing the instant, or null when it lies outside the built cycle.</summary>
     public static YoginiPeriod? PeriodAt(IReadOnlyList<YoginiPeriod> periods, Instant at)
     {
