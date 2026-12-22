@@ -139,9 +139,27 @@ public sealed class AscendantPublicationFacadeTests : IDisposable
         };
         Assert.Equal(Ashtakavarga.Bhinna("Sun", signs), section.Bhinna["Sun"]);
 
+        // Prastara: eight contributor rows per planet whose column sums are the bhinna, published with the threshold.
+        Assert.NotNull(section.Prastara);
+        Assert.Equal(7, section.Prastara!.Count);
+        var sunRows = section.Prastara["Sun"];
+        Assert.Equal(8, sunRows.Count);
+        Assert.Equal(section.Bhinna["Sun"], Enumerable.Range(0, 12).Select(sign => sunRows.Values.Sum(row => row[sign])));
+        Assert.Equal(28, section.StrongThreshold);
+
         var json = JsonSerializer.Serialize(KundaliAshtakavargaResponse.From(section), ApiJson);
         UiContractConformanceTests.AssertUiSchemaAccepts(
             "kundali-ashtakavarga.ts", "kundaliAshtakavargaSchema", json, "ashtakavarga-with-ascendant");
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal(7, doc.RootElement.GetProperty("prastara").GetArrayLength());
+        Assert.Equal("ascendant", doc.RootElement.GetProperty("prastara")[0].GetProperty("contributors")[7]
+            .GetProperty("contributor").GetString());
+        Assert.All(doc.RootElement.GetProperty("weakSigns").EnumerateArray(), sign =>
+        {
+            var index = Array.IndexOf(["aries", "taurus", "gemini", "cancer", "leo", "virgo", "libra", "scorpio",
+                "sagittarius", "capricorn", "aquarius", "pisces"], sign.GetString());
+            Assert.True(section.Sarva[index] < 28);
+        });
     }
 
     [Fact]
@@ -320,6 +338,11 @@ public sealed class AscendantPublicationFacadeTests : IDisposable
             Ashtakavarga.Bhinna(planet, signByReference);
         public IReadOnlyList<int> Sarva(IReadOnlyDictionary<string, int[]> bhinnaByPlanet) =>
             Ashtakavarga.Sarva(bhinnaByPlanet);
+        public IReadOnlyDictionary<string, IReadOnlyList<int>> Prastara(string planet,
+            IReadOnlyDictionary<string, int> signByReference) =>
+            Ashtakavarga.Prastara(planet, signByReference)
+                .ToDictionary(pair => pair.Key, pair => (IReadOnlyList<int>)pair.Value, StringComparer.Ordinal);
+        public int? SarvaStrongThreshold => Ashtakavarga.SarvaStrongThreshold;
     }
 
     private sealed class RealYogaRules : IKundaliYogaRules

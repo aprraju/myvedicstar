@@ -621,8 +621,23 @@ public sealed record KundaliAshtakavargaResponse(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     KundaliAshtakavargaTotalsResponse? Totals,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    KundaliAshtakavargaLegendResponse? Legend)
+    KundaliAshtakavargaLegendResponse? Legend,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? WeakSigns = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<KundaliPrastaraResponse>? Prastara = null)
 {
+    /// <summary>The UI's lowercase sign keys, index 0 = Aries.</summary>
+    private static readonly string[] SignKeys =
+    [
+        "aries", "taurus", "gemini", "cancer", "leo", "virgo",
+        "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces"
+    ];
+
+    /// <summary>The UI's contributor order: the seven grahas, then the Lagna.</summary>
+    private static readonly string[] ContributorOrder =
+        ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Ascendant"];
+
     public static KundaliAshtakavargaResponse From(MyVedicStar.Kundali.Shared.KundaliAshtakavargaSection value)
     {
         var bhinna = value.Bhinna
@@ -654,7 +669,17 @@ public sealed record KundaliAshtakavargaResponse(
             bhinna,
             value.Sarva.ToArray(),
             KundaliAshtakavargaTotalsResponse.From(value.Totals),
-            new KundaliAshtakavargaLegendResponse(value.RulesVersion, "Sarvashtakavarga", null));
+            new KundaliAshtakavargaLegendResponse(value.RulesVersion, "Sarvashtakavarga",
+                value.StrongThreshold is { } note
+                    ? $"A sign with {note} or more Sarvashtakavarga bindus is strong; fewer is weak (B.V. Raman, Ashtakavarga System of Prediction)."
+                    : null),
+            value.StrongThreshold is { } threshold
+                ? value.Sarva.Select((total, sign) => (total, sign)).Where(pair => pair.total < threshold)
+                    .Select(pair => SignKeys[pair.sign]).ToArray()
+                : null,
+            value.Prastara?.Select(pair => new KundaliPrastaraResponse(PlanetName(pair.Key),
+                ContributorOrder.Select(contributor => new KundaliPrastaraRowResponse(
+                    contributor.ToLowerInvariant(), pair.Value[contributor])).ToArray())).ToArray());
     }
 
     /// <summary>
@@ -674,6 +699,12 @@ public sealed record KundaliAshtakavargaResponse(
     /// </remarks>
     internal static string PlanetName(string enginePlanetName) => enginePlanetName.ToLowerInvariant();
 }
+
+/// <summary>One planet's Prastharashtakavarga: eight contributor rows of 0/1 per sign.</summary>
+public sealed record KundaliPrastaraResponse(string Planet, IReadOnlyList<KundaliPrastaraRowResponse> Contributors);
+
+/// <summary>One contributor row (lowercase contributor, UI enum).</summary>
+public sealed record KundaliPrastaraRowResponse(string Contributor, IReadOnlyList<int> Bindus);
 
 /// <summary>One planet's twelve sign-wise bindu counts plus its total - the UI's row shape.</summary>
 public sealed record KundaliAshtakavargaBhinnaRow(string Planet, IReadOnlyList<int> Bindus, int Total);

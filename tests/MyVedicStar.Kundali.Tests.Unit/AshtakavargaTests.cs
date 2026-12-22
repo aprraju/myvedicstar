@@ -202,4 +202,25 @@ public sealed class AshtakavargaTests
         // results scored with the 339-bindu tables.
         Assert.Equal("ashtakavarga-bphs-2", Ashtakavarga.RulesVersion);
     }
+
+    [Fact]
+    public void Prastara_rows_are_single_bindus_whose_column_sums_are_the_bhinna()
+    {
+        var signs = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["Sun"] = 0, ["Moon"] = 8, ["Mars"] = 10, ["Mercury"] = 0, ["Jupiter"] = 2, ["Venus"] = 11, ["Saturn"] = 9,
+            ["Ascendant"] = 1
+        };
+        foreach (var planet in Ashtakavarga.ScoredPlanets)
+        {
+            var rows = Ashtakavarga.Prastara(planet, signs);
+            Assert.Equal(Ashtakavarga.ReferencePoints, rows.Keys);
+            Assert.All(rows.Values, row => Assert.All(row, bindu => Assert.InRange(bindu, 0, 1)));
+            Assert.Equal(Ashtakavarga.Bhinna(planet, signs),
+                Enumerable.Range(0, 12).Select(sign => rows.Values.Sum(row => row[sign])));
+            // Each row holds exactly the cited table row's houses.
+            foreach (var (reference, row) in rows)
+                Assert.Equal(Ashtakavarga.BeneficHouses(planet, reference).Count, row.Sum());
+        }
+    }
 }

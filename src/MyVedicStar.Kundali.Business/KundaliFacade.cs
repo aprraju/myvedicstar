@@ -1439,12 +1439,22 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
 
         var perPlanet = bhinna.ToDictionary(pair => pair.Key, pair => pair.Value.Sum(), StringComparer.Ordinal);
 
+        // Prastara is optional: a rule set that does not publish contributor rows leaves it out rather than half-filled.
+        var prastara = new Dictionary<string, IReadOnlyDictionary<string, IReadOnlyList<int>>>(StringComparer.Ordinal);
+        foreach (var planet in ashtakavargaRules.ScoredPlanets)
+        {
+            if (ashtakavargaRules.Prastara(planet, signByReference) is { } rows)
+                prastara[planet] = rows;
+        }
+
         return new KundaliAshtakavargaSection(
             ashtakavargaRules.RulesVersion,
             bhinna.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<int>)pair.Value, StringComparer.Ordinal),
             sarva,
             new KundaliAshtakavargaTotals(perPlanet, sarva.Sum()),
-            unsupported);
+            unsupported,
+            prastara.Count == ashtakavargaRules.ScoredPlanets.Count ? prastara : null,
+            ashtakavargaRules.SarvaStrongThreshold);
     }
 
     /// <summary>
