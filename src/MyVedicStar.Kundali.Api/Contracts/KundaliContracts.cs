@@ -171,7 +171,8 @@ public sealed record KundaliVarshaphalResponse(
 
 /// <summary>The annual chart on the wire: engine paths with engine-formatted values, and the withheld paths.</summary>
 /// <param name="AnnualYear">The Varsha year.</param>
-/// <param name="AnnualAscendant">Omitted while the ascendant is withheld; the withheld list then names it.</param>
+/// <param name="AnnualAscendant">The annual ascendant in the engine notation; omitted while it is withheld, and the
+/// withheld list then names it.</param>
 /// <param name="Values">One row per published annual value.</param>
 /// <param name="Withheld">One row per withheld annual value, with its reason.</param>
 /// <param name="Revision">The profile revision the chart was computed from, so the UI can tell it stale.</param>
@@ -199,7 +200,13 @@ public sealed record KundaliVarshaphalChartResponse(
         values.AddRange(chart.Grahas.Select(graha => new KundaliVarshaphalValueResponse(
             $"varshaphal/annual/{graha.Graha.ToLowerInvariant()}", Longitude(graha.SiderealLongitude, graha.Sign))));
 
-        return new KundaliVarshaphalChartResponse(chart.Year, null, values,
+        var annualAscendant = chart.AnnualAscendantSiderealLongitude is { } ascendant ? Longitude(ascendant) : null;
+        if (annualAscendant is not null)
+            values.Add(new("varshaphal/annual/ascendant", annualAscendant));
+        if (chart.MunthaSign is { } muntha)
+            values.Add(new("varshaphal/annual/muntha", muntha));
+
+        return new KundaliVarshaphalChartResponse(chart.Year, annualAscendant, values,
             chart.Withheld.Select(field => new KundaliVarshaphalWithheldResponse(field.Path, WithheldReason(field.Reason)))
                 .ToArray(),
             chart.SourceRevision.ToString(Invariant));
@@ -478,7 +485,7 @@ public sealed record KundaliPlanetDetailResponse(
     {
         var id = value.Planet.ToLowerInvariant();
         var unsupported = new List<KundaliUnsupportedResponse>();
-        // House needs the ascendant, which is withheld until validated. Retrograde is absent only when the graha
+        // House needs the published ascendant; without it the house is withheld. Retrograde is absent only when the graha
         // provider stated no motion, and combustion only when the Sun or that motion is unknown.
         if (value.Nakshatra is null) unsupported.Add(new($"planets/{id}/nakshatra", "engine-unavailable"));
         if (value.Pada is null) unsupported.Add(new($"planets/{id}/pada", "engine-unavailable"));

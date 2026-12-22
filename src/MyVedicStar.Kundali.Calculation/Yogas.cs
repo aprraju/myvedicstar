@@ -18,7 +18,7 @@ namespace MyVedicStar.Kundali.Calculation;
 public static class Yogas
 {
     /// <summary>Identifies the exact rule catalogue. Persisted with every result so a catalogue change is visible.</summary>
-    public const string RulesVersion = "yogas-classical-1";
+    public const string RulesVersion = "yogas-classical-2";
 
     /// <summary>
     /// Verdict for one combination. <c>indeterminate</c> means the rule was not evaluated at all - never "probably not",
@@ -223,21 +223,48 @@ public static class Yogas
     /// Manglik: Mars in 1, 2, 4, 7, 8 or 12 <b>from the ascendant</b>.
     /// </summary>
     /// <remarks>
-    /// <b>Never evaluated today, and deliberately so.</b> This is the owner-approved Lagna-only definition, and it needs a
-    /// validated ascendant, which this engine withholds. The alternative - counting from the Moon instead - is a
+    /// <para>This is the owner-approved Lagna-only definition. Houses are whole signs counted from the ascendant's sign,
+    /// the house frame every other section uses. The ascendant arrives in <c>signByGraha</c> under
+    /// <see cref="AscendantKey"/>, and only when the engine published it - that is, only when it passed its own
+    /// reference gate and the birth time is exact.</para>
+    /// <para>Without the ascendant the rule stays <c>indeterminate</c>. Counting from the Moon or Venus instead is a
     /// <i>different</i> definition, not a fallback, and presenting it under this name would be the exact substitution the
-    /// module forbids. So it is enumerated as indeterminate with its reason, so a caller sees the claim exists and that we
-    /// have not made it.
+    /// module forbids. Classical cancellations (bhanga) are not evaluated, so a satisfied verdict is reported as
+    /// incomplete with that component named.</para>
     /// </remarks>
     private static Assessment Manglik(IReadOnlyDictionary<string, int> signByGraha)
     {
-        _ = signByGraha;
-        return new Assessment("manglik", "Manglik Dosha", Scopes.Natal, Statuses.Indeterminate,
-            [], [], [], [], [],
-            Complete: false,
-            Reason: KundaliCalculationReasons.UnvalidatedReference,
-            UntestedComponents: ["Ascendant (house frame)"]);
+        const string Code = "manglik";
+        const string Name = "Manglik Dosha";
+
+        if (!TrySigns(signByGraha, [AscendantKey, "Mars"], out var signs, out var missing))
+            return new Assessment(Code, Name, Scopes.Natal, Statuses.Indeterminate,
+                [], [], [], [], [],
+                Complete: false,
+                Reason: KundaliCalculationReasons.UnvalidatedReference,
+                UntestedComponents: missing
+                    .Select(input => input == AscendantKey ? "Ascendant (house frame)" : $"Placement of {input}")
+                    .ToArray());
+
+        var house = ((signs["Mars"] - signs[AscendantKey] + 12) % 12) + 1;
+        var manglik = house is 1 or 2 or 4 or 7 or 8 or 12;
+
+        return new Assessment(Code, Name, Scopes.Natal,
+            manglik ? Statuses.Satisfied : Statuses.NotSatisfied,
+            [new Condition($"Mars occupies the 1st, 2nd, 4th, 7th, 8th or 12th house from the ascendant (found {house}th)",
+                manglik)],
+            manglik ? [$"Mars {house}th from the ascendant"] : [],
+            manglik ? [] : [$"Mars {house}th from the ascendant"],
+            [], [],
+            // A satisfied dosha may still be cancelled by rules this catalogue does not evaluate; a failed one cannot
+            // be created by them, so only the satisfied verdict is incomplete.
+            Complete: !manglik,
+            Reason: null,
+            UntestedComponents: manglik ? ["Cancellation (bhanga) rules"] : []);
     }
+
+    /// <summary>The key under which the published ascendant's sign is passed to <see cref="Evaluate"/>.</summary>
+    public const string AscendantKey = "Ascendant";
 
     /// <summary>
     /// Kaal Sarp: all seven classical grahas on one side of the Rahu-Ketu axis.

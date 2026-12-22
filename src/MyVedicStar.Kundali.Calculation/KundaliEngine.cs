@@ -27,6 +27,26 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
     /// <summary>Independent reference values the envelope may assert. Supplied by composition, never hard-coded here.</summary>
     public IReadOnlyList<PlanetaryReference> PlanetaryReferences { get; init; } = [];
 
+    /// <summary>
+    /// Independent tropical-ascendant references. The ascendant is published only when the engine reproduces every one
+    /// of them within its tolerance; an empty set keeps it withheld as <c>unvalidated-reference</c>.
+    /// </summary>
+    public IReadOnlyList<AscendantReference> AscendantReferences
+    {
+        get => _ascendantReferences;
+        init
+        {
+            _ascendantReferences = value ?? throw new ArgumentNullException(nameof(value));
+            _ascendantValidation = new Lazy<AscendantValidation>(() => AscendantCalculator.Validate(value));
+        }
+    }
+
+    private readonly IReadOnlyList<AscendantReference> _ascendantReferences = [];
+    private readonly Lazy<AscendantValidation> _ascendantValidation = new(() => AscendantValidation.None);
+
+    /// <summary>The outcome of the ascendant gate for this engine's reference set, computed once.</summary>
+    public AscendantValidation AscendantValidation => _ascendantValidation.Value;
+
     /// <summary>Full circle in degrees.</summary>
     private const double CircleDegrees = 360.0;
 
@@ -67,6 +87,9 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
                 KundaliCalculationReasons.RequiresExactBirthTime);
             AddGap(gaps, nameof(KundaliCalculationResult.GrahaPositions),
                 KundaliCalculationReasons.RequiresExactBirthTime);
+            // The ascendant moves a degree every four minutes: an inexact birth time makes it indeterminate, whatever
+            // the validation state of the method.
+            AddGap(gaps, AscendantPath, KundaliCalculationReasons.RequiresExactBirthTime);
 
             return new KundaliCalculationResult(conventions, null, null, null, null, null, null, null, gaps);
         }
@@ -85,10 +108,12 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
         var sunSidereal = Normalize(sunTropical - ayanamsaDegrees);
         var moonSidereal = Normalize(moonTropical - ayanamsaDegrees);
 
-        // The ascendant is computable but has no independent reference yet, so it is withheld as
-        // unvalidated-reference rather than published unproven. Distinct from "requires exact time": this one is a
-        // validation task, not a computation gap.
-        AddGap(gaps, "Ascendant", KundaliCalculationReasons.UnvalidatedReference);
+        // Published only when the method reproduces the independent reference set and the birth latitude lies inside
+        // the band those references cover; otherwise withheld as unvalidated-reference - a validation gap, not a
+        // birth-time one.
+        var ascendant = SiderealAscendantAt(julianDayUt, ayanamsaDegrees, request);
+        if (ascendant is null)
+            AddGap(gaps, AscendantPath, KundaliCalculationReasons.UnvalidatedReference);
 
         var periods = VimshottariDasha.BuildMahadashas(moonSidereal, birthInstant);
         var mahadashas = periods
@@ -101,16 +126,33 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
                 period.StartUtc.ToDateTimeOffset(), period.EndUtc.ToDateTimeOffset(), period.IsRemainder))
             .ToArray();
 
-        // The Chara progression needs the ascendant, which is withheld as unvalidated-reference, so it is not built
-        // here. Reported rather than silently omitted, and reported with the same validation reason as the ascendant
-        // it depends on - because that is the actual cause.
+        // The Chara progression is not built: the only Chara code is an equal-sign progression, not a validated Chara
+        // dasha (see CharaDasha), so it stays withheld as unvalidated-reference whether or not the ascendant is
+        // published.
         AddGap(gaps, nameof(KundaliCalculationResult.CharaSignPeriods),
             KundaliCalculationReasons.UnvalidatedReference);
 
         var grahas = BuildGrahaPositions(julianDayUt, ayanamsaDegrees, gaps);
 
         return new KundaliCalculationResult(conventions, sunSidereal, moonSidereal,
-            SignOf(sunSidereal), SignOf(moonSidereal), mahadashas, yogini, null, gaps, grahas);
+            SignOf(sunSidereal), SignOf(moonSidereal), mahadashas, yogini, null, gaps, grahas, ascendant);
+    }
+
+    /// <summary>The gap path the ascendant is reported under. Stable: the facade and its tests bind to it.</summary>
+    public const string AscendantPath = "Ascendant";
+
+    /// <summary>
+    /// The sidereal ascendant at an instant for the request's place, or null when the gate does not allow it: no
+    /// validated reference set, or a latitude outside the band the references prove.
+    /// </summary>
+    private double? SiderealAscendantAt(double julianDayUt, double ayanamsaDegrees, KundaliCalculationRequest request)
+    {
+        var latitude = (double)request.Latitude;
+        if (!AscendantValidation.Covers(latitude))
+            return null;
+
+        var tropical = AscendantCalculator.TropicalLongitude(julianDayUt, latitude, (double)request.Longitude);
+        return Normalize(tropical - ayanamsaDegrees);
     }
 
     /// <summary>
@@ -142,6 +184,7 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
 
         var birthJulianDay = JulianDay.FromInstant(ResolveBirthInstant(request));
         var natalSun = SiderealSunAt(birthJulianDay);
+        var natalAscendant = SiderealAscendantAt(birthJulianDay, ayanamsa.GetDegrees(birthJulianDay), request);
 
         // The astronomy package's solver, which round-trips the engine to within 3 arcseconds and keeps the return
         // inside the requested year (its own tests pin both).
@@ -149,18 +192,31 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
             ? JulianDay.FromInstant(Instant.FromDateTimeOffset(known))
             : SolarReturn.Find(natalSun, year, ephemeris, ayanamsa);
 
-        // Every annual value that needs an ascendant inherits the natal ascendant's withholding.
-        AddGap(gaps, KundaliAnnualChartPaths.Ascendant, KundaliCalculationReasons.UnvalidatedReference);
-        AddGap(gaps, KundaliAnnualChartPaths.Muntha, KundaliCalculationReasons.UnvalidatedReference);
-        AddGap(gaps, KundaliAnnualChartPaths.YearLord, KundaliCalculationReasons.UnvalidatedReference);
+        // Muntha: the natal ascendant's sign advanced one sign per completed year (Tajika). It needs no return
+        // instant, only the natal ascendant, so it inherits that gate and nothing else.
+        int? muntha = natalAscendant is { } natal ? (SignOf(natal) + (completedYears % 12) + 12) % 12 : null;
+        if (muntha is null)
+            AddGap(gaps, KundaliAnnualChartPaths.Muntha, KundaliCalculationReasons.UnvalidatedReference);
+
+        // The lord of the year (Varshesha) is chosen among five office-bearers by Tajika aspect to the annual ascendant
+        // and Pancha-vargiya bala. Neither is implemented, so it is not built - not "unproven", absent.
+        AddGap(gaps, KundaliAnnualChartPaths.YearLord, KundaliCalculationReasons.NotImplemented);
 
         if (returnJulianDay is not { } returnDay)
         {
             AddGap(gaps, KundaliAnnualChartPaths.ReturnInstant, KundaliCalculationReasons.NotImplemented);
-            return new KundaliAnnualChartResult(year, completedYears, null, natalSun, null, null, gaps);
+            AddGap(gaps, KundaliAnnualChartPaths.Ascendant, KundaliCalculationReasons.NotImplemented);
+            return new KundaliAnnualChartResult(year, completedYears, null, natalSun, null, null, gaps,
+                MunthaSign: muntha);
         }
 
         var ayanamsaAtReturn = ayanamsa.GetDegrees(returnDay);
+
+        // The annual ascendant is cast for the birth place at the return instant, under the same gate as the natal one.
+        var annualAscendant = SiderealAscendantAt(returnDay, ayanamsaAtReturn, request);
+        if (annualAscendant is null)
+            AddGap(gaps, KundaliAnnualChartPaths.Ascendant, KundaliCalculationReasons.UnvalidatedReference);
+
         var natalGaps = new List<KundaliCalculationGap>();
         var grahas = BuildGrahaPositions(returnDay, ayanamsaAtReturn, natalGaps);
 
@@ -175,7 +231,7 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
         // A stored instant is echoed exactly; a Julian-day round trip would shift it by microseconds.
         return new KundaliAnnualChartResult(year, completedYears,
             knownReturnUtc ?? JulianDay.ToInstant(returnDay).ToDateTimeOffset(), natalSun, ayanamsaAtReturn, grahas,
-            gaps);
+            gaps, annualAscendant, muntha);
     }
 
     /// <summary>Sidereal solar longitude at a Julian Day UT, under the injected ayanamsa.</summary>
@@ -197,7 +253,7 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
 
         var conventions = new GrahaConventions("Sidereal", "Lahiri", ayanamsaDegrees.ToString("0.######",
                 System.Globalization.CultureInfo.InvariantCulture), KundaliNodeConvention,
-            "analytical", "Grahas are geocentric; house placement needs an ascendant, which is withheld.");
+            "analytical", "Grahas are geocentric; whole-sign houses are counted from the ascendant only when it is published.");
         var resolved = new GrahaPositionsResolver(GrahaProvider)
             .Resolve(julianDayUt, ayanamsaDegrees, conventions, PlanetaryReferences);
 

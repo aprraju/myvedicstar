@@ -64,7 +64,8 @@ public sealed record KundaliCalculationResult(
     IReadOnlyList<KundaliYoginiPeriod>? YoginiPeriods,
     IReadOnlyList<KundaliCharaPeriod>? CharaSignPeriods,
     IReadOnlyList<KundaliCalculationGap> Gaps,
-    KundaliGrahaPositions? GrahaPositions = null);
+    KundaliGrahaPositions? GrahaPositions = null,
+    double? SiderealAscendantLongitude = null);
 
 /// <summary>
 /// One Vimshottari mahadasha period. Both ends are UTC instants; presenting them in the profile's zone is the
@@ -131,9 +132,9 @@ public sealed record KundaliGrahaPositions(
 /// </summary>
 /// <remarks>
 /// Every nullable is explained by an entry in <see cref="Gaps"/>, exactly as for <see cref="KundaliCalculationResult"/>.
-/// The annual ascendant, Muntha and the lord of the year all depend on an ascendant, which the engine withholds as
-/// <see cref="KundaliCalculationReasons.UnvalidatedReference"/>; they appear in <see cref="Gaps"/> rather than as
-/// values, so the chart never carries one the natal chart refuses to publish.
+/// The annual ascendant and Muntha depend on the ascendant and are published only under the same reference gate as the
+/// natal one; when it is closed they appear in <see cref="Gaps"/> rather than as values, so the chart never carries one
+/// the natal chart refuses to publish. The lord of the year is not implemented and is always a gap.
 /// </remarks>
 /// <param name="Year">The Gregorian year whose birthday the return falls on or beside.</param>
 /// <param name="CompletedYears">Whole years completed at the return; the Varsha number.</param>
@@ -142,6 +143,8 @@ public sealed record KundaliGrahaPositions(
 /// <param name="AyanamsaDegrees">The ayanamsa at the return instant.</param>
 /// <param name="Grahas">The nine grahas at the return, under the same publication gate as the natal chart.</param>
 /// <param name="Gaps">Why each absent value is absent.</param>
+/// <param name="AnnualAscendantSiderealLongitude">The sidereal ascendant at the return, for the birth place.</param>
+/// <param name="MunthaSign">Zero-based sign (0 = Aries) of the Muntha: natal ascendant sign plus completed years.</param>
 public sealed record KundaliAnnualChartResult(
     int Year,
     int CompletedYears,
@@ -149,7 +152,9 @@ public sealed record KundaliAnnualChartResult(
     double? NatalSunSiderealLongitude,
     double? AyanamsaDegrees,
     KundaliGrahaPositions? Grahas,
-    IReadOnlyList<KundaliCalculationGap> Gaps);
+    IReadOnlyList<KundaliCalculationGap> Gaps,
+    double? AnnualAscendantSiderealLongitude = null,
+    int? MunthaSign = null);
 
 /// <summary>The Varshaphal paths the engine reports gaps under. Stable: the UI labels them.</summary>
 public static class KundaliAnnualChartPaths

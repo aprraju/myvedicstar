@@ -7,15 +7,14 @@ namespace MyVedicStar.Kundali.Calculation;
 /// </summary>
 /// <remarks>
 /// <para><b>Scope limit, stated up front.</b> Classical Chara dasha (Jaimini) determines each sign's period length by
-/// counting to its lord's position in the chart. That requires an ascendant and all nine planetary positions, and the
-/// ascendant is currently withheld as <c>unvalidated-reference</c> because we have no independent reference for it.
-/// Computing a Chara timeline on top of an unvalidated ascendant would dress an unproven number in the appearance of a
-/// proven one.</para>
+/// counting to its lord's position in the chart. The ascendant is now published when it passes its reference gate, but
+/// the variable-length rules differ between Jaimini variants and none has an independent reference timeline here, so
+/// computing one would dress an unproven number in the appearance of a proven one.</para>
 /// <para>So this type implements only the part that does not depend on the ascendant: <b>the equal-sign progression</b>
 /// - the sequence of signs traversed from a given starting sign, and their start/end instants when each sign is given
 /// the same duration. That progression is well defined and is the skeleton every Chara variant shares; the
 /// variable-length rule that differentiates the variants is deliberately not asserted.</para>
-/// <para>Callers must therefore report Chara as <c>unvalidated-reference</c> until an ascendant reference exists. The
+/// <para>Callers must therefore report Chara as <c>unvalidated-reference</c> until a Chara reference exists. The
 /// equal-period timeline here is not presented as a Chara dasha.</para>
 /// </remarks>
 public static class CharaDasha

@@ -109,7 +109,8 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
     /// result says <c>Complete = false</c> with both missing components named per planet. A total silently missing two
     /// components would be compared against a six-component threshold and read as a weak chart.</para>
     /// <para><b>Bhava Bala is withheld entirely.</b> Every classical Bhava Bala scheme requires the house cusps, which
-    /// require the ascendant, which is not validated. It is returned as an explained empty list rather than as twelve
+    /// require the ascendant, and the Bhava Bala rules themselves are not built. It is returned as an explained empty
+    /// list - the reason naming the missing ascendant when it is withheld, the missing rules otherwise - rather than as twelve
     /// zeros - zero would read as "computed and weak", which is a different and false statement.</para>
     /// </remarks>
     public async Task<KundaliBalaSection> GetBalaAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token)
@@ -149,10 +150,13 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
                 KundaliUnsupportedReasons.EngineUnavailable));
         }
 
-        // Bhava Bala depends on house cusps, hence on the ascendant, which is withheld as unvalidated. The cause is our
-        // own confidence, not the user's birth time, so the code says so.
+        // Bhava Bala depends on house cusps, hence on the ascendant. Without a published ascendant the cause is the
+        // ascendant's own withholding; with one, the Bhava Bala rules themselves are not built, and the reason says that
+        // instead of blaming an ascendant that is now proven.
         unsupported.Add(new KundaliUnsupportedField(nameof(KundaliBalaSection.BhavaBala),
-            KundaliUnsupportedReasons.UnvalidatedReference));
+            engine.SiderealAscendantLongitude is null
+                ? AscendantReasonOf(engine)
+                : KundaliUnsupportedReasons.EngineUnavailable));
 
         if (longitudeByPlanet.Count < shadbalaRules.ScoredPlanets.Count)
         {
@@ -204,9 +208,9 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
     /// live in one payload and every entry carries its own completeness, because a section-level caveat would let a caller
     /// read the satisfied list and never learn that half the catalogue was never looked at.</para>
     /// <para><b>Why some rules are not evaluated.</b> Only sign placements are published for all nine grahas today; the
-    /// ascendant is withheld as unvalidated. Rules that need a house frame - Manglik, in its owner-approved Lagna-only
-    /// form - are therefore reported indeterminate rather than redefined from the Moon, which would be a different
-    /// quantity under the same name.</para>
+    /// ascendant is published only when it passes its reference gate. Rules that need a house frame - Manglik, in its
+    /// owner-approved Lagna-only form - receive it when published and are otherwise reported indeterminate rather than
+    /// redefined from the Moon, which would be a different quantity under the same name.</para>
     /// </remarks>
     public async Task<KundaliYogasSection> GetYogasAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token)
     {
@@ -221,14 +225,7 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
 
         // Only grahas with a published longitude reach the catalogue. A graha that is withheld simply does not appear, so
         // each rule reports it by name as an untested component rather than the whole section being disabled.
-        var signByGraha = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var position in engine.GrahaPositions ?? [])
-        {
-            if (position.SiderealLongitude is { } longitude && position.Sign is not null)
-                signByGraha[position.Graha] = SignIndex(position.Sign);
-        }
-
-        var evaluation = yogaRules.Evaluate(signByGraha);
+        var evaluation = yogaRules.Evaluate(BuildSignByGraha(engine));
 
         // A withheld graha is surfaced once at the section level too, so a consumer that renders only NotEvaluated still
         // sees why. The per-assessment reasons remain the authoritative explanation.
@@ -379,7 +376,8 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
 
         return KundaliVarshaphalSection.Computed(new KundaliAnnualChart(resolvedYear, chart.CompletedYears,
             snapshot.ProfileRevision, returnInstant, natalSun, metadata.Ayanamsa, chart.AyanamsaDegrees ?? 0d, grahas,
-            withheld));
+            withheld, chart.AnnualAscendantSiderealLongitude,
+            chart.MunthaSign is { } muntha ? KundaliSigns.NameOf(muntha) : null));
     }
 
     /// <summary>
@@ -583,10 +581,13 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             display.BirthDate, display.BirthTimeMode, display.BirthTime, display.Latitude, display.Longitude,
             display.TimezoneId, metadata.Ayanamsa));
 
-        // Ascendant stays withheld as unvalidated-reference even though the engine can compute it: no independent
-        // reference exists to validate against, so it is published only when we can defend the number.
-        AddUnsupported(unsupported, nameof(KundaliOverview.Ascendant),
-            KundaliUnsupportedReasons.UnvalidatedReference);
+        // The ascendant is published only when the engine published it (exact birth time and a passed reference
+        // gate). When it did not, the engine's own gap names why; an engine that gave neither a value nor a reason is
+        // still reported, as unvalidated, rather than leaving a silent absence.
+        if (engine.SiderealAscendantLongitude is null
+            && !engine.Gaps.Any(gap => gap.Path == nameof(KundaliOverview.Ascendant)))
+            AddUnsupported(unsupported, nameof(KundaliOverview.Ascendant),
+                KundaliUnsupportedReasons.UnvalidatedReference);
 
         // Presenting placements needs divisional charts and shadbala, neither of which exists yet.
         AddUnsupported(unsupported, nameof(KundaliOverview.KeyPlacements),
@@ -602,7 +603,7 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             ToBirthDetails(display),
             new KundaliOverviewConventions(metadata.EphemerisProvider, metadata.EphemerisVersion, metadata.Ayanamsa,
                 metadata.HouseSystem, metadata.NodeType, metadata.Zodiac),
-            Ascendant: null,
+            Ascendant: engine.SiderealAscendantLongitude is { } ascendant ? AscendantOf(ascendant) : null,
             MoonSign: engine.MoonSign is { } moon ? KundaliSigns.NameOf(moon) : null,
             SunSign: engine.SunSign is { } sun ? KundaliSigns.NameOf(sun) : null,
             CurrentDasha: CurrentDashaOf(engine, unsupported),
@@ -722,7 +723,7 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             : [new KundaliDasha(current.Name, "Yogini", current.StartUtc, current.EndUtc)]);
     }
 
-    /// <summary>Chara is withheld: its period lengths need an ascendant, and the ascendant is itself unvalidated.</summary>
+    /// <summary>Chara is withheld: only an equal-sign progression exists, not a validated Chara dasha.</summary>
     private static (IReadOnlyList<KundaliDasha> Periods, IReadOnlyList<KundaliDasha> Path) BuildChara(
         KundaliEngineDashaTimeline timeline, List<KundaliUnsupportedField> gaps)
     {
@@ -1016,12 +1017,11 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             var calculation = calculationEngine.Calculate(new KundaliEngineInput(snapshot.DateOfBirth,
                 snapshot.BirthTimeMode, snapshot.BirthTime, snapshot.Latitude, snapshot.Longitude,
                 snapshot.TimezoneId, ayanamsa));
-            // The engine reports Manglik as an assessment with a status; an unvalidated reference is not "not manglik".
-            // Literal rather than a shared constant: Business does not reference the calculation project (the
-            // dependency runs inward), and importing one constant to reference a string is not worth a project edge.
-            return calculation.Gaps.Any(gap => gap.Reason == "unvalidated-reference")
-                ? "indeterminate"
-                : "known";
+            // The side's status is the yoga catalogue's own Manglik verdict (satisfied, not-satisfied or
+            // indeterminate), so the comparison and the yogas section can never disagree about one chart.
+            var evaluation = yogaRules.Evaluate(BuildSignByGraha(calculation));
+            return evaluation.Evaluated.Concat(evaluation.NotEvaluated)
+                .FirstOrDefault(result => result.Code == ManglikCode)?.Status ?? "indeterminate";
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -1123,7 +1123,9 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             unsupported.Add(new KundaliUnsupportedField($"Planets.{graha.Name}", graha.Reason));
 
         var sun = published.FirstOrDefault(graha => graha.Name == "Sun");
-        var planets = published.Select(graha => BuildPlanet(graha, sun)).ToArray();
+        // Houses are whole signs counted from the published ascendant; without one, house stays null.
+        var ascendantSign = engine.SiderealAscendantLongitude is { } lagna ? SignOfLongitude(lagna) : (int?)null;
+        var planets = published.Select(graha => BuildPlanet(graha, sun, ascendantSign)).ToArray();
 
         // With no positions at all, retrograde state and combustion are not "false" - they are unknown. Reporting
         // false would be a factual claim the engine cannot support.
@@ -1158,7 +1160,7 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
     /// cannot supply (house, and motion when the provider stated none) stay null rather than defaulting to a plausible
     /// false.
     /// </summary>
-    private KundaliPlanetDetail BuildPlanet(NatalGraha graha, NatalGraha? sun)
+    private KundaliPlanetDetail BuildPlanet(NatalGraha graha, NatalGraha? sun, int? ascendantSign)
     {
         var longitude = graha.Longitude;
         var signIndex = (int)Math.Floor(longitude / 30.0) % 12;
@@ -1180,7 +1182,7 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             NatalGrahaPlacements.DegreeWithinSign(longitude),
             NakshatraNames[nakshatraIndex],
             pada,
-            null,
+            ascendantSign is { } lagnaSign ? WholeSignHouse(signIndex, lagnaSign) : null,
             graha.Retrograde,
             Combustion(graha, sun),
             dignityRules.DignityOf(graha.Name, longitude),
@@ -1383,10 +1385,10 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
 
         if (signByReference.Count < AshtakavargaScored().Count + 1)
         {
-            // The cause is an unvalidated ascendant, not an inexact birth time: the birth time may be perfectly
-            // exact and the table still cannot be built. Labelling it requires-exact-birth-time would tell a user to
-            // go and fix a birth time that is already correct, in the one place this module is trying hardest to be
-            // honest about why something is missing.
+            // The cause is a withheld reference point (the ascendant or a graha), not an inexact birth time: the birth
+            // time may be perfectly exact and the table still cannot be built. Labelling it requires-exact-birth-time
+            // would tell a user to go and fix a birth time that is already correct, in the one place this module is
+            // trying hardest to be honest about why something is missing.
             unsupported.Add(new KundaliUnsupportedField(nameof(KundaliAshtakavargaSection.Bhinna),
                 KundaliUnsupportedReasons.UnvalidatedReference));
             unsupported.Add(new KundaliUnsupportedField(nameof(KundaliAshtakavargaSection.Sarva),
@@ -1419,8 +1421,8 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
     }
 
     /// <summary>
-    /// Maps each reference point to its sign index. The ascendant is deliberately excluded: it is withheld as
-    /// unvalidated-reference, so no Ashtakavarga table can be scored and the caller receives a gap instead.
+    /// Maps each reference point to its sign index, the ascendant included when the engine published it. A withheld
+    /// ascendant is reported with the engine's own reason and leaves the map one short, so no table is scored.
     /// </summary>
     private static Dictionary<string, int> SignByReference(KundaliEngineResult engine,
         List<KundaliUnsupportedField> unsupported)
@@ -1434,9 +1436,12 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             signs[graha.Graha] = ((int)Math.Floor(longitude / 30.0) % 12 + 12) % 12;
         }
 
-        // The ascendant is required by every classical table and is not yet validated, so its absence is reported with
-        // its own reason rather than folded into a generic gap.
-        unsupported.Add(new KundaliUnsupportedField("Ascendant", KundaliUnsupportedReasons.UnvalidatedReference));
+        // The ascendant is a reference point of every classical table. Its absence is reported with its own reason
+        // rather than folded into a generic gap.
+        if (engine.SiderealAscendantLongitude is { } ascendant)
+            signs[AscendantKey] = SignOfLongitude(ascendant);
+        else
+            unsupported.Add(new KundaliUnsupportedField(AscendantKey, AscendantReasonOf(engine)));
         return signs;
     }
 
@@ -1664,7 +1669,10 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
                 unassessableWithoutEntry));
     }
 
-    /// <summary>Sign index 0..11 per graha, for the rule engine. Grahas without a longitude are omitted.</summary>
+    /// <summary>
+    /// Sign index 0..11 per graha, plus the ascendant under <see cref="AscendantKey"/> when the engine published it, for
+    /// the rule engine. Anything without a published longitude is omitted, so a rule that needs it reports it missing.
+    /// </summary>
     private static Dictionary<string, int> BuildSignByGraha(KundaliEngineResult engine)
     {
         var signByGraha = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -1674,7 +1682,35 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
                 signByGraha[position.Graha] = SignIndex(position.Sign);
         }
 
+        if (engine.SiderealAscendantLongitude is { } ascendant)
+            signByGraha[AscendantKey] = SignOfLongitude(ascendant);
+
         return signByGraha;
     }
+
+    /// <summary>The reference-point name of the ascendant, shared by the yoga and Ashtakavarga rule sets.</summary>
+    private const string AscendantKey = "Ascendant";
+
+    /// <summary>The yoga catalogue code of the Manglik dosha.</summary>
+    private const string ManglikCode = "manglik";
+
+    /// <summary>Zero-based whole sign (0 = Aries) of a sidereal longitude, wrapping negatives forward.</summary>
+    private static int SignOfLongitude(double longitude) => ((int)Math.Floor(longitude / 30.0) % 12 + 12) % 12;
+
+    /// <summary>Whole-sign house 1..12 of a sign counted from the ascendant's sign, the ascendant's sign being the 1st.</summary>
+    private static int WholeSignHouse(int sign, int ascendantSign) => ((sign - ascendantSign + 12) % 12) + 1;
+
+    /// <summary>The published ascendant: sign, arc within it, and nakshatra, all from the sidereal longitude.</summary>
+    private static KundaliAscendant AscendantOf(double longitude)
+    {
+        var sign = SignOfLongitude(longitude);
+        return new KundaliAscendant(KundaliSigns.NameOf(sign), NatalGrahaPlacements.DegreeWithinSign(longitude),
+            NakshatraNames[(int)Math.Floor(longitude / NakshatraSpan) % 27]);
+    }
+
+    /// <summary>Why the engine did not publish the ascendant: its own gap reason, or unvalidated when it gave none.</summary>
+    private static string AscendantReasonOf(KundaliEngineResult engine) =>
+        engine.Gaps.FirstOrDefault(gap => gap.Path == AscendantKey)?.Reason
+        ?? KundaliUnsupportedReasons.UnvalidatedReference;
 
 }
