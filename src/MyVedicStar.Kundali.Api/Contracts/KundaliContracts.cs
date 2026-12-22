@@ -371,22 +371,41 @@ public sealed record KundaliChartHouseResponse(string Sign, IReadOnlyList<Kundal
         value.Sign, value.Placements.Select(KundaliChartPlacementResponse.From).ToArray());
 }
 
-public sealed record KundaliChartPlacementResponse(string Planet, string Sign, decimal DegreeWithinSign)
+/// <summary>One placement. The UI contract names the arc within the sign <c>degree</c>.</summary>
+public sealed record KundaliChartPlacementResponse(
+    string Planet,
+    string Sign,
+    [property: System.Text.Json.Serialization.JsonPropertyName("degree")] decimal DegreeWithinSign)
 {
     public static KundaliChartPlacementResponse From(MyVedicStar.Kundali.Shared.KundaliChartPlacement value) =>
         new(value.Planet, value.Sign, value.DegreeWithinSign);
 }
 
-public sealed record KundaliChartPrecisionResponse(string Status, string? Reason)
+/// <summary>Chart precision in the UI's vocabulary: the business layer's <c>validated</c> is the UI's <c>computed</c>
+/// (every published placement passed the reference gate). A null reason is omitted, because the schema rejects null.
+/// </summary>
+public sealed record KundaliChartPrecisionResponse(
+    string Status,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Reason)
 {
     public static KundaliChartPrecisionResponse From(MyVedicStar.Kundali.Shared.KundaliChartPrecision value) =>
-        new(value.Status, value.Reason);
+        new(value.Status == "validated" ? "computed" : value.Status, value.Reason);
 }
 
 
 
-/// <summary>KUN-08 planets response. <c>Rules</c> and <c>Planets</c> make different claims and must be read
-/// separately: rules are implemented and tested, placements are what the engine could actually produce.</summary>
+/// <summary>KUN-08 planets response, shaped for the UI contract (<c>kundali-planets.ts</c>).</summary>
+/// <remarks>
+/// <para>The UI's closed vocabularies are lower-case: planet <c>sun</c>, dignity <c>own-sign</c>, aspect type
+/// <c>full</c>. A field the calculation could not produce is omitted and named in that planet's own
+/// <c>unsupported</c>, never sent as null (the schema rejects null, and the whole section failed to parse in
+/// production). A graha with no position is still listed, carrying only its reason, so it is explained rather than
+/// silently absent.</para>
+/// <para>Aspects: the business layer reports the SIGNS a graha aspects (Parashari, whole-sign). The UI contract names
+/// the GRAHAS aspected, so each aspected sign resolves to the placed grahas occupying it, as a full aspect. A sign
+/// with no placed graha yields no aspect.</para>
+/// </remarks>
 public sealed record KundaliPlanetsSectionResponse(
     string HouseSystem,
     string AspectMethod,
@@ -394,12 +413,28 @@ public sealed record KundaliPlanetsSectionResponse(
     IReadOnlyList<KundaliPlanetDetailResponse> Planets,
     IReadOnlyList<KundaliUnsupportedResponse> Unsupported)
 {
-    public static KundaliPlanetsSectionResponse From(MyVedicStar.Kundali.Shared.KundaliPlanetsSection value) => new(
-        value.HouseSystem,
-        value.AspectMethod,
-        KundaliRuleCapabilitiesResponse.From(value.Rules),
-        value.Planets.Select(KundaliPlanetDetailResponse.From).ToArray(),
-        value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray());
+    public static KundaliPlanetsSectionResponse From(MyVedicStar.Kundali.Shared.KundaliPlanetsSection value)
+    {
+        var placed = value.Planets.ToArray();
+        var withheld = value.Unsupported
+            .Where(field => field.Path.StartsWith(PlanetPathPrefix, StringComparison.Ordinal)
+                && PlanetNames.Contains(field.Path[PlanetPathPrefix.Length..]))
+            .Select(field => KundaliPlanetDetailResponse.Withheld(field.Path[PlanetPathPrefix.Length..], field.Reason));
+
+        return new(
+            value.HouseSystem,
+            value.AspectMethod,
+            KundaliRuleCapabilitiesResponse.From(value.Rules),
+            placed.Select(planet => KundaliPlanetDetailResponse.From(planet, placed))
+                .Concat(withheld)
+                .ToArray(),
+            value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray());
+    }
+
+    private const string PlanetPathPrefix = "Planets.";
+
+    private static readonly HashSet<string> PlanetNames = new(StringComparer.Ordinal)
+        { "Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu" };
 }
 
 public sealed record KundaliRuleCapabilitiesResponse(
@@ -415,28 +450,83 @@ public sealed record KundaliRuleCapabilitiesResponse(
 
 public sealed record KundaliPlanetDetailResponse(
     string Planet,
-    double Longitude,
-    string Sign,
-    decimal DegreeInSign,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    double? Longitude,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Sign,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    decimal? DegreeInSign,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? Nakshatra,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     int? Pada,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     int? House,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     bool? Retrograde,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     bool? Combust,
-    string Dignity,
-    IReadOnlyList<KundaliPlanetAspectResponse> Aspects)
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Dignity,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<KundaliPlanetAspectResponse>? Aspects,
+    IReadOnlyList<KundaliUnsupportedResponse> Unsupported)
 {
-    public static KundaliPlanetDetailResponse From(MyVedicStar.Kundali.Shared.KundaliPlanetDetail value) => new(
-        value.Planet, value.Longitude, value.Sign, value.DegreeInSign, value.Nakshatra, value.Pada, value.House,
-        value.Retrograde, value.Combust, value.Dignity,
-        value.Aspects.Select(KundaliPlanetAspectResponse.From).ToArray());
+    /// <summary>One placed graha. <paramref name="placed"/> is every placed graha, to resolve aspected signs.</summary>
+    public static KundaliPlanetDetailResponse From(MyVedicStar.Kundali.Shared.KundaliPlanetDetail value,
+        IReadOnlyList<MyVedicStar.Kundali.Shared.KundaliPlanetDetail> placed)
+    {
+        var id = value.Planet.ToLowerInvariant();
+        var unsupported = new List<KundaliUnsupportedResponse>();
+        // House needs the ascendant, which is withheld until validated; retrograde and combustion need speeds and
+        // positions the engine does not publish yet.
+        if (value.Nakshatra is null) unsupported.Add(new($"planets/{id}/nakshatra", "engine-unavailable"));
+        if (value.Pada is null) unsupported.Add(new($"planets/{id}/pada", "engine-unavailable"));
+        if (value.House is null) unsupported.Add(new($"planets/{id}/house", "unvalidated-reference"));
+        if (value.Retrograde is null) unsupported.Add(new($"planets/{id}/retrograde", "engine-unavailable"));
+        if (value.Combust is null) unsupported.Add(new($"planets/{id}/combust", "engine-unavailable"));
+
+        var aspects = value.Aspects
+            .SelectMany(aspect => placed.Where(other => other.Planet != value.Planet && other.Sign == aspect.To))
+            .Select(other => new KundaliPlanetAspectResponse(other.Planet.ToLowerInvariant(), "full"))
+            .Distinct()
+            .ToArray();
+
+        return new(id, value.Longitude, value.Sign, value.DegreeInSign, value.Nakshatra, value.Pada, value.House,
+            value.Retrograde, value.Combust, DignityId(value.Dignity), aspects, unsupported);
+    }
+
+    /// <summary>A graha with no position: listed with its reason and nothing else.</summary>
+    public static KundaliPlanetDetailResponse Withheld(string planet, string reason)
+    {
+        var id = planet.ToLowerInvariant();
+        return new(id, null, null, null, null, null, null, null, null, null, null,
+            [new($"planets/{id}", UnsupportedReason(reason))]);
+    }
+
+    /// <summary>The UI's dignity vocabulary. An unrecognised state is omitted rather than sent as a value it rejects.</summary>
+    private static string? DignityId(string dignity) => dignity switch
+    {
+        "Exalted" => "exalted",
+        "Moolatrikona" => "moolatrikona",
+        "Own" => "own-sign",
+        "Friendly" => "friendly",
+        "Neutral" => "neutral",
+        "Enemy" => "enemy",
+        "Debilitated" => "debilitated",
+        _ => null
+    };
+
+    /// <summary>The per-field reason set the UI accepts; anything else is the engine being unable to supply it.</summary>
+    private static string UnsupportedReason(string reason) => reason switch
+    {
+        "birth-time-unknown" or "birth-time-approximate" or "requires-exact-birth-time" or "unvalidated-reference"
+            => reason,
+        _ => "engine-unavailable"
+    };
 }
 
-public sealed record KundaliPlanetAspectResponse(string To, string Type)
-{
-    public static KundaliPlanetAspectResponse From(MyVedicStar.Kundali.Shared.KundaliPlanetAspect value) =>
-        new(value.To, value.Type);
-}
+public sealed record KundaliPlanetAspectResponse(string To, string Type);
 
 
 

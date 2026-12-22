@@ -41,6 +41,9 @@ public sealed class UiSchemaChartsTests
         facade = KundaliTestProvider.Create()
             .With(profiles).With(repository).With(alerts).With(metadata).With(engine)
             .With(Substitute.For<IKundaliResultCache>())
+            // The real rules, so a placed graha's dignity, aspects and divisional sign are what production computes.
+            .With<IKundaliDignityRules>(new CalculationDignityRules())
+            .With<IKundaliDivisionalMapper>(new CalculationDivisionalMapper())
             .BuildFacade();
     }
 
@@ -53,6 +56,25 @@ public sealed class UiSchemaChartsTests
             "kundali-charts.ts", "divisionalChartResponseSchema", json, "charts-d9");
         using var doc = JsonDocument.Parse(json);
         Assert.Equal("D9", doc.RootElement.GetProperty("divisional").GetString());
+    }
+
+    [Fact]
+    public async Task A_chart_with_placements_is_computed_and_parses()
+    {
+        // Production returned status "validated" with reason null, which the UI rejects on both counts; the
+        // withheld-only test above could never produce it.
+        engine.Calculate(Arg.Any<KundaliEngineInput>()).Returns(new KundaliEngineResult(293.7857, 327.8196, 9, 10,
+            null, null, null, Array.Empty<KundaliEngineGap>()));
+
+        var section = await facade.GetChartsAsync(user, profileId, 1, Token);
+        var json = JsonSerializer.Serialize(KundaliChartsSectionResponse.From(section), ApiJson);
+
+        UiContractConformanceTests.AssertUiSchemaAccepts(
+            "kundali-charts.ts", "divisionalChartResponseSchema", json, "charts-d1-placed");
+        using var doc = JsonDocument.Parse(json);
+        var precision = doc.RootElement.GetProperty("precision");
+        Assert.Equal("computed", precision.GetProperty("status").GetString());
+        Assert.False(precision.TryGetProperty("reason", out _));
     }
 
     [Theory]
