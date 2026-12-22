@@ -765,10 +765,9 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
                 "Unknown divisional chart. See the capabilities endpoint for the supported divisions.");
         }
 
-        // A division the engine supports but the UI schema cannot name (D4, D16, D20, D24, D27, D40, D45) is refused
-        // the same way as an unknown one - a 400, not a 500 from the serialiser and never a guess at a neighbour
-        // (api#323). The rule lives here so every caller gets it, including a division the capabilities endpoint
-        // currently advertises.
+        // A division the engine supports but the UI schema cannot name is refused the same way as an unknown one - a
+        // 400, not a 500 from the serialiser and never a guess at a neighbour (api#323). Every Shodashvarga is named
+        // today; the guard stays so a future division cannot reach the serialiser before the schema names it.
         if (!KundaliCapabilities.IsNamedDivisional(divisional))
         {
             throw new ValidationException(
@@ -783,6 +782,32 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
             display.BirthDate, display.BirthTimeMode, display.BirthTime, display.Latitude, display.Longitude,
             display.TimezoneId, metadata.Ayanamsa));
 
+        return BuildChart(divisional, engine);
+    }
+
+    /// <summary>
+    /// Shodashvarga: the sixteen vargas of BPHS ch. 6 for an owned profile, from ONE engine run, each built exactly as
+    /// the single-chart endpoint builds it - so a varga here can never disagree with the same varga there, and each
+    /// keeps its own precision (D60 stays provisional on its own entry).
+    /// </summary>
+    public async Task<KundaliVargasSection> GetVargasAsync(ClaimsPrincipal user, Guid profileId,
+        CancellationToken token)
+    {
+        var display = await ReadOwnedDisplayAsync(user, profileId, token);
+        var metadata = await metadataReader.GetAsync(user, token);
+
+        var engine = calculationEngine.Calculate(new KundaliEngineInput(
+            display.BirthDate, display.BirthTimeMode, display.BirthTime, display.Latitude, display.Longitude,
+            display.TimezoneId, metadata.Ayanamsa));
+
+        return new KundaliVargasSection(KundaliCapabilities.ShodashvargaCharts
+            .Select(divisional => BuildChart(divisional, engine))
+            .ToArray());
+    }
+
+    /// <summary>One divisional chart from an engine result: precision first, then placements only when it allows.</summary>
+    private KundaliChartsSection BuildChart(int divisional, KundaliEngineResult engine)
+    {
         // Status and reason must agree: both describe the same fact. The chart is published as validated when the
         // luminaries it is anchored on are published; every other graha is placed only when the engine published it
         // through its reference gate, so a withheld graha is absent from the chart rather than guessed. Emitting status
@@ -853,6 +878,13 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
         12 => "Dwadasamsa",
         30 => "Trimsamsa",
         60 => "Shashtiamsa",
+        4 => "Chaturthamsa",
+        16 => "Shodasamsa",
+        20 => "Vimsamsa",
+        24 => "Chaturvimsamsa",
+        27 => "Saptavimsamsa",
+        40 => "Khavedamsa",
+        45 => "Akshavedamsa",
         _ => $"D{divisional}"
     };
 

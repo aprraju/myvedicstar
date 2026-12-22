@@ -370,13 +370,12 @@ public sealed record KundaliChartsSectionResponse(
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The schema's <c>divisionalChartValues</c> is <c>["D1","D2","D3","D7","D9","D10","D12","D30","D60","BhavaChalit"]</c>.
-    /// The first nine are the mechanically derived <c>D{n}</c>; <c>BhavaChalit</c> has no number and is deliberately NOT
+    /// The schema's <c>divisionalChartValues</c> names the sixteen Shodashvarga charts as <c>D{n}</c> plus
+    /// <c>BhavaChalit</c>; <c>BhavaChalit</c> has no number and is deliberately NOT
     /// mapped here - the app treats it as absent, not as a numeric division, so this endpoint cannot produce it.
     /// </para>
     /// <para>
-    /// A value outside the enum is REFUSED, not snapped to a neighbour. Both sides are closed: the engine's capability
-    /// boundary lists divisions this schema does not name (D4, D16, D20, D24, D27, D40, D45). Mapping to the nearest
+    /// A value outside the enum is REFUSED, not snapped to a neighbour. Both sides are closed. Mapping to the nearest
     /// member would publish a chart labelled with a division that was never computed, so an unmapped number throws and
     /// names the value. Extending the schema, not this mapping, is the way to add one.
     /// </para>
@@ -386,16 +385,30 @@ public sealed record KundaliChartsSectionResponse(
         1 => "D1",
         2 => "D2",
         3 => "D3",
+        4 => "D4",
         7 => "D7",
         9 => "D9",
         10 => "D10",
         12 => "D12",
+        16 => "D16",
+        20 => "D20",
+        24 => "D24",
+        27 => "D27",
         30 => "D30",
+        40 => "D40",
+        45 => "D45",
         60 => "D60",
         _ => throw new InvalidOperationException(
             $"divisional {divisional} has no entry in the UI schema's closed divisionalChartValues enum; " +
             "refusing to map it to a different division. If it should be served, the schema must gain it first."),
     };
+}
+
+/// <summary>Shodashvarga response (UI contract <c>kundali-vargas.ts</c>): each entry is a full chart response.</summary>
+public sealed record KundaliVargasResponse(IReadOnlyList<KundaliChartsSectionResponse> Vargas)
+{
+    public static KundaliVargasResponse From(MyVedicStar.Kundali.Shared.KundaliVargasSection value) =>
+        new(value.Vargas.Select(KundaliChartsSectionResponse.From).ToArray());
 }
 
 public sealed record KundaliChartHouseResponse(string Sign, IReadOnlyList<KundaliChartPlacementResponse> Placements)

@@ -101,6 +101,12 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
 
 
 
+    /// <summary>Shodashvarga: the sixteen BPHS ch. 6 vargas from one engine run, each in the single-chart shape with its
+    /// own precision - D60 is provisional on its own entry (ADR-0016), the others are unaffected.</summary>
+    [HttpGet("{profileId:guid}/sections/vargas"), ProducesResponseType<KundaliVargasResponse>(200)]
+    public async Task<ActionResult<KundaliVargasResponse>> Vargas(Guid profileId, CancellationToken token) =>
+        Ok(KundaliVargasResponse.From(await facade.GetVargasAsync(User, profileId, token)));
+
     /// <summary>KUN-08 planets section. The response separates implemented <c>rules</c> from actual <c>placements</c>:
     /// dignity and aspect rules cover all nine grahas, but a placement appears only when the engine has a position for
     /// it. Anything absent is named in <c>unsupported</c> - never an empty cell.</summary>

@@ -28,7 +28,7 @@ public sealed class DivisionalChartsTests
     {
         // For each equal-partition division, every part index must be reachable inside one sign and the mapping must
         // change exactly when the part changes - no part swallowing another's degrees.
-        foreach (var divisions in new[] { 3, 7, 9, 10, 12 })
+        foreach (var divisions in new[] { 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 40, 45 })
         {
             for (var sign = 0; sign < 12; sign++)
             {
@@ -76,12 +76,67 @@ public sealed class DivisionalChartsTests
     }
 
     [Fact]
-    public void An_unimplemented_division_is_rejected_rather_than_approximated()
+    public void A_division_outside_the_sixteen_vargas_is_rejected_rather_than_approximated()
     {
-        // D16 uses a different construction; returning a cyclic-shift guess would be a wrong chart presented as a
-        // real one.
-        Assert.False(DivisionalCharts.IsImplemented(16));
-        Assert.Throws<ArgumentOutOfRangeException>(() => DivisionalCharts.SignIn(16, 45.0));
+        // D5, D6 and D8 are not Shodashavarga charts; returning a cyclic-shift guess would be a wrong chart presented
+        // as a real one.
+        Assert.False(DivisionalCharts.IsImplemented(5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DivisionalCharts.SignIn(8, 45.0));
+    }
+
+    [Fact]
+    public void The_sixteen_vargas_of_BPHS_chapter_6_are_all_implemented()
+    {
+        Assert.Equal([1, 2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60], DivisionalCharts.ImplementedDivisions);
+    }
+
+    /// <summary>
+    /// The first part's sign of each varga, per BPHS ch. 6, for a representative movable/odd (Aries), fixed/even
+    /// (Taurus) and dual/odd (Gemini) sign, and for the element rule of D27 the watery Cancer as well.
+    /// </summary>
+    [Theory]
+    [InlineData(4, 0, 0)] [InlineData(4, 1, 1)]                          // D4: the sign itself
+    [InlineData(16, 0, 0)] [InlineData(16, 1, 4)] [InlineData(16, 2, 8)]  // D16: Aries / Leo / Sagittarius
+    [InlineData(20, 0, 0)] [InlineData(20, 1, 8)] [InlineData(20, 2, 4)]  // D20: Aries / Sagittarius / Leo
+    [InlineData(24, 0, 4)] [InlineData(24, 1, 3)]                         // D24: Leo for odd, Cancer for even
+    [InlineData(27, 0, 0)] [InlineData(27, 1, 3)] [InlineData(27, 2, 6)] [InlineData(27, 3, 9)] // fire/earth/air/water
+    [InlineData(27, 4, 0)] [InlineData(27, 11, 9)]
+    [InlineData(40, 0, 0)] [InlineData(40, 1, 6)]                         // D40: Aries for odd, Libra for even
+    [InlineData(45, 0, 0)] [InlineData(45, 1, 4)] [InlineData(45, 2, 8)]  // D45: Aries / Leo / Sagittarius
+    public void Each_varga_starts_from_the_sign_BPHS_names(int divisions, int sourceSign, int expectedFirst)
+    {
+        Assert.Equal(expectedFirst, DivisionalCharts.SignIn(divisions, MidOfPart(sourceSign, 0, divisions)));
+    }
+
+    [Fact]
+    public void D4_runs_through_the_kendras_from_the_sign()
+    {
+        // Leo: Leo, Scorpio, Aquarius, Taurus.
+        Assert.Equal([4, 7, 10, 1], Enumerable.Range(0, 4).Select(part => DivisionalCharts.SignIn(4, MidOfPart(4, part, 4))));
+    }
+
+    [Fact]
+    public void Cyclic_vargas_advance_one_sign_per_part_and_wrap()
+    {
+        // Every equal-partition varga beyond D4 counts on one sign per part from its start, so part n is start + n.
+        foreach (var divisions in new[] { 16, 20, 24, 27, 40, 45 })
+        {
+            for (var sign = 0; sign < 12; sign++)
+            {
+                var first = DivisionalCharts.SignIn(divisions, MidOfPart(sign, 0, divisions));
+                for (var part = 0; part < divisions; part++)
+                    Assert.Equal((first + part) % 12, DivisionalCharts.SignIn(divisions, MidOfPart(sign, part, divisions)));
+            }
+        }
+    }
+
+    [Fact]
+    public void D27_is_continuous_across_the_zodiac()
+    {
+        // The element rule makes the 27 parts of each sign continue where the previous sign stopped: 108 nakshatra
+        // padas, each to the next sign. Part k of the whole circle is sign k mod 12.
+        for (var k = 0; k < 324; k++)
+            Assert.Equal(k % 12, DivisionalCharts.SignIn(27, (k + 0.5) * (30.0 / 27.0)));
     }
 
     [Fact]

@@ -704,6 +704,9 @@ public sealed record KundaliPlanetAspect(string To, string Type);
 /// </summary>
 /// <param name="Divisional">The division actually used, echoed so a caller never infers it from the request.</param>
 /// <param name="Precision">Whether the chart's placements are validated; a chart is never published without saying so.</param>
+/// <summary>Shodashvarga: every varga, in BPHS ch. 6 order, each a complete chart section.</summary>
+public sealed record KundaliVargasSection(IReadOnlyList<KundaliChartsSection> Vargas);
+
 public sealed record KundaliChartsSection(
     int Divisional,
     string Method,

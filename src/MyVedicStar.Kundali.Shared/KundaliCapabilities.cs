@@ -62,11 +62,16 @@ public static class KundaliCapabilities
     /// `BhavaChalit` is in the schema but has no numeric division, so it is not reachable from the int the API takes.
     /// </remarks>
     public static readonly IReadOnlyList<string> WireDivisionalCharts =
-        ["D1", "D2", "D3", "D7", "D9", "D10", "D12", "D30", "D60", "BhavaChalit"];
+        ["D1", "D2", "D3", "D4", "D7", "D9", "D10", "D12", "D16", "D20", "D24", "D27", "D30", "D40", "D45", "D60",
+            "BhavaChalit"];
+
+    /// <summary>The sixteen vargas of BPHS ch. 6 (Shodashavarga), in the order the text lists them: the set the
+    /// vargas section returns. Every one is supported or provisional above.</summary>
+    public static readonly IReadOnlyList<int> ShodashvargaCharts = [1, 2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60];
 
     /// <summary>
-    /// Whether a divisional NUMBER has a name in the UI schema's enum. False for divisions the engine supports but the
-    /// schema cannot label (D4, D16, D20, D24, D27, D40, D45) - those must be refused, not served with a guess.
+    /// Whether a divisional NUMBER has a name in the UI schema's enum. A division the schema cannot label must be
+    /// refused, not served with a guess.
     /// </summary>
     public static bool IsNamedDivisional(int divisions) => WireDivisionalCharts.Contains("D" + divisions);
 
