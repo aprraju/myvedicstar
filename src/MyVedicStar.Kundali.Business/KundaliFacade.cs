@@ -765,17 +765,21 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             display.BirthDate, display.BirthTimeMode, display.BirthTime, display.Latitude, display.Longitude,
             display.TimezoneId, metadata.Ayanamsa));
 
-        // A chart needs a longitude per planet. We have two, and only when the birth time is exact. The houses are
-        // therefore built from sun and moon only - not a placeholder for the other seven, which would look like a
-        // complete chart with five planets silently missing.
-        // Status and reason must agree: both describe the same fact. A chart needs a longitude per planet, we have two
-        // (and only when the birth time is exact), so a chart built from two bodies is unvalidated rather than
-        // complete - that is the unvalidated-reference case, not a birth-time case. Emitting status
-        // "unvalidated-reference" beside reason "requires-exact-birth-time" made the two fields contradict.
+        // Status and reason must agree: both describe the same fact. The chart is published as validated when the
+        // luminaries it is anchored on are published; every other graha is placed only when the engine published it
+        // through its reference gate, so a withheld graha is absent from the chart rather than guessed. Emitting status
+        // "unvalidated-reference" beside reason "requires-exact-birth-time" made the two fields contradict (#113).
         var precision = engine.SiderealSunLongitude is not null && engine.SiderealMoonLongitude is not null
             ? new KundaliChartPrecision(ValidatedStatus, null)
             : new KundaliChartPrecision(UnvalidatedReferenceStatus,
                 KundaliUnsupportedReasons.UnvalidatedReference);
+
+        // A division the capability boundary accepts only provisionally (D60) has no mapping rule in the calculation
+        // project, which refuses rather than approximates. Asking it anyway threw and surfaced as a 500; the honest
+        // answer is an unplaced chart that says the engine cannot produce this division's signs.
+        if (!divisionalMapper.IsImplemented(divisional))
+            precision = new KundaliChartPrecision(UnvalidatedReferenceStatus,
+                KundaliUnsupportedReasons.EngineUnavailable);
 
         return new KundaliChartsSection(
             divisional,
@@ -784,13 +788,14 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             precision);
     }
 
-    /// <summary>Builds the twelve sign houses and places whichever bodies the engine produced.</summary>
+    /// <summary>Builds the twelve sign houses and places every graha the engine published.</summary>
     private IReadOnlyList<KundaliChartHouse> BuildHouses(int divisional, KundaliEngineResult engine)
     {
-        var placements = new List<KundaliChartPlacement>(2);
-
-        AddPlacement(placements, "Sun", divisional, engine.SiderealSunLongitude);
-        AddPlacement(placements, "Moon", divisional, engine.SiderealMoonLongitude);
+        var placements = NatalGrahaPlacements.From(engine).Published
+            .Select(graha => new KundaliChartPlacement(graha.Name,
+                KundaliSigns.NameOf(divisionalMapper.SignIn(divisional, graha.Longitude)),
+                NatalGrahaPlacements.DegreeWithinSign(graha.Longitude)))
+            .ToArray();
 
         // Every sign appears exactly once, even when empty: a chart with missing houses is not a chart, and a client
         // should not have to synthesise them.
@@ -798,19 +803,6 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             .Select(sign => new KundaliChartHouse(sign,
                 placements.Where(placement => placement.Sign == sign).ToArray()))
             .ToArray();
-    }
-
-    private void AddPlacement(List<KundaliChartPlacement> target, string planet, int divisional,
-        double? siderealLongitude)
-    {
-        if (siderealLongitude is not { } longitude)
-            return;
-
-        var signIndex = divisionalMapper.SignIn(divisional, longitude);
-        var degreeWithinSign = (decimal)(longitude - (Math.Floor(longitude / 30.0) * 30.0));
-
-        target.Add(new KundaliChartPlacement(planet, KundaliSigns.NameOf(signIndex),
-            Math.Round(degreeWithinSign, 4)));
     }
 
     private const string ValidatedStatus = "validated";
@@ -1111,13 +1103,6 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
         "Uttara Bhadrapada", "Revati"
     ];
 
-    /// <summary>Bodies the engine can place today. Anything else is listed as rule-only, never as an empty placement.</summary>
-    private static readonly string[] BodiesWithPositions = ["Sun", "Moon"];
-
-    /// <summary>Grahas the dignity and aspect rules cover but for which no position exists yet.</summary>
-    private static readonly string[] BodiesWithoutPositions =
-        ["Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"];
-
     public async Task<KundaliPlanetsSection> GetPlanetsAsync(ClaimsPrincipal user, Guid profileId,
         CancellationToken token)
     {
@@ -1130,21 +1115,19 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
 
         var unsupported = new List<KundaliUnsupportedField>();
 
-        // The rules exist for every graha; the positions do not. Stating both is the only way a caller can tell
-        // "we cannot compute this" from "we can compute it but not for your chart yet".
-        foreach (var body in BodiesWithoutPositions)
-            unsupported.Add(new KundaliUnsupportedField($"Planets.{body}", KundaliUnsupportedReasons.EngineUnavailable));
+        // Every graha the engine published is placed; every graha it withheld is named with the engine's reason. The
+        // rules exist for all nine, so stating both lets a caller tell "we cannot compute this" from "not for your
+        // chart yet".
+        var (published, withheld) = NatalGrahaPlacements.From(engine);
+        foreach (var graha in withheld)
+            unsupported.Add(new KundaliUnsupportedField($"Planets.{graha.Name}", graha.Reason));
 
-        var planets = new List<KundaliPlanetDetail>(BodiesWithPositions.Length);
-
-        AddPlanet(planets, unsupported, "Sun", engine.SiderealSunLongitude);
-        AddPlanet(planets, unsupported, "Moon", engine.SiderealMoonLongitude);
-
-        var hasAnyPosition = planets.Count > 0;
+        var sun = published.FirstOrDefault(graha => graha.Name == "Sun");
+        var planets = published.Select(graha => BuildPlanet(graha, sun)).ToArray();
 
         // With no positions at all, retrograde state and combustion are not "false" - they are unknown. Reporting
         // false would be a factual claim the engine cannot support.
-        if (!hasAnyPosition)
+        if (planets.Length == 0)
         {
             // Neither is a birth-time problem. Retrograde is a derivative of a position, and combustion needs the
             // Sun's and the planet's longitudes; with no published positions there is nothing to derive either from.
@@ -1164,35 +1147,25 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             new KundaliRuleCapabilities(
                 dignityRules.DignityStates,
                 ["Parashari-WholeSign"],
-                BodiesWithPositions,
-                BodiesWithoutPositions),
+                published.Select(graha => graha.Name).ToArray(),
+                withheld.Select(graha => graha.Name).ToArray()),
             planets,
             unsupported);
     }
 
     /// <summary>
-    /// Adds one placement. Dignity is computed from the rule, not looked up; the values the rules need but the engine
-    /// cannot supply (retrograde, house) stay null rather than defaulting to a plausible false.
+    /// One placement. Dignity is computed from the rule, not looked up; the values the rules need but the engine
+    /// cannot supply (house, and motion when the provider stated none) stay null rather than defaulting to a plausible
+    /// false.
     /// </summary>
-    private void AddPlanet(List<KundaliPlanetDetail> target, List<KundaliUnsupportedField> unsupported,
-        string planet, double? siderealLongitude)
+    private KundaliPlanetDetail BuildPlanet(NatalGraha graha, NatalGraha? sun)
     {
-        if (siderealLongitude is not { } longitude)
-        {
-            // Reached only when the engine produced no longitude for this body. The engine's own reason travels in the
-            // section's gaps, so this is the per-planet echo of it; it must not claim birth-time uncertainty when the
-            // real cause is an engine that could not compute the body or a provider whose value is unproven.
-            unsupported.Add(new KundaliUnsupportedField($"Planets.{planet}",
-                KundaliUnsupportedReasons.UnvalidatedReference));
-            return;
-        }
-
+        var longitude = graha.Longitude;
         var signIndex = (int)Math.Floor(longitude / 30.0) % 12;
-        var degreeInSign = (decimal)(longitude - (signIndex * 30.0));
 
         // Aspects are emitted as the signs this planet projects onto; resolving a sign to occupant bodies is a
         // different question that needs those bodies' positions.
-        var aspects = dignityRules.AspectedSigns(planet, signIndex)
+        var aspects = dignityRules.AspectedSigns(graha.Name, signIndex)
             .Select(sign => new KundaliPlanetAspect(KundaliSigns.NameOf(sign), "Parashari-WholeSign"))
             .ToArray();
 
@@ -1200,19 +1173,29 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
         var nakshatraIndex = (int)Math.Floor(longitude / NakshatraSpan) % 27;
         var pada = (int)Math.Floor((longitude % NakshatraSpan) / (NakshatraSpan / 4)) + 1;
 
-        target.Add(new KundaliPlanetDetail(
-            planet,
+        return new KundaliPlanetDetail(
+            graha.Name,
             longitude,
             KundaliSigns.NameOf(signIndex),
-            Math.Round(degreeInSign, 4),
+            NatalGrahaPlacements.DegreeWithinSign(longitude),
             NakshatraNames[nakshatraIndex],
             pada,
             null,
-            null,
-            null,
-            dignityRules.DignityOf(planet, longitude),
-            aspects));
+            graha.Retrograde,
+            Combustion(graha, sun),
+            dignityRules.DignityOf(graha.Name, longitude),
+            aspects);
     }
+
+    /// <summary>
+    /// Combustion against the published Sun. Evaluated only when both positions are published and the graha's motion
+    /// is known - Mercury's and Venus's orbs narrow when retrograde, so an unknown motion is an unknown verdict, and the
+    /// rule is applied uniformly rather than for some grahas only. The orb table and its source live with the rule.
+    /// </summary>
+    private bool? Combustion(NatalGraha graha, NatalGraha? sun) =>
+        sun is not null && graha.Retrograde is { } retrograde
+            ? dignityRules.IsCombust(graha.Name, graha.Longitude, sun.Longitude, retrograde)
+            : null;
 
     /// <summary>
     /// KUN-13 transit section. The reference instant is resolved once and echoed, so the caller never has to assume

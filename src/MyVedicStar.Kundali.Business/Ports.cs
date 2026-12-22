@@ -283,8 +283,11 @@ public sealed record KundaliEngineDashaTimeline(
     IReadOnlyList<KundaliEngineGrahaPosition>? GrahaPositions = null);
 
 /// <summary>One graha's placement as the engine produced it. <c>Sign</c> is null when no longitude is available.</summary>
+/// <param name="Retrograde">True when the graha's longitude is decreasing at the instant, as the graha provider derived
+/// it (the astronomy package takes a symmetric finite difference of the same tropical longitude, +/-0.5 day; the Sun is
+/// never retrograde and the mean nodes always are). Null when the provider did not state a motion.</param>
 public sealed record KundaliEngineGrahaPosition(string Graha, double? SiderealLongitude, string? Sign,
-    string? Reason);
+    string? Reason, bool? Retrograde = null);
 
 
 
