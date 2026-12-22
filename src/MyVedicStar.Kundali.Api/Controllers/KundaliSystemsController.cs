@@ -8,7 +8,7 @@ using MyVedicStar.Kundali.Business;
 
 namespace MyVedicStar.API.Controllers;
 
-/// <summary>Kundali alternative-system endpoints (KP). Request parsing and response shaping only; ownership and
+/// <summary>Kundali alternative-system endpoints (KP, Jaimini, upagrahas). Request parsing and response shaping only; ownership and
 /// validation live in the business facade. A foreign profile id is a 404, never a 403.</summary>
 [ApiController, Authorize(Policy = AuthPolicyNames.ApiScope), Route("api/v1/kundali")]
 [EnableRateLimiting(RateLimitPolicyNames.AuthenticatedStandard)]
@@ -38,4 +38,23 @@ public sealed class KundaliSystemsController(IKundaliSystemsFacade facade) : Con
         CancellationToken token) =>
         Ok(KundaliKpRulingPlanetsResponse.From(
             await facade.GetKpRulingPlanetsAsync(User, at, latitude, longitude, tz, token)));
+
+    /// <summary>
+    /// Jaimini: the seven Chara karakas, the Karakamsa (navamsa sign of the Atmakaraka), the Karakamsa chart (Rashi
+    /// placements with the Karakamsa as first house), the Swamsa chart (Navamsa placements, same first house) and the
+    /// Arudha padas A1-A12 (A12 = Upapada) with BPHS 29 exceptions, plus their chart. Withheld with a reason when the
+    /// birth time is not exact or the ascendant or a graha is withheld.
+    /// </summary>
+    [HttpGet("{profileId:guid}/sections/jaimini"), ProducesResponseType<KundaliJaiminiResponse>(200)]
+    public async Task<ActionResult<KundaliJaiminiResponse>> Jaimini(Guid profileId, CancellationToken token) =>
+        Ok(KundaliJaiminiResponse.From(await facade.GetJaiminiAsync(User, profileId, token)));
+
+    /// <summary>
+    /// Upagrahas: Dhuma, Vyatipata, Parivesha, Indrachapa and Upaketu (BPHS 3.61-65, from the Sun) and Gulika and Mandi
+    /// (from the birth day's frame), each with sign, longitude, nakshatra and pada, and a Rashi chart placing them beside
+    /// the grahas. Gulika/Mandi are withheld with <c>timeBasedReason</c> when they cannot be cast.
+    /// </summary>
+    [HttpGet("{profileId:guid}/sections/upagrahas"), ProducesResponseType<KundaliUpagrahasResponse>(200)]
+    public async Task<ActionResult<KundaliUpagrahasResponse>> Upagrahas(Guid profileId, CancellationToken token) =>
+        Ok(KundaliUpagrahasResponse.From(await facade.GetUpagrahasAsync(User, profileId, token)));
 }
