@@ -28,8 +28,9 @@ public sealed partial class KundaliOwnershipTests
         factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.Metadata.GetMetadata<ControllerActionDescriptor>() is not null)
+            // Every controller of the Kundali API assembly (the chart and the chart-details controllers).
             .Where(endpoint => endpoint.Metadata.GetRequiredMetadata<ControllerActionDescriptor>()
-                .ControllerTypeInfo.Name is "KundaliController" or "KundaliSystemsController")
+                .ControllerTypeInfo.Assembly.GetName().Name == "MyVedicStar.Kundali.Api")
             .ToArray();
 
     [Fact]
