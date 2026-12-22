@@ -306,6 +306,11 @@ internal sealed class UnconfiguredKundaliCalculationEngine : IKundaliCalculation
             new KundaliEngineGap("Jupiter", KundaliEngineReasons.NotImplemented),
             new KundaliEngineGap("SadeSati", KundaliEngineReasons.NotImplemented)
         ]);
+
+    /// <summary>No annual chart without an engine: the return instant is reported as not implemented.</summary>
+    public KundaliEngineAnnualChart CalculateAnnualChart(KundaliAnnualChartQuery query) =>
+        new(query.Year, query.Year - query.Input.BirthDate.Year, null, null, null, null,
+            [new KundaliEngineGap("varshaphal/solar-return/instant-utc", KundaliEngineReasons.NotImplemented)]);
 }
 /// <summary>Fallback used when composition has not supplied the real mapper. Reports nothing as implemented, so a
 /// missing registration surfaces as an unsupported chart rather than a silently wrong one.</summary>

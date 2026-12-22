@@ -17,10 +17,9 @@ namespace MyVedicStar.Kundali.Shared;
 /// nothing was assessed at all. Collapsing the two into "absent" is the defect: absence cannot tell a reader whether the
 /// astrologer looked and declined or never looked.</para>
 ///
-/// <para><b>No varshaphal payload is invented here.</b> The engine has no annual chart, so
-/// <see cref="KundaliVarshaphalSection"/> can only ever be the not-available branch. A field for annual-chart facts would
-/// have to be filled with something, and a fabricated annual chart in a wire contract is a claim the product cannot
-/// stand behind.</para>
+/// <para><b>No varshaphal payload is invented here.</b> <see cref="KundaliVarshaphalSection"/> carries an annual chart
+/// only when the engine computed one (api#210); every value in it is an engine value, and every value the engine withheld
+/// is listed with its reason.</para>
 /// </remarks>
 public sealed record KundaliInterpretationsSection(
     long SourceRevision,
@@ -128,22 +127,55 @@ public static class KundaliInterpretationReasons
 }
 
 /// <summary>
-/// The varshaphal half of KUN-14, which the engine cannot serve: it has no annual chart.
+/// The varshaphal half of KUN-14: the annual chart, or why there is none.
 /// </summary>
 /// <remarks>
-/// This record carries no annual-chart fields at all. Any field for solar-return facts, annual houses or year lords would
-/// have to be populated with something, and the only thing available to populate it with would be invention. The
-/// contract therefore has one shape - the not-available branch.
+/// <see cref="Chart"/> is non-null exactly when <see cref="Available"/> is true. The two cannot disagree because the only
+/// constructors are <see cref="Computed"/> and <see cref="Unavailable"/>.
 /// </remarks>
-/// <param name="Available">Always false. Present so a client reads a capability statement instead of inferring one from
-/// an absent object.</param>
-/// <param name="Reason">The stable wire reason, from <see cref="KundaliVarshaphalReasons"/>.</param>
-public sealed record KundaliVarshaphalSection(bool Available, string Reason)
+/// <param name="Available">Whether an annual chart was computed.</param>
+/// <param name="Reason">The stable wire reason, from <see cref="KundaliVarshaphalReasons"/>; <c>computed</c> when
+/// available.</param>
+/// <param name="Chart">The annual chart, or null when not available.</param>
+public sealed record KundaliVarshaphalSection(bool Available, string Reason, KundaliAnnualChart? Chart = null)
 {
-    /// <summary>The only value this deployment can produce.</summary>
+    /// <summary>The section when no engine is configured.</summary>
     public static KundaliVarshaphalSection NotAvailable { get; } =
         new(false, KundaliVarshaphalReasons.EngineHasNoAnnualChart);
+
+    /// <summary>A computed annual chart.</summary>
+    public static KundaliVarshaphalSection Computed(KundaliAnnualChart chart) =>
+        new(true, KundaliVarshaphalReasons.Computed, chart ?? throw new ArgumentNullException(nameof(chart)));
+
+    /// <summary>No annual chart, for one of <see cref="KundaliVarshaphalReasons.All"/>.</summary>
+    public static KundaliVarshaphalSection Unavailable(string reason) => new(false, reason);
 }
+
+/// <summary>
+/// KUN-14 (api#210): one annual chart - the sidereal solar return for a year and the grahas at it.
+/// </summary>
+/// <param name="Year">The Gregorian year whose birthday the return falls on or beside.</param>
+/// <param name="CompletedYears">Whole years completed at the return.</param>
+/// <param name="SourceRevision">The profile revision the chart was computed from.</param>
+/// <param name="ReturnInstantUtc">The solar-return instant.</param>
+/// <param name="NatalSunSiderealLongitude">The natal sidereal solar longitude, in degrees.</param>
+/// <param name="Ayanamsa">The ayanamsa the chart is reckoned in.</param>
+/// <param name="AyanamsaDegrees">The ayanamsa at the return, in degrees.</param>
+/// <param name="Grahas">Grahas whose longitude at the return the engine published.</param>
+/// <param name="Withheld">Annual values the engine withheld, each with its reason.</param>
+public sealed record KundaliAnnualChart(
+    int Year,
+    int CompletedYears,
+    long SourceRevision,
+    DateTimeOffset ReturnInstantUtc,
+    double NatalSunSiderealLongitude,
+    string Ayanamsa,
+    double AyanamsaDegrees,
+    IReadOnlyList<KundaliAnnualGraha> Grahas,
+    IReadOnlyList<KundaliUnsupportedField> Withheld);
+
+/// <summary>One graha at the solar return.</summary>
+public sealed record KundaliAnnualGraha(string Graha, double SiderealLongitude, string Sign);
 
 /// <summary>Why the annual-chart surface is unavailable. A closed set, so a second cause is added deliberately rather
 /// than as a new free-form string.</summary>
@@ -162,8 +194,18 @@ public static class KundaliVarshaphalReasons
     /// <summary>api#210: the annual chart is not enabled for this profile.</summary>
     public const string NotEnabled = "not-enabled";
 
+    /// <summary>api#210: the return is anchored on the birth instant, and this profile records no birth time.</summary>
+    public const string BirthTimeUnknown = "birth-time-unknown";
+
+    /// <summary>api#210: the return is anchored on the birth instant, and this profile's birth time is a window.</summary>
+    public const string BirthTimeApproximate = "birth-time-approximate";
+
+    /// <summary>The reason a computed section carries. Not a gap, so not in <see cref="All"/>.</summary>
+    public const string Computed = "computed";
+
     public static readonly IReadOnlyList<string> All =
-        [EngineHasNoAnnualChart, NatalSunUnavailable, SolarReturnNotFound, NotEnabled];
+        [EngineHasNoAnnualChart, NatalSunUnavailable, SolarReturnNotFound, NotEnabled, BirthTimeUnknown,
+         BirthTimeApproximate];
 }
 
 /// <summary>

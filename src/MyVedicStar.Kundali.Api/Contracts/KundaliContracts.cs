@@ -135,37 +135,102 @@ public sealed record KundaliInterpretationFactorResponse(string Id, string Descr
         new(value.Id, value.Description);
 }
 
-/// <summary>KUN-14 varshaphal, shaped for the UI contract (api#322).</summary>
+/// <summary>KUN-14 varshaphal, shaped for the UI contract (api#322, api#210).</summary>
 /// <remarks>
 /// <para>
-/// The UI validates this payload against <c>kundali-varshaphal.ts</c> before rendering, and that schema is a
-/// discriminated union on <c>availability</c> - there is no <c>available</c> boolean in it, and its reason enum is the
-/// shared <c>unsupportedReasonSchema</c>, not the API's own <c>KundaliVarshaphalReasons</c> strings. The first shape
-/// this route sent (<c>{ available: false, reason: "engine-has-no-annual-chart" }</c>) therefore failed safeParse on
-/// every 200 response, exactly as yogas and ashtakavarga did before #308/#311.
+/// The UI validates this payload against <c>kundali-varshaphal.ts</c>: a discriminated union on <c>availability</c>.
+/// <c>computed</c> carries <c>chart</c> and no <c>reason</c>; every other availability carries <c>reason</c> and no
+/// <c>chart</c>. Both properties are omitted when null, so the absent one is absent rather than <c>null</c>, which the
+/// strict schema would reject.
 /// </para>
 /// <para>
-/// The engine has no annual chart, so the only response is the capability gap: <c>availability: unsupported</c> with a
-/// reason from the UI's closed enum. No chart field exists on this type, so one can never be sent alongside the gap.
+/// Reasons are mapped onto the UI's closed <c>unsupportedReasonSchema</c>, not passed through: an unknown string fails the
+/// client's safeParse and the section stops rendering at all.
 /// </para>
 /// </remarks>
-public sealed record KundaliVarshaphalResponse(string Availability, string Reason)
+public sealed record KundaliVarshaphalResponse(
+    string Availability,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Reason,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    KundaliVarshaphalChartResponse? Chart = null)
 {
     public static KundaliVarshaphalResponse From(MyVedicStar.Kundali.Shared.KundaliVarshaphalSection value) =>
-        new(value.Available ? "computed" : "unsupported",
-            value.Available ? value.Reason : VarshaphalUnavailableReason(value.Reason));
+        value is { Available: true, Chart: { } chart }
+            ? new("computed", null, KundaliVarshaphalChartResponse.From(chart))
+            : new("unsupported", VarshaphalUnavailableReason(value.Reason));
 
-    /// <summary>
-    /// Maps the API's own varshaphal reason onto the UI's closed <c>unsupportedReasonValues</c>. The two vocabularies
-    /// are different on purpose (the UI enum is shared across sections), so the mapping is explicit rather than a
-    /// pass-through: an unknown string fails the client's safeParse and the section stops rendering at all.
-    /// </summary>
+    /// <summary>Maps the API's own varshaphal reason onto the UI's closed <c>unsupportedReasonValues</c>.</summary>
     private static string VarshaphalUnavailableReason(string apiReason) => apiReason switch
     {
-        MyVedicStar.Kundali.Shared.KundaliVarshaphalReasons.EngineHasNoAnnualChart => "engine-unavailable",
+        MyVedicStar.Kundali.Shared.KundaliVarshaphalReasons.BirthTimeUnknown => "birth-time-unknown",
+        MyVedicStar.Kundali.Shared.KundaliVarshaphalReasons.BirthTimeApproximate => "birth-time-approximate",
         _ => "engine-unavailable"
     };
 }
+
+/// <summary>The annual chart on the wire: engine paths with engine-formatted values, and the withheld paths.</summary>
+/// <param name="AnnualYear">The Varsha year.</param>
+/// <param name="AnnualAscendant">Omitted while the ascendant is withheld; the withheld list then names it.</param>
+/// <param name="Values">One row per published annual value.</param>
+/// <param name="Withheld">One row per withheld annual value, with its reason.</param>
+/// <param name="Revision">The profile revision the chart was computed from, so the UI can tell it stale.</param>
+public sealed record KundaliVarshaphalChartResponse(
+    int AnnualYear,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? AnnualAscendant,
+    IReadOnlyList<KundaliVarshaphalValueResponse> Values,
+    IReadOnlyList<KundaliVarshaphalWithheldResponse> Withheld,
+    string Revision)
+{
+    private static readonly System.Globalization.CultureInfo Invariant = System.Globalization.CultureInfo.InvariantCulture;
+
+    public static KundaliVarshaphalChartResponse From(MyVedicStar.Kundali.Shared.KundaliAnnualChart chart)
+    {
+        var values = new List<KundaliVarshaphalValueResponse>
+        {
+            new("varshaphal/solar-return/instant-utc",
+                chart.ReturnInstantUtc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", Invariant)),
+            new("varshaphal/completed-years", chart.CompletedYears.ToString(Invariant)),
+            new("varshaphal/natal/sun", Longitude(chart.NatalSunSiderealLongitude)),
+            new("varshaphal/ayanamsa",
+                $"{chart.Ayanamsa} {chart.AyanamsaDegrees.ToString("0.0000", Invariant)}°"),
+        };
+        values.AddRange(chart.Grahas.Select(graha => new KundaliVarshaphalValueResponse(
+            $"varshaphal/annual/{graha.Graha.ToLowerInvariant()}", Longitude(graha.SiderealLongitude, graha.Sign))));
+
+        return new KundaliVarshaphalChartResponse(chart.Year, null, values,
+            chart.Withheld.Select(field => new KundaliVarshaphalWithheldResponse(field.Path, WithheldReason(field.Reason)))
+                .ToArray(),
+            chart.SourceRevision.ToString(Invariant));
+    }
+
+    /// <summary><c>Cancer 27°41′12″</c>: the sign and the arc within it, to the arcsecond.</summary>
+    private static string Longitude(double siderealLongitude, string? sign = null)
+    {
+        var normalized = ((siderealLongitude % 360d) + 360d) % 360d;
+        var signName = sign ?? MyVedicStar.Kundali.Shared.KundaliSigns.NameOf((int)(normalized / 30d) % 12);
+        var totalSeconds = (int)Math.Round((normalized % 30d) * 3600d);
+        if (totalSeconds >= 30 * 3600) totalSeconds = (30 * 3600) - 1;
+        return $"{signName} {totalSeconds / 3600}°{totalSeconds / 60 % 60:00}′{totalSeconds % 60:00}″";
+    }
+
+    /// <summary>Engine reasons onto the UI's closed enum; an engine gap with no UI code reads as engine-unavailable.</summary>
+    private static string WithheldReason(string engineReason) => engineReason switch
+    {
+        "unvalidated-reference" => "unvalidated-reference",
+        "requires-exact-birth-time" => "requires-exact-birth-time",
+        "birth-time-unknown" => "birth-time-unknown",
+        "birth-time-approximate" => "birth-time-approximate",
+        _ => "engine-unavailable"
+    };
+}
+
+/// <summary>One published annual value.</summary>
+public sealed record KundaliVarshaphalValueResponse(string Path, string Value);
+
+/// <summary>One withheld annual value and why.</summary>
+public sealed record KundaliVarshaphalWithheldResponse(string Path, string Reason);
 
 /// <summary>The published capability boundary (ADR-0016 section 3), returned as data.</summary>
 public sealed record KundaliCapabilitiesResponse(
@@ -407,7 +472,7 @@ public static class AvailabilityReason
         "engine-unavailable", "rule-not-implemented", "rule-set-version-missing", "postponed",
         "not-in-scope", "storage-disabled", "birth-time-unknown", "birth-time-approximate",
         "birth-data-incomplete", "chart-style-unsupported", "transit-data-unavailable",
-        "reference-date-invalid", "reconciliation-failed", "unknown"
+        "reference-date-invalid", "unvalidated-reference", "reconciliation-failed", "unknown"
     };
 
     /// <summary>Maps one engine reason onto the closed UI enum, falling back to <c>unknown</c>.</summary>
@@ -415,8 +480,8 @@ public static class AvailabilityReason
     {
         if (string.IsNullOrWhiteSpace(engineReason)) return "unknown";
         if (Known.Contains(engineReason)) return engineReason;
-        // unvalidated-reference, not-yet-active, no-interval-in-span, outside-dasha-span and any future engine value
-        // all land here. Specificity is lost; the payload stays parseable and the message stays true.
+        // not-yet-active, no-interval-in-span, outside-dasha-span and any future engine value all land here
+        // (unvalidated-reference joined the UI enum in ui#179 and is passed through). Specificity is lost; the payload stays parseable and the message stays true.
         return "unknown";
     }
 }

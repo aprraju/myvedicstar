@@ -129,7 +129,7 @@ public sealed class KundaliEngineCallGuardTests : IDisposable
             .ToArray();
 
         Assert.Equal(
-            new[] { "Calculate", "CalculateDashaTimeline", "CalculateTransits" },
+            new[] { "Calculate", "CalculateAnnualChart", "CalculateDashaTimeline", "CalculateTransits" },
             members);
 
         // And each one must actually be counted by the double, or the contract above is decorative.
@@ -158,7 +158,7 @@ public sealed class KundaliEngineCallGuardTests : IDisposable
                 Array.Empty<KundaliEngineGap>());
         }
 
-        // The other two members are part of the same port, so a call to either is also engine work and must be counted.
+        // The other members are part of the same port, so a call to either is also engine work and must be counted.
         // Leaving them out would let a future style path call CalculateDashaTimeline and still pass the guard.
         public KundaliEngineDashaTimeline CalculateDashaTimeline(KundaliDashaQuery query)
         {
@@ -170,6 +170,13 @@ public sealed class KundaliEngineCallGuardTests : IDisposable
         {
             Calls++;
             return new KundaliEngineTransits(string.Empty, [], string.Empty, [], null,
+                Array.Empty<KundaliEngineGap>());
+        }
+
+        public KundaliEngineAnnualChart CalculateAnnualChart(KundaliAnnualChartQuery query)
+        {
+            Calls++;
+            return new KundaliEngineAnnualChart(query.Year, 0, null, null, null, null,
                 Array.Empty<KundaliEngineGap>());
         }
     }

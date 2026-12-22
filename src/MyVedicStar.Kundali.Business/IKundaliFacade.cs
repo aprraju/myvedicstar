@@ -127,7 +127,9 @@ public interface IKundaliFacade
     /// not: an unowned or missing profile id must refuse exactly as every other section does, so this route cannot be
     /// used to probe for another account's profile ids.</para>
     /// </remarks>
-    Task<KundaliVarshaphalSection> GetVarshaphalAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token);
+    /// <param name="year">The year whose solar return to cast; null means the Varsha year running now.</param>
+    Task<KundaliVarshaphalSection> GetVarshaphalAsync(ClaimsPrincipal user, Guid profileId, int? year,
+        CancellationToken token);
 
     KundaliCapabilityReport GetCapabilities();
 

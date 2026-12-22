@@ -114,6 +114,75 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
     }
 
     /// <summary>
+    /// KUN-14 (api#210): the Varshaphal for one year - the sidereal solar return and the grahas at it.
+    /// </summary>
+    /// <remarks>
+    /// <para>The natal Sun and the return are measured under the same ayanamsa, so a sidereal return is a sidereal
+    /// return and not a tropical one relabelled. The return is the one inside the requested calendar year.</para>
+    /// <para><paramref name="knownReturnUtc"/> is a return already found and persisted for this input and year. When it
+    /// is supplied the search is skipped and the chart is cast at that instant, so a stored year is read rather than
+    /// recomputed.</para>
+    /// </remarks>
+    public KundaliAnnualChartResult CalculateAnnualChart(KundaliCalculationRequest request, int year,
+        DateTimeOffset? knownReturnUtc = null)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var gaps = new List<KundaliCalculationGap>();
+        var completedYears = year - request.BirthDate.Year;
+
+        // The return is anchored on the birth instant, so an inexact birth time makes every annual value
+        // indeterminate, exactly as it does the dashas.
+        if (request.BirthTimeMode != BirthTimeMode.Known || !request.BirthTime.HasValue)
+        {
+            AddGap(gaps, KundaliAnnualChartPaths.ReturnInstant, KundaliCalculationReasons.RequiresExactBirthTime);
+            AddGap(gaps, KundaliAnnualChartPaths.NatalSun, KundaliCalculationReasons.RequiresExactBirthTime);
+            return new KundaliAnnualChartResult(year, completedYears, null, null, null, null, gaps);
+        }
+
+        var birthJulianDay = JulianDay.FromInstant(ResolveBirthInstant(request));
+        var natalSun = SiderealSunAt(birthJulianDay);
+
+        // The astronomy package's solver, which round-trips the engine to within 3 arcseconds and keeps the return
+        // inside the requested year (its own tests pin both).
+        var returnJulianDay = knownReturnUtc is { } known
+            ? JulianDay.FromInstant(Instant.FromDateTimeOffset(known))
+            : SolarReturn.Find(natalSun, year, ephemeris, ayanamsa);
+
+        // Every annual value that needs an ascendant inherits the natal ascendant's withholding.
+        AddGap(gaps, KundaliAnnualChartPaths.Ascendant, KundaliCalculationReasons.UnvalidatedReference);
+        AddGap(gaps, KundaliAnnualChartPaths.Muntha, KundaliCalculationReasons.UnvalidatedReference);
+        AddGap(gaps, KundaliAnnualChartPaths.YearLord, KundaliCalculationReasons.UnvalidatedReference);
+
+        if (returnJulianDay is not { } returnDay)
+        {
+            AddGap(gaps, KundaliAnnualChartPaths.ReturnInstant, KundaliCalculationReasons.NotImplemented);
+            return new KundaliAnnualChartResult(year, completedYears, null, natalSun, null, null, gaps);
+        }
+
+        var ayanamsaAtReturn = ayanamsa.GetDegrees(returnDay);
+        var natalGaps = new List<KundaliCalculationGap>();
+        var grahas = BuildGrahaPositions(returnDay, ayanamsaAtReturn, natalGaps);
+
+        // The natal graha gap paths name the natal section; re-home them under the annual paths so a reader binds each
+        // reason to the annual value it explains.
+        foreach (var graha in grahas?.Withheld ?? [])
+            AddGap(gaps, KundaliAnnualChartPaths.Graha(graha.Graha),
+                graha.Reason?.StartsWith(GrahaReasonCodes.NotImplemented, StringComparison.Ordinal) == true
+                    ? KundaliCalculationReasons.NotImplemented
+                    : KundaliCalculationReasons.UnvalidatedReference);
+
+        // A stored instant is echoed exactly; a Julian-day round trip would shift it by microseconds.
+        return new KundaliAnnualChartResult(year, completedYears,
+            knownReturnUtc ?? JulianDay.ToInstant(returnDay).ToDateTimeOffset(), natalSun, ayanamsaAtReturn, grahas,
+            gaps);
+    }
+
+    /// <summary>Sidereal solar longitude at a Julian Day UT, under the injected ayanamsa.</summary>
+    private double SiderealSunAt(double julianDayUt) =>
+        Normalize(ephemeris.GetSunLongitude(julianDayUt) - ayanamsa.GetDegrees(julianDayUt));
+
+    /// <summary>
     /// The nine-graha section. The gate that decides which longitudes may be published lives in
     /// <see cref="GrahaPositionsResolver"/>, not here: this method only adapts the astronomy vocabulary to the Kundali one.
     /// </summary>
@@ -215,5 +284,9 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
 public interface IKundaliEngine
 {
     KundaliCalculationResult Calculate(KundaliCalculationRequest request);
+
+    /// <summary>KUN-14 (api#210): the Varshaphal for one year. See <see cref="KundaliEngine.CalculateAnnualChart"/>.</summary>
+    KundaliAnnualChartResult CalculateAnnualChart(KundaliCalculationRequest request, int year,
+        DateTimeOffset? knownReturnUtc = null);
 }
 

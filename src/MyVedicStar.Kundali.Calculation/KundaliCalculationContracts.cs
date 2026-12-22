@@ -125,3 +125,41 @@ public sealed record KundaliGrahaPositions(
     public IReadOnlyList<KundaliGrahaPosition> Withheld =>
         Grahas.Where(graha => !graha.SiderealLongitude.HasValue).ToArray();
 }
+
+/// <summary>
+/// KUN-14 (api#210): one Varshaphal (annual chart) - the sidereal solar return for one year and the grahas at it.
+/// </summary>
+/// <remarks>
+/// Every nullable is explained by an entry in <see cref="Gaps"/>, exactly as for <see cref="KundaliCalculationResult"/>.
+/// The annual ascendant, Muntha and the lord of the year all depend on an ascendant, which the engine withholds as
+/// <see cref="KundaliCalculationReasons.UnvalidatedReference"/>; they appear in <see cref="Gaps"/> rather than as
+/// values, so the chart never carries one the natal chart refuses to publish.
+/// </remarks>
+/// <param name="Year">The Gregorian year whose birthday the return falls on or beside.</param>
+/// <param name="CompletedYears">Whole years completed at the return; the Varsha number.</param>
+/// <param name="ReturnInstantUtc">The solar-return instant, or null when it could not be found.</param>
+/// <param name="NatalSunSiderealLongitude">The natal sidereal solar longitude the return is measured against.</param>
+/// <param name="AyanamsaDegrees">The ayanamsa at the return instant.</param>
+/// <param name="Grahas">The nine grahas at the return, under the same publication gate as the natal chart.</param>
+/// <param name="Gaps">Why each absent value is absent.</param>
+public sealed record KundaliAnnualChartResult(
+    int Year,
+    int CompletedYears,
+    DateTimeOffset? ReturnInstantUtc,
+    double? NatalSunSiderealLongitude,
+    double? AyanamsaDegrees,
+    KundaliGrahaPositions? Grahas,
+    IReadOnlyList<KundaliCalculationGap> Gaps);
+
+/// <summary>The Varshaphal paths the engine reports gaps under. Stable: the UI labels them.</summary>
+public static class KundaliAnnualChartPaths
+{
+    public const string ReturnInstant = "varshaphal/solar-return/instant-utc";
+    public const string NatalSun = "varshaphal/natal/sun";
+    public const string Ascendant = "varshaphal/annual/ascendant";
+    public const string Muntha = "varshaphal/annual/muntha";
+    public const string YearLord = "varshaphal/annual/year-lord";
+
+    /// <summary>The path of one graha at the return, e.g. <c>varshaphal/annual/sun</c>.</summary>
+    public static string Graha(string graha) => $"varshaphal/annual/{graha.ToLowerInvariant()}";
+}

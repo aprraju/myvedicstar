@@ -93,6 +93,20 @@ internal sealed class KundaliCalculationEngineAdapter : IKundaliCalculationEngin
         throw new NotSupportedException(
             "The natal calculation adapter does not serve transits; resolve IKundaliCalculationEngine instead.");
 
+    public KundaliEngineAnnualChart CalculateAnnualChart(KundaliAnnualChartQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var result = _engine.CalculateAnnualChart(ToRequest(query.Input), query.Year, query.KnownReturnUtc);
+        return new KundaliEngineAnnualChart(result.Year, result.CompletedYears, result.ReturnInstantUtc,
+            result.NatalSunSiderealLongitude, result.AyanamsaDegrees,
+            result.Grahas?.Grahas
+                .Select(graha => new KundaliEngineGrahaPosition(graha.Graha, graha.SiderealLongitude,
+                    graha.Sign, graha.Reason))
+                .ToArray(),
+            result.Gaps.Select(gap => new KundaliEngineGap(gap.Path, gap.Reason)).ToArray());
+    }
+
     /// <summary>Path position to level name. Indexed because the engine returns the chain outermost first.</summary>
     private static readonly string[] LevelNames = ["Mahadasha", "Antara", "Pratyantar"];
 
