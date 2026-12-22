@@ -40,6 +40,37 @@ public sealed class YoginiAndCharaDashaTests
     }
 
     [Fact]
+    public void A_lifetime_timeline_repeats_the_cycle_and_covers_the_vimshottari_span()
+    {
+        // Production regression: a 1973 birth had no current Yogini period in 2026, because only the first 36-year
+        // cycle was built.
+        var periods = YoginiDasha.BuildLifetime(NakshatraWidth / 2.0, Birth);
+
+        var spanYears = (periods[^1].EndUtc - Birth).TotalDays / 365.25;
+        Assert.True(spanYears >= 120.0, $"covers {spanYears:F1} years");
+        Assert.True(spanYears < 128.0, "stops within one period of the horizon");
+
+        for (var i = 1; i < periods.Count; i++)
+        {
+            Assert.Equal(periods[i - 1].EndUtc, periods[i].StartUtc);
+            Assert.False(periods[i].IsRemainder);
+            // The order never breaks across a cycle boundary: Sankata is followed by Mangala.
+            var expectedNext = YoginiDasha.Names[(YoginiDasha.Names.ToList().IndexOf(periods[i - 1].Name) + 1) % 8];
+            Assert.Equal(expectedNext, periods[i].Name);
+        }
+
+        // Every later period runs its full term.
+        foreach (var period in periods.Skip(1))
+        {
+            var days = YoginiDasha.YearsOf(period.Name) * 365.25;
+            Assert.InRange((period.EndUtc - period.StartUtc).TotalDays, days - 1, days + 1);
+        }
+
+        var fiftyYearsOn = Birth + Duration.FromDays(50 * 365.25);
+        Assert.NotNull(YoginiDasha.PeriodAt(periods, fiftyYearsOn));
+    }
+
+    [Fact]
     public void A_moon_on_a_nakshatra_boundary_starts_a_whole_period_not_a_remainder()
     {
         var periods = YoginiDasha.BuildPeriods(0.0, Birth);

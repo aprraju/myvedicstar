@@ -121,7 +121,7 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
                 period.EndUtc.ToDateTimeOffset(), period.IsRemainder))
             .ToArray();
 
-        var yogini = YoginiDasha.BuildPeriods(moonSidereal, birthInstant)
+        var yogini = YoginiDasha.BuildLifetime(moonSidereal, birthInstant)
             .Select(period => new KundaliYoginiPeriod(period.Name, period.Ruler,
                 period.StartUtc.ToDateTimeOffset(), period.EndUtc.ToDateTimeOffset(), period.IsRemainder))
             .ToArray();
