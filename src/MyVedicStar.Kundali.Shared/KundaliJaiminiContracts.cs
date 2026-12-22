@@ -1,0 +1,54 @@
+namespace MyVedicStar.Kundali.Shared;
+
+/// <summary>One Chara karaka.</summary>
+public sealed record KundaliCharaKaraka(string Karaka, string Planet, double DegreesInSign);
+
+/// <summary>One Arudha pada. <c>Pada</c> is <c>A1</c>..<c>A12</c>; A12 is the Upapada (UL).</summary>
+/// <param name="Exception">True when the pada fell in the house itself or the 7th from it and was moved.</param>
+public sealed record KundaliArudhaPada(string Pada, int House, string Sign, string Lord, bool Exception);
+
+/// <summary>A sign-based chart: one entry per sign from Aries, and the sign treated as the first house.</summary>
+public sealed record KundaliSignChart(IReadOnlyList<KundaliChartHouse> Houses, string? AscendantSign);
+
+/// <summary>
+/// Jaimini section: Chara karakas (seven-karaka scheme), the Karakamsa, the Karakamsa chart (Rashi placements with the
+/// Karakamsa as first house), the Swamsa chart (Navamsa placements with the Karakamsa as first house), and the Arudha
+/// padas with their chart. Empty with an <see cref="Unsupported"/> entry when the ascendant or a graha is withheld.
+/// </summary>
+public sealed record KundaliJaiminiSection(
+    string KarakaScheme,
+    string PadaRules,
+    IReadOnlyList<KundaliCharaKaraka> Karakas,
+    string? KarakamsaSign,
+    KundaliSignChart? KarakamsaChart,
+    KundaliSignChart? SwamsaChart,
+    IReadOnlyList<KundaliArudhaPada> ArudhaPadas,
+    KundaliSignChart? ArudhaChart,
+    IReadOnlyList<KundaliUnsupportedField> Unsupported);
+
+/// <summary>One upagraha. <c>Basis</c> is <c>sun</c> (derived from the Sun) or <c>time</c> (from the birth time).</summary>
+public sealed record KundaliUpagraha(string Name, string Basis, double Longitude, string Sign, decimal DegreeWithinSign,
+    string Nakshatra, int Pada);
+
+/// <summary>
+/// Upagrahas section: the five Sun-based upagrahas and Gulika and Mandi, with a Rashi chart placing them beside the
+/// grahas. The time-based pair is withheld, with <see cref="TimeBasedReason"/>, when they cannot be cast.
+/// </summary>
+public sealed record KundaliUpagrahasSection(
+    string Rules,
+    IReadOnlyList<KundaliUpagraha> Upagrahas,
+    string? TimeBasedReason,
+    KundaliSignChart? Chart,
+    IReadOnlyList<KundaliUnsupportedField> Unsupported);
+
+/// <summary>Statements of the rules the Jaimini and upagraha sections were computed under.</summary>
+public static class KundaliSpecialPointsConventions
+{
+    public const string KarakaScheme = "seven-karaka";
+
+    public const string PadaRules =
+        "BPHS 29.2-4: pada in the house itself moves to the 10th from it, in the 7th to the 4th; Scorpio/Aquarius lord as in K. N. Rao's Chara dasha.";
+
+    public const string UpagrahaRules =
+        "BPHS 3.61-65 (Sun-based); Gulika = ascendant at the start of Saturn's eighth part of the day or night; Mandi = ascendant at the BPHS 3.70-73 ghati.";
+}

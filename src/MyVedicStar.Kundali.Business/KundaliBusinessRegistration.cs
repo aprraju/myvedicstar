@@ -34,6 +34,7 @@ public static class KundaliBusinessRegistration
         services.TryAddScoped<IKundaliShadbalaRules, UnconfiguredShadbalaRules>();
         services.TryAddScoped<IKundaliYogaRules, UnconfiguredYogaRules>();
         services.TryAddScoped<IKundaliKpRules, UnconfiguredKpRules>();
+        services.TryAddScoped<IKundaliSpecialPointsRules, UnconfiguredSpecialPointsRules>();
 
         // api#54 (KUN-14): the provider-backed narrator is supplied by composition. The default narrates nothing and
         // reports ai-disabled, rather than returning invented prose: a host without a model must still serve every other
