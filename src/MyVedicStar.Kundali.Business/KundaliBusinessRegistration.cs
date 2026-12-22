@@ -16,6 +16,8 @@ public static class KundaliBusinessRegistration
         services.AddScoped<KundaliValidator>();
         services.AddScoped<IKundaliFacade, KundaliFacade>();
         services.AddScoped<IKundaliSystemsFacade, KundaliSystemsFacade>();
+        services.AddScoped<IKundaliDetailsFacade, KundaliDetailsFacade>();
+        services.TryAddScoped<IKundaliDetailsRules, UnconfiguredDetailsRules>();
 
         // Composition supplies the real reader; this default keeps the facade constructible in isolation so a test
         // or host that does not wire astronomy still resolves. It reports the analytical provider's identity, which

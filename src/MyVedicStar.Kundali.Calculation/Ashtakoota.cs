@@ -309,7 +309,7 @@ public static class Ashtakoota
     }
 
     /// <summary>Yoni per nakshatra, 27 entries in Ashwini order.</summary>
-    private static readonly string[] NakshatraYoni =
+    internal static readonly string[] NakshatraYoni =
     [
         "Horse", "Elephant", "Sheep", "Serpent", "Serpent", "Dog", "Cat", "Sheep", "Cat",
         "Rat", "Rat", "Cow", "Buffalo", "Tiger", "Buffalo", "Tiger", "Deer", "Deer",
@@ -379,7 +379,7 @@ public static class Ashtakoota
     };
 
     /// <summary>Gana per nakshatra: Deva, Manushya or Rakshasa.</summary>
-    private static readonly string[] NakshatraGana =
+    internal static readonly string[] NakshatraGana =
     [
         "Deva", "Manushya", "Rakshasa", "Manushya", "Deva", "Manushya", "Deva", "Deva", "Rakshasa",
         "Rakshasa", "Manushya", "Manushya", "Deva", "Rakshasa", "Deva", "Rakshasa", "Deva", "Rakshasa",
@@ -402,7 +402,7 @@ public static class Ashtakoota
     }
 
     /// <summary>Nadi per nakshatra: Adi, Madhya or Antya, cycling in the classical order.</summary>
-    private static readonly string[] NakshatraNadi =
+    internal static readonly string[] NakshatraNadi =
     [
         "Adi", "Madhya", "Antya", "Antya", "Madhya", "Adi", "Adi", "Madhya", "Antya",
         "Antya", "Madhya", "Adi", "Adi", "Madhya", "Antya", "Antya", "Madhya", "Adi",

@@ -76,6 +76,7 @@ public static class KundaliIntegrationRegistration
         services.AddKundaliShadbalaRules();
         services.AddKundaliYogaRules();
         services.AddKundaliKpRules();
+        services.AddKundaliDetailsRules();
         return services;
     }
 }

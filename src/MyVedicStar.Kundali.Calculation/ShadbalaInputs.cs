@@ -116,7 +116,7 @@ public static class ShadbalaMomentCalculator
     }
 
     /// <summary>Apparent local sidereal time in degrees: mean sidereal time plus the equation of the equinoxes.</summary>
-    private static double ApparentLocalSiderealDegrees(double julianDayUt, double longitudeDegrees)
+    internal static double ApparentLocalSiderealDegrees(double julianDayUt, double longitudeDegrees)
     {
         var julianDayTt = Coordinates.TimeScales.UtToTt(julianDayUt);
         var (nutationInLongitude, _) = Coordinates.PrecessionNutation.Nutation(julianDayTt);

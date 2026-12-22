@@ -100,6 +100,11 @@ public sealed partial class SharedHostTests
             "GET api/v1/kundali/{profileId:guid}/sections/bala",
             "GET api/v1/kundali/{profileId:guid}/sections/yogas",
             "GET api/v1/kundali/{profileId:guid}/sections/interpretations",
+            "GET api/v1/kundali/{profileId:guid}/sections/basic-details",
+            "GET api/v1/kundali/{profileId:guid}/sections/avakhada",
+            "GET api/v1/kundali/{profileId:guid}/sections/friendship",
+            "GET api/v1/kundali/{profileId:guid}/sections/karakas",
+            "GET api/v1/kundali/{profileId:guid}/sections/avasthas",
             "GET api/v1/kundali/{profileId:guid}/preferences",
             "PUT api/v1/kundali/{profileId:guid}/preferences",
             "POST api/v1/kundali/{profileId:guid}/reports",
@@ -120,6 +125,7 @@ public sealed partial class SharedHostTests
             ["VedicProfilesController"] = "MyVedicStar.VedicProfiles.Api",
             ["KundaliController"] = "MyVedicStar.Kundali.Api",
             ["KundaliSystemsController"] = "MyVedicStar.Kundali.Api",
+            ["KundaliDetailsController"] = "MyVedicStar.Kundali.Api",
         };
         Assert.All(endpoints, endpoint =>
         {
