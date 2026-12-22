@@ -107,6 +107,14 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
     public async Task<ActionResult<KundaliVargasResponse>> Vargas(Guid profileId, CancellationToken token) =>
         Ok(KundaliVargasResponse.From(await facade.GetVargasAsync(User, profileId, token)));
 
+    /// <summary>Bhava Chalit: the twelve bhavas (start/sandhi, madhya, end and their signs) in the equal-from-Lagna
+    /// frame Bhava Bala uses, the grahas each bhava holds, and BPHS 26 sphuta drishti of the seven grahas on each bhava
+    /// madhya. <c>unsupported</c> with a reason when the ascendant is withheld; Rahu and Ketu are named in
+    /// <c>aspects.unsupported</c>, never given a zero.</summary>
+    [HttpGet("{profileId:guid}/sections/bhavas"), ProducesResponseType<KundaliBhavasResponse>(200)]
+    public async Task<ActionResult<KundaliBhavasResponse>> Bhavas(Guid profileId, CancellationToken token) =>
+        Ok(KundaliBhavasResponse.From(await facade.GetBhavasAsync(User, profileId, token)));
+
     /// <summary>KUN-08 planets section. The response separates implemented <c>rules</c> from actual <c>placements</c>:
     /// dignity and aspect rules cover all nine grahas, but a placement appears only when the engine has a position for
     /// it. Anything absent is named in <c>unsupported</c> - never an empty cell.</summary>

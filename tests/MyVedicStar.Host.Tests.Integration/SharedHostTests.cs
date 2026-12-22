@@ -87,6 +87,7 @@ public sealed partial class SharedHostTests
             "GET api/v1/kundali/{profileId:guid}/sections/dashas/periods",
             "GET api/v1/kundali/{profileId:guid}/sections/charts",
             "GET api/v1/kundali/{profileId:guid}/sections/vargas",
+            "GET api/v1/kundali/{profileId:guid}/sections/bhavas",
             "GET api/v1/kundali/{profileId:guid}/sections/remedies",
             "GET api/v1/kundali/{profileId:guid}/sections/varshaphal",
             "GET api/v1/kundali/{profileId:guid}/sections/transits",

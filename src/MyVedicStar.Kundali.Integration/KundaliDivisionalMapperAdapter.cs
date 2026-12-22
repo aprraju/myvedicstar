@@ -27,3 +27,35 @@ public static class KundaliDivisionalMapperRegistration
     }
 }
 
+
+/// <summary>Adapts the pure Bhava Chalit rules to the business port. No logic of its own.</summary>
+internal sealed class KundaliBhavaRulesAdapter : IKundaliBhavaRules
+{
+    public string RulesVersion => BhavaChalit.RulesVersion;
+
+    public string DrishtiRulesVersion => BhavaChalit.DrishtiRulesVersion;
+
+    public IReadOnlyList<string> AspectingPlanets => BhavaChalit.AspectingPlanets;
+
+    public IReadOnlyList<KundaliBhavaArc> Bhavas(double ascendant,
+        IReadOnlyDictionary<string, double> longitudeByGraha) =>
+        BhavaChalit.Bhavas(ascendant, longitudeByGraha)
+            .Select(bhava => new KundaliBhavaArc(bhava.Number, bhava.Start, bhava.Mid, bhava.End, bhava.Planets))
+            .ToArray();
+
+    public IReadOnlyList<KundaliBhavaAspect> AspectsOnMadhyas(double ascendant,
+        IReadOnlyDictionary<string, double> longitudeByPlanet) =>
+        BhavaChalit.AspectsOnMadhyas(ascendant, longitudeByPlanet)
+            .Select(aspect => new KundaliBhavaAspect(aspect.Planet, aspect.IsBenefic, aspect.Virupas))
+            .ToArray();
+}
+
+public static class KundaliBhavaRulesRegistration
+{
+    /// <summary>Replaces the business fallback with the real bhava rules.</summary>
+    public static IServiceCollection AddKundaliBhavaRules(this IServiceCollection services)
+    {
+        services.Replace(ServiceDescriptor.Scoped<IKundaliBhavaRules, KundaliBhavaRulesAdapter>());
+        return services;
+    }
+}

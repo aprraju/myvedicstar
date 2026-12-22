@@ -44,6 +44,7 @@ public sealed class UiSchemaChartsTests
             // The real rules, so a placed graha's dignity, aspects and divisional sign are what production computes.
             .With<IKundaliDignityRules>(new CalculationDignityRules())
             .With<IKundaliDivisionalMapper>(new CalculationDivisionalMapper())
+            .With<IKundaliBhavaRules>(new CalculationBhavaRules())
             .BuildFacade();
     }
 
@@ -162,5 +163,59 @@ public sealed class UiSchemaChartsTests
         var ex = Assert.Throws<InvalidOperationException>(
             () => KundaliChartsSectionResponse.DivisionalName(8));
         Assert.Contains("8", ex.Message);
+    }
+
+    private static KundaliEngineResult ChartWithGrahas(double? ascendant) => new(27.0, 100.0, 0, 3, null, null, null,
+        Array.Empty<KundaliEngineGap>(),
+        [
+            new KundaliEngineGrahaPosition("Sun", 27.0, "Aries", null),
+            new KundaliEngineGrahaPosition("Moon", 100.0, "Cancer", null),
+            new KundaliEngineGrahaPosition("Mars", 200.0, "Libra", null),
+            new KundaliEngineGrahaPosition("Mercury", 40.0, "Taurus", null),
+            new KundaliEngineGrahaPosition("Jupiter", 130.0, "Leo", null),
+            new KundaliEngineGrahaPosition("Venus", 355.0, "Pisces", null),
+            new KundaliEngineGrahaPosition("Saturn", 250.0, "Sagittarius", null),
+            new KundaliEngineGrahaPosition("Rahu", 300.0, "Aquarius", null),
+            new KundaliEngineGrahaPosition("Ketu", 120.0, "Leo", null),
+        ],
+        ascendant);
+
+    [Fact]
+    public async Task The_bhavas_section_serialises_to_what_the_UI_schema_accepts()
+    {
+        engine.Calculate(Arg.Any<KundaliEngineInput>()).Returns(ChartWithGrahas(10.0));
+
+        var section = await facade.GetBhavasAsync(user, profileId, Token);
+        var json = JsonSerializer.Serialize(KundaliBhavasResponse.From(section), ApiJson);
+
+        UiContractConformanceTests.AssertUiSchemaAccepts("kundali-bhavas.ts", "kundaliBhavasSchema", json, "bhavas");
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        Assert.Equal("computed", root.GetProperty("availability").GetString());
+        Assert.Equal("equal-from-lagna", root.GetProperty("houseSystem").GetString());
+        var first = root.GetProperty("bhavas")[0];
+        Assert.Equal(355.0, first.GetProperty("startLongitude").GetDouble());
+        Assert.Equal(10.0, first.GetProperty("midLongitude").GetDouble());
+        Assert.Equal("Pisces", first.GetProperty("startSign").GetString());
+        Assert.Contains("Venus", first.GetProperty("planets").EnumerateArray().Select(p => p.GetString()));
+        var aspects = root.GetProperty("aspects");
+        Assert.Equal(7, aspects.GetProperty("rows").GetArrayLength());
+        Assert.Equal(["Rahu", "Ketu"], aspects.GetProperty("unsupported").EnumerateArray()
+            .Select(gap => gap.GetProperty("planet").GetString()));
+    }
+
+    [Fact]
+    public async Task Without_an_ascendant_the_bhavas_section_is_unsupported_and_parses()
+    {
+        engine.Calculate(Arg.Any<KundaliEngineInput>()).Returns(ChartWithGrahas(null));
+
+        var json = JsonSerializer.Serialize(
+            KundaliBhavasResponse.From(await facade.GetBhavasAsync(user, profileId, Token)), ApiJson);
+
+        UiContractConformanceTests.AssertUiSchemaAccepts("kundali-bhavas.ts", "kundaliBhavasSchema", json,
+            "bhavas-no-lagna");
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal("unsupported", doc.RootElement.GetProperty("availability").GetString());
+        Assert.False(doc.RootElement.TryGetProperty("bhavas", out _));
     }
 }
