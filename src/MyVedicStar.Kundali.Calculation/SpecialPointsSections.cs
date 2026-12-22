@@ -9,10 +9,14 @@ namespace MyVedicStar.Kundali.Calculation;
 public sealed class SpecialPointsSectionBuilder(IAyanamsa ayanamsa, ISunEventCalculator sunEvents,
     AscendantValidation ascendantGate)
 {
-    public KundaliJaiminiSection Jaimini(IReadOnlyDictionary<string, double> longitudes, double ascendant)
+    /// <summary>The Chara karaka schemes the Atmakaraka can be taken under; the first is the default.</summary>
+    public static IReadOnlyList<string> KarakaSchemes => JaiminiKarakas.Schemes;
+
+    public KundaliJaiminiSection Jaimini(IReadOnlyDictionary<string, double> longitudes, double ascendant,
+        string karakaScheme)
     {
         ArgumentNullException.ThrowIfNull(longitudes);
-        var points = MyVedicStar.Kundali.Calculation.Jaimini.Compute(longitudes, ascendant);
+        var points = MyVedicStar.Kundali.Calculation.Jaimini.Compute(longitudes, ascendant, karakaScheme);
         var karakamsa = KundaliSigns.NameOf(points.KarakamsaSign);
 
         var rashi = longitudes.Select(pair => (pair.Key, pair.Value)).ToArray();
@@ -22,10 +26,9 @@ public sealed class SpecialPointsSectionBuilder(IAyanamsa ayanamsa, ISunEventCal
             .ToArray();
         var padas = points.Padas.Select(pada => (Label(pada.House), pada.Sign * 30.0)).ToArray();
 
-        return new KundaliJaiminiSection(KundaliSpecialPointsConventions.KarakaScheme,
+        return new KundaliJaiminiSection(karakaScheme,
             KundaliSpecialPointsConventions.PadaRules,
-            points.Karakas.Select(karaka => new KundaliJaiminiKaraka(karaka.Karaka, karaka.Graha,
-                Math.Round(karaka.DegreesInSign, 6))).ToArray(),
+            new KundaliAtmakaraka(points.Atmakaraka.Graha, Math.Round(points.Atmakaraka.DegreesInSign, 6)),
             karakamsa,
             Chart(rashi, karakamsa),
             Chart(navamsa, karakamsa),

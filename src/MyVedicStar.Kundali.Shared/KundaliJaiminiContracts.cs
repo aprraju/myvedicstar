@@ -1,7 +1,8 @@
 namespace MyVedicStar.Kundali.Shared;
 
-/// <summary>One Chara karaka.</summary>
-public sealed record KundaliJaiminiKaraka(string Karaka, string Planet, double DegreesInSign);
+/// <summary>The Atmakaraka the Karakamsa is taken from. <c>DegreesInSign</c> is the ranking degree (for Rahu in the
+/// eight-karaka scheme, 30 minus his degrees).</summary>
+public sealed record KundaliAtmakaraka(string Planet, double DegreesInSign);
 
 /// <summary>One Arudha pada. <c>Pada</c> is <c>A1</c>..<c>A12</c>; A12 is the Upapada (UL).</summary>
 /// <param name="Exception">True when the pada fell in the house itself or the 7th from it and was moved.</param>
@@ -11,14 +12,14 @@ public sealed record KundaliArudhaPada(string Pada, int House, string Sign, stri
 public sealed record KundaliSignChart(IReadOnlyList<KundaliChartHouse> Houses, string? AscendantSign);
 
 /// <summary>
-/// Jaimini section: Chara karakas (seven-karaka scheme), the Karakamsa, the Karakamsa chart (Rashi placements with the
+/// Jaimini section: the Atmakaraka under the requested Chara karaka scheme (the Karakas section's codes), the Karakamsa, the Karakamsa chart (Rashi placements with the
 /// Karakamsa as first house), the Swamsa chart (Navamsa placements with the Karakamsa as first house), and the Arudha
 /// padas with their chart. Empty with an <see cref="Unsupported"/> entry when the ascendant or a graha is withheld.
 /// </summary>
 public sealed record KundaliJaiminiSection(
     string KarakaScheme,
     string PadaRules,
-    IReadOnlyList<KundaliJaiminiKaraka> Karakas,
+    KundaliAtmakaraka? Atmakaraka,
     string? KarakamsaSign,
     KundaliSignChart? KarakamsaChart,
     KundaliSignChart? SwamsaChart,
@@ -44,8 +45,6 @@ public sealed record KundaliUpagrahasSection(
 /// <summary>Statements of the rules the Jaimini and upagraha sections were computed under.</summary>
 public static class KundaliSpecialPointsConventions
 {
-    public const string KarakaScheme = "seven-karaka";
-
     public const string PadaRules =
         "BPHS 29.2-4: pada in the house itself moves to the 10th from it, in the 7th to the 4th; Scorpio/Aquarius lord as in K. N. Rao's Chara dasha.";
 
