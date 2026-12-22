@@ -36,9 +36,19 @@ internal sealed class KundaliReportStore(KundaliDbContext context, TimeProvider 
         var existing = await context.Reports.AsNoTracking()
             .FirstOrDefaultAsync(x => x.UserId == accountId && x.ProfileId == profileId
                 && x.SourceRevision == sourceRevision, token);
-        if (existing is not null) return ToContract(existing);
-
         var now = clock.GetUtcNow();
+        if (existing is not null)
+        {
+            // A finished report for exactly this request is the answer. Anything else for this revision - a failed or
+            // abandoned attempt, or a different variant/section set - is re-armed in place: one row per revision stays
+            // the rule (the unique index), and the caller gets the report they asked for rather than an older one.
+            if (existing.Status == KundaliReportStatus.Ready && existing.DocumentReference is not null
+                && existing.Variant == request.Variant && existing.Sections == string.Join(',', request.Sections))
+                return ToContract(existing);
+
+            return await RearmAsync(existing.Id, request, now, token);
+        }
+
         var entity = new KundaliReportEntity
         {
             Id = Guid.NewGuid(),
@@ -108,6 +118,28 @@ internal sealed class KundaliReportStore(KundaliDbContext context, TimeProvider 
         entity.CompletedAtUtc = status is KundaliReportStatus.Ready or KundaliReportStatus.Failed ? now : null;
         entity.UpdatedAtUtc = now;
 
+        await context.SaveChangesAsync(token);
+        return ToContract(entity);
+    }
+
+    public async Task<int> DeleteForProfileAsync(Guid accountId, Guid profileId, CancellationToken token) =>
+        await context.Reports
+            .Where(x => x.UserId == accountId && x.ProfileId == profileId)
+            .ExecuteDeleteAsync(token);
+
+    /// <summary>Resets an existing row to queued for a new request. The document reference is kept until the new
+    /// render settles, because the producer overwrites the document at the same reference.</summary>
+    private async Task<KundaliReport> RearmAsync(Guid reportId, KundaliReportRequest request, DateTimeOffset now,
+        CancellationToken token)
+    {
+        var entity = await context.Reports.FirstAsync(x => x.Id == reportId, token);
+        entity.Variant = request.Variant;
+        entity.Sections = string.Join(',', request.Sections);
+        entity.Status = KundaliReportStatus.Queued;
+        entity.FailuresJson = null;
+        entity.CompletedAtUtc = null;
+        entity.RequestedAtUtc = now;
+        entity.UpdatedAtUtc = now;
         await context.SaveChangesAsync(token);
         return ToContract(entity);
     }

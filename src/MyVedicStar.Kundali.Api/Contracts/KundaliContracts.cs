@@ -1220,6 +1220,9 @@ public sealed record KundaliReportRequestResponse(
 /// <summary>KUN-17 report state. `DownloadUrl` is owner-scoped and `DownloadExpiresAtUtc` is the EFFECTIVE expiry -
 /// the minimum of the issue window and the report's own lifetime - so a client that checks the field and a server
 /// that enforces validity agree by construction.</summary>
+/// <remarks>`DownloadUrl` is this API's own authenticated download route (with the lease expiry in its query), never a
+/// storage URL: the stored document reference is internal and is not published. Both download fields are null until
+/// the report is ready.</remarks>
 public sealed record KundaliReportResponse(
     Guid ReportId,
     Guid ProfileId,
@@ -1233,10 +1236,20 @@ public sealed record KundaliReportResponse(
     DateTimeOffset? DownloadExpiresAtUtc,
     KundaliReportFailureResponse[] Failures)
 {
-    public static KundaliReportResponse From(MyVedicStar.Kundali.Shared.KundaliReport value) => new(
-        value.ReportId, value.ProfileId, value.Variant, value.Sections.ToArray(), value.Status, value.Revision,
-        value.RequestedAtUtc, value.CompletedAtUtc, value.DownloadUrl, value.DownloadExpiresAtUtc,
-        value.Failures.Select(KundaliReportFailureResponse.From).ToArray());
+    /// <summary>Maps a report. <paramref name="downloadLink"/> builds the API download URL for a ready report with a
+    /// lease; without it (or without a lease) no download URL is published. The internal document reference in
+    /// <c>value.DownloadUrl</c> is never copied to the response.</summary>
+    public static KundaliReportResponse From(MyVedicStar.Kundali.Shared.KundaliReport value,
+        Func<MyVedicStar.Kundali.Shared.KundaliReport, string?>? downloadLink = null)
+    {
+        var link = value is { Status: MyVedicStar.Kundali.Shared.KundaliReportStatus.Ready, DownloadUrl: not null,
+                DownloadExpiresAtUtc: not null } && downloadLink is not null
+            ? downloadLink(value)
+            : null;
+        return new(value.ReportId, value.ProfileId, value.Variant, value.Sections.ToArray(), value.Status,
+            value.Revision, value.RequestedAtUtc, value.CompletedAtUtc, link, link is null ? null : value.DownloadExpiresAtUtc,
+            value.Failures.Select(KundaliReportFailureResponse.From).ToArray());
+    }
 }
 
 /// <summary>Where a generation failure happened and what happened. `Code` is from the closed

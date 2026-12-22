@@ -218,23 +218,75 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
     public async Task<ActionResult<KundaliReportResponse>> RequestReport(Guid profileId,
         KundaliReportRequestResponse request, CancellationToken token)
     {
-        var report = KundaliReportResponse.From(
-            await facade.RequestReportAsync(User, profileId, request.ToRequest(), token));
+        var report = ToResponse(await facade.RequestReportAsync(User, profileId, request.ToRequest(), token));
 
         return AcceptedAtAction(nameof(GetReport), new { profileId, reportId = report.ReportId }, report);
     }
 
-    /// <summary>Reads report state, and the download URL once ready with the instant it dies.</summary>
+    /// <summary>Reads report state and, once ready, the download URL with the instant it dies.</summary>
     /// <remarks>
     /// 200 and 404 are earned. <b>410 is deliberately NOT declared</b>: an expired download URL is refused at the
-    /// download route (which does not exist yet), not here - this read reports the report, and a report with an expired
-    /// URL is still a readable report. <c>KundaliReportDownloadLease</c> implements the expiry rule and is unit-tested;
-    /// declaring 410 on this route would be the same unearned promise api#57 removed.
+    /// download route (<see cref="DownloadReport"/>), not here - this read reports the report, and a report with an
+    /// expired URL is still a readable report. Each read issues a fresh lease, so reading again is how a caller renews
+    /// an expired link.
     /// </remarks>
     [HttpGet("{profileId:guid}/reports/{reportId:guid}"), RevisionCacheHeaders,
      ProducesResponseType<KundaliReportResponse>(StatusCodes.Status200OK),
      ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<ActionResult<KundaliReportResponse>> GetReport(Guid profileId, Guid reportId,
         CancellationToken token) =>
-        Ok(KundaliReportResponse.From(await facade.GetReportAsync(User, profileId, reportId, token)));
+        Ok(ToResponse(await facade.GetReportAsync(User, profileId, reportId, token)));
+
+    /// <summary>Downloads a ready report as a PDF attachment (KUN-17). Use the <c>downloadUrl</c> from the report
+    /// read; the bearer token is required as on every Kundali route.</summary>
+    /// <param name="profileId">The owned profile.</param>
+    /// <param name="reportId">The report.</param>
+    /// <param name="expires">The lease expiry from <c>downloadUrl</c>, in Unix seconds (UTC).</param>
+    /// <param name="token">Request cancellation.</param>
+    /// <remarks>
+    /// <para>Streamed through the API rather than redirected to storage: the storage account admits no browser traffic,
+    /// and streaming keeps the ownership and lease checks on every download.</para>
+    /// <list type="bullet">
+    /// <item>200 <c>application/pdf</c> with <c>Content-Disposition: attachment</c> and <c>Cache-Control: private, no-store</c>.</item>
+    /// <item>400 when <c>expires</c> is missing or names an expiry this server could not have issued.</item>
+    /// <item>404 for a missing, foreign or not-yet-ready report - one answer, so the route is not an existence oracle.</item>
+    /// <item>410 when the lease has expired; read the report again for a fresh <c>downloadUrl</c>.</item>
+    /// </list>
+    /// </remarks>
+    [HttpGet("{profileId:guid}/reports/{reportId:guid}/download", Name = DownloadReportRoute), RevisionCacheHeaders,
+     Produces(MyVedicStar.Kundali.Shared.KundaliReportDocumentFormats.PdfContentType, "application/problem+json"),
+     ProducesResponseType<FileStreamResult>(StatusCodes.Status200OK, MyVedicStar.Kundali.Shared.KundaliReportDocumentFormats.PdfContentType),
+     ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json"),
+     ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json"),
+     ProducesResponseType<ProblemDetails>(StatusCodes.Status410Gone, "application/problem+json")]
+    public async Task<IActionResult> DownloadReport(Guid profileId, Guid reportId, [FromQuery] long? expires,
+        CancellationToken token)
+    {
+        var download = await facade.DownloadReportAsync(User, profileId, reportId, LeaseExpiry(expires), token);
+
+        // A file result is not an ObjectResult, so the revision filter does not stamp it: the no-store value is written
+        // here so a proxy can never keep a copy past the lease.
+        Response.Headers.CacheControl = RevisionCacheHeadersAttribute.CacheControlValue;
+        if (download.IsExpired)
+            return Problem(statusCode: StatusCodes.Status410Gone, title: "Gone",
+                detail: "The report download link has expired. Read the report again for a fresh download link.");
+
+        var document = download.Document!;
+        return File(document.Content, document.ContentType, download.FileName, enableRangeProcessing: false);
+    }
+
+    private const string DownloadReportRoute = "KundaliReportDownload";
+
+    /// <summary>Maps a report, publishing this API's download route (with the lease expiry) as its download URL.</summary>
+    private KundaliReportResponse ToResponse(MyVedicStar.Kundali.Shared.KundaliReport report) =>
+        KundaliReportResponse.From(report, ready => Url.RouteUrl(DownloadReportRoute, new
+        {
+            profileId = ready.ProfileId,
+            reportId = ready.ReportId,
+            expires = ready.DownloadExpiresAtUtc!.Value.ToUnixTimeSeconds()
+        }));
+
+    /// <summary>Unix seconds to an instant; out-of-range or absent values are treated as no lease (400 in Business).</summary>
+    private static DateTimeOffset? LeaseExpiry(long? expires) =>
+        expires is >= 0 and <= 253402300799 ? DateTimeOffset.FromUnixTimeSeconds(expires.Value) : null;
 }

@@ -455,6 +455,10 @@ public interface IKundaliReportStore
     Task<KundaliReport> SettleAsync(Guid accountId, Guid profileId, Guid reportId, string status, string? downloadUrl,
         DateTimeOffset? downloadExpiresAtUtc, IReadOnlyList<KundaliReportFailure> failures, TimeProvider clock,
         CancellationToken token);
+
+    /// <summary>Removes every report record for this owner and profile (KUN-23 profile deletion). Returns the count
+    /// removed. Another account's rows are never touched: the owner is part of the predicate.</summary>
+    Task<int> DeleteForProfileAsync(Guid accountId, Guid profileId, CancellationToken token);
 }
 
 /// <summary>
@@ -475,8 +479,10 @@ public interface IKundaliReportRenderer
     /// <summary>Renders the requested sections. Returns the sections that produced no content, which become
     /// <see cref="KundaliReportFailureCodes.SectionEmpty"/> entries rather than disappearing: a short document must not
     /// imply a complete one.</summary>
+    /// <param name="context">The report id and the section content the facade read. Optional so a renderer can be
+    /// exercised directly; without it no section is reported empty because none was read.</param>
     Task<KundaliReportRenderResult> RenderAsync(Guid accountId, Guid profileId, KundaliReportRequest request,
-        long sourceRevision, CancellationToken token);
+        long sourceRevision, CancellationToken token, KundaliReportRenderContext? context = null);
 }
 
 /// <summary>The renderer's outcome. <paramref name="EmptySections"/> is the honest list of what came back blank.</summary>
