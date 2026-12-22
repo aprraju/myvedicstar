@@ -52,17 +52,19 @@ public sealed class VarshaphalAvailabilityGuardTests
     public void A_computed_section_serialises_to_the_computed_branch_with_no_reason_and_parses()
     {
         // api#210: the computed branch exists now. It must carry the chart and no reason (the strict union rejects a
-        // computed payload with a reason key), and a chart with the ascendant withheld must still parse.
+        // computed payload with a reason key). The annual ascendant is now computed, not withheld: the engine returns
+        // Charak's Varshapravesha lagna and the UI's varshaphalChartSchema REQUIRES a non-empty annualAscendant
+        // ("a chart with no ascendant is not a chart"), so a withheld ascendant could never parse.
         var chart = new KundaliAnnualChart(2026, 41, 3, new DateTimeOffset(2026, 8, 13, 22, 41, 7, TimeSpan.Zero),
             117.6867, "Lahiri", 24.21, [new KundaliAnnualGraha("Sun", 117.6867, "Cancer")],
-            [new KundaliUnsupportedField("varshaphal/annual/ascendant", "unvalidated-reference"),
-             new KundaliUnsupportedField("varshaphal/annual/mars", "not-implemented")]);
+            [new KundaliUnsupportedField("varshaphal/annual/mars", "not-implemented")],
+            AnnualAscendantSiderealLongitude: 117.6867);
         var json = JsonSerializer.Serialize(KundaliVarshaphalResponse.From(KundaliVarshaphalSection.Computed(chart)),
             ApiJson);
 
         using var document = JsonDocument.Parse(json);
         Assert.False(document.RootElement.TryGetProperty("reason", out _));
-        Assert.False(document.RootElement.GetProperty("chart").TryGetProperty("annualAscendant", out _));
+        Assert.True(document.RootElement.GetProperty("chart").TryGetProperty("annualAscendant", out _));
         UiContractConformanceTests.AssertUiSchemaAccepts(
             "kundali-varshaphal.ts", "varshaphalResponseSchema", json, "varshaphal:computed");
     }

@@ -417,7 +417,7 @@ public sealed class KundaliReportDownloadTests
     }
 
     [Fact]
-    public void A_failed_report_with_a_section_failure_serialises_to_the_section_code_detail_shape()
+    public void A_failed_report_with_a_section_failure_serialises_to_the_path_reason_shape()
     {
         var report = Report(Guid.NewGuid(), KundaliReportStatus.Ready) with
         {
@@ -427,7 +427,10 @@ public sealed class KundaliReportDownloadTests
         var json = JsonSerializer.Serialize(KundaliReportResponse.From(report, _ => "/api/v1/x?expires=1"),
             new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
 
-        Assert.Contains("\"failures\":[{\"section\":\"planets\",\"code\":\"section-empty\",\"detail\":null}]", json,
+        // The UI's reportFailureSchema is { path, reason } strict (kundali-reports.ts): the old { section, code,
+        // detail } shape failed every parse when a report carried a failure, and passed CI only because the guard
+        // fixture had an empty failures array.
+        Assert.Contains("\"failures\":[{\"path\":\"planets\",\"reason\":\"section-empty\"}]", json,
             StringComparison.Ordinal);
     }
 

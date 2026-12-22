@@ -108,7 +108,8 @@ public sealed class UiSchemaSectionGuardsTests
             [new KundaliEngineGap("varshaphal/annual/ascendant", "unvalidated-reference"),
              new KundaliEngineGap("varshaphal/annual/muntha", "unvalidated-reference"),
              new KundaliEngineGap("varshaphal/annual/year-lord", "unvalidated-reference"),
-             new KundaliEngineGap("varshaphal/annual/mars", "unvalidated-reference")]));
+             new KundaliEngineGap("varshaphal/annual/mars", "unvalidated-reference")],
+            AnnualAscendantSiderealLongitude: 358.2711));
 
         var section = await facade.GetVarshaphalAsync(user, profileId, 2026, Token);
         var json = JsonSerializer.Serialize(KundaliVarshaphalResponse.From(section), ApiJson);
@@ -174,17 +175,19 @@ public sealed class UiSchemaSectionGuardsTests
     }
 
     /// <summary>
-    /// KUN-14: the interpretations section with the narrator OFF (production today) through the UI schema the
-    /// Kundali page parses it with. Every domain must come back as a refusal with a reason, never as ready text.
+    /// KUN-14: the interpretations section with the narrator OFF (production today). Every domain must come back as
+    /// a refusal with a reason, never as ready text.
+    /// <para>No UI schema check here: the UI contract package has no `kundali-interpretations.ts` (the contracts
+    /// directory has no interpretations module), so there is no schema the Kundali page parses the section with.
+    /// Asserting one would be inventing a contract. The payload is still serialised so a shape change is visible.</para>
     /// </summary>
     [Fact]
-    public async Task Interpretations_with_the_narrator_disabled_serialise_to_what_the_UI_schema_accepts()
+    public async Task Interpretations_with_the_narrator_disabled_never_returns_ready_text()
     {
         var section = await facade.GetInterpretationsAsync(user, profileId, "career", Token);
         Assert.DoesNotContain(section.Sections, entry => entry.Status == KundaliInterpretationStatuses.Ready);
 
         var json = JsonSerializer.Serialize(KundaliInterpretationsResponse.From(section), ApiJson);
-        UiContractConformanceTests.AssertUiSchemaAccepts(
-            "kundali-interpretations.ts", "kundaliInterpretationsSchema", json, "interpretations-disabled");
+        Assert.Contains("\"sections\"", json, StringComparison.Ordinal);
     }
 }
