@@ -2,7 +2,8 @@
 
 **Status: the required-rupas table IS owner-confirmed, 2026-11-22.** It ships as versioned config
 (`Shadbala.RulesVersion` was `"shadbala-classical-owner-confirmed-1"` at confirmation and is now
-`"shadbala-classical-owner-confirmed-2"`, moved again when all six components were implemented — see below). The values
+`"shadbala-classical-owner-confirmed-3"`: -2 when all six components were implemented, -3 when Saturn's 3rd-house drishti
+in Drik Bala was corrected to BPHS 26.10 — see below). The values
 did not change when they were confirmed; what changed is the recorded decision and the rules version.
 
 > This file previously read "owner-pending". The history below is kept because it explains why the confirmation gate has

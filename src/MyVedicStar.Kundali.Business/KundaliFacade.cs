@@ -1200,7 +1200,7 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
         var sun = published.FirstOrDefault(graha => graha.Name == "Sun");
         // Houses are whole signs counted from the published ascendant; without one, house stays null.
         var ascendantSign = engine.SiderealAscendantLongitude is { } lagna ? SignOfLongitude(lagna) : (int?)null;
-        var planets = published.Select(graha => BuildPlanet(graha, sun, ascendantSign)).ToArray();
+        var planets = published.Select(graha => BuildPlanet(graha, sun, ascendantSign, published)).ToArray();
 
         // With no positions at all, retrograde state and combustion are not "false" - they are unknown. Reporting
         // false would be a factual claim the engine cannot support.
@@ -1238,10 +1238,13 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
     /// cannot supply (house, and motion when the provider stated none) stay null rather than defaulting to a plausible
     /// false.
     /// </summary>
-    private KundaliPlanetDetail BuildPlanet(NatalGraha graha, NatalGraha? sun, int? ascendantSign)
+    private KundaliPlanetDetail BuildPlanet(NatalGraha graha, NatalGraha? sun, int? ascendantSign,
+        IReadOnlyList<NatalGraha> published)
     {
         var longitude = graha.Longitude;
         var signIndex = (int)Math.Floor(longitude / 30.0) % 12;
+        var aspectedSigns = dignityRules.AspectedSigns(graha.Name, signIndex);
+        var others = published.Where(other => other.Name != graha.Name).ToArray();
 
         // Aspects are emitted as the signs this planet projects onto; resolving a sign to occupant bodies is a
         // different question that needs those bodies' positions.
@@ -1272,8 +1275,60 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
             AspectedHouses = ascendantSign is { } aspectFrom
                 ? dignityRules.AspectedSigns(graha.Name, signIndex)
                     .Select(sign => WholeSignHouse(sign, aspectFrom)).Order().ToArray()
-                : null
+                : null,
+            // In house order counted from the planet (its 3rd before its 7th), so "aspects X" reads like the rule.
+            AspectedSigns = aspectedSigns
+                .OrderBy(sign => (sign - signIndex + 12) % 12)
+                .Select(KundaliSigns.NameOf)
+                .ToArray(),
+            AspectedBy = others
+                .Where(other => dignityRules.AspectedSigns(other.Name, SignOfLongitude(other.Longitude))
+                    .Contains(signIndex))
+                .Select(other => other.Name)
+                .ToArray(),
+            Conjunctions = others
+                .Where(other => SignOfLongitude(other.Longitude) == signIndex)
+                .Select(other => other.Name)
+                .ToArray(),
+            SunDistance = sun is not null && graha.Name != "Sun"
+                ? Math.Round(AngularSeparation(longitude, sun.Longitude), 4)
+                : null,
+            CombustionOrb = sun is not null && graha.Retrograde is { } motion
+                ? dignityRules.CombustionOrb(graha.Name, motion)
+                : null,
+            SignLordRelation = SignLordRelationOf(graha.Name, signIndex, published)
         };
+    }
+
+    /// <summary>
+    /// A graha's natural, temporal and compound relationship towards the lord of the sign it occupies (BPHS 3.55-58, the
+    /// same rules as the friendship section). Null in its own sign, for a pair the rules do not cover (the nodes), or
+    /// when the lord has no published position (the temporal part needs it).
+    /// </summary>
+    private KundaliSignLordRelation? SignLordRelationOf(string planet, int signIndex,
+        IReadOnlyList<NatalGraha> published)
+    {
+        var lord = KundaliLordships.SignRuler(signIndex);
+        if (lord == planet || published.FirstOrDefault(graha => graha.Name == lord) is not { } placedLord)
+            return null;
+        if (dignityRules.NaturalRelationship(planet, lord) is not { } natural
+            || dignityRules.TemporalRelationship(signIndex, SignOfLongitude(placedLord.Longitude)) is not { } temporal)
+            return null;
+
+        return new KundaliSignLordRelation(
+            natural switch { > 0 => "friend", < 0 => "enemy", _ => "neutral" },
+            temporal > 0 ? "friend" : "enemy",
+            (natural + temporal) switch
+            {
+                >= 2 => "great-friend", 1 => "friend", 0 => "neutral", -1 => "enemy", _ => "great-enemy"
+            });
+    }
+
+    /// <summary>Shortest angular separation of two longitudes, degrees [0, 180].</summary>
+    private static double AngularSeparation(double first, double second)
+    {
+        var raw = Math.Abs(((first % 360.0) + 360.0) % 360.0 - (((second % 360.0) + 360.0) % 360.0));
+        return raw > 180.0 ? 360.0 - raw : raw;
     }
 
     /// <summary>The Lagna's planet-table row, from the published sidereal ascendant.</summary>

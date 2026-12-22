@@ -41,8 +41,14 @@ public static class Shadbala
     /// classical degree-based drishti. A result cached under <c>-1</c> is a different quantity and must not be served
     /// as this one; the owner-confirmed required rupas are unchanged.
     /// </para>
+    /// <para>
+    /// <b>-3: Drik Bala's drishti changed, the thresholds did not.</b> Saturn's aspect 60-90 degrees ahead now follows
+    /// BPHS 26.10 (60 less half the excess) instead of "+45", which reached up to 90 virupas. Drik (and Bhava Drishti
+    /// Bala) change only for charts with Saturn 60-90 degrees behind a planet or bhava madhya; both published worked
+    /// examples are reproduced unchanged.
+    /// </para>
     /// </remarks>
-    public const string RulesVersion = "shadbala-classical-owner-confirmed-2";
+    public const string RulesVersion = "shadbala-classical-owner-confirmed-3";
 
     /// <summary>The seven planets Shadbala scores. The nodes are not scored in the classical scheme.</summary>
     public static readonly IReadOnlyList<string> ScoredPlanets =

@@ -199,6 +199,10 @@ public sealed class UiSchemaChartsTests
         Assert.Equal("Pisces", first.GetProperty("startSign").GetString());
         Assert.Contains("Venus", first.GetProperty("planets").EnumerateArray().Select(p => p.GetString()));
         var aspects = root.GetProperty("aspects");
+        // The section schema scopes aspect validation so one bad row cannot blank the bhava table; the server is held
+        // to the strict aspects schema here, so a value outside 0-60 virupas still fails this build.
+        UiContractConformanceTests.AssertUiSchemaAccepts("kundali-bhavas.ts", "bhavaAspectsSchema",
+            aspects.GetRawText(), "bhavas-aspects-strict");
         Assert.Equal(7, aspects.GetProperty("rows").GetArrayLength());
         Assert.Equal(["Rahu", "Ketu"], aspects.GetProperty("unsupported").EnumerateArray()
             .Select(gap => gap.GetProperty("planet").GetString()));

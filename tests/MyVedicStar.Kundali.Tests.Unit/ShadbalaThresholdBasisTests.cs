@@ -53,7 +53,9 @@ public sealed class ShadbalaThresholdBasisTests
         // version must remain distinguishable from one computed under a confirmed basis.
         // -2 moved again for the component rules (all six components computed), not for the thresholds; a result cached
         // under -1 is a different quantity and must not be served as this one.
-        Assert.Equal("shadbala-classical-owner-confirmed-2", Shadbala.RulesVersion);
+        // -3 moved for Drik's drishti (Saturn's 3rd-house arc, BPHS 26.10), again not for the thresholds.
+        Assert.Equal("shadbala-classical-owner-confirmed-3", Shadbala.RulesVersion);
+        Assert.NotEqual("shadbala-classical-owner-confirmed-2", Shadbala.RulesVersion);
         Assert.NotEqual("shadbala-classical-owner-confirmed-1", Shadbala.RulesVersion);
         Assert.NotEqual("shadbala-classical-partial-1", Shadbala.RulesVersion);
         Assert.Contains("owner-confirmed", Shadbala.RulesVersion, StringComparison.Ordinal);

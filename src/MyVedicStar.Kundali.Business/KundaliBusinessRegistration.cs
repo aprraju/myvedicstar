@@ -391,6 +391,19 @@ public interface IKundaliDignityRules
     /// <returns>The verdict, or null when this rule set does not define combustion. The default is null so a rule set
     /// that never declared combustion reports it as unknown, never as a plausible <c>false</c>.</returns>
     bool? IsCombust(string planet, double planetLongitude, double sunLongitude, bool isRetrograde) => null;
+
+    /// <summary>The combustion orb (degrees) <see cref="IsCombust"/> applies, or null when the body has none.</summary>
+    double? CombustionOrb(string planet, bool isRetrograde) => null;
+
+    /// <summary>
+    /// Natural relationship of <paramref name="planet"/> towards <paramref name="other"/> (+1 friend, 0 neutral, -1
+    /// enemy), or null when the rule set does not define one for the pair (the nodes).
+    /// </summary>
+    int? NaturalRelationship(string planet, string other) => null;
+
+    /// <summary>Temporal relationship (+1 friend, -1 enemy) of a graha in <paramref name="fromSign"/> towards one in
+    /// <paramref name="toSign"/>, or null when the rule set does not define it.</summary>
+    int? TemporalRelationship(int fromSign, int toSign) => null;
 }
 
 

@@ -26,7 +26,9 @@ public static class BhavaChalit
     public const string RulesVersion = "bhava-chalit-equal-lagna-1";
 
     /// <summary>The drishti rule set.</summary>
-    public const string DrishtiRulesVersion = "drishti-bphs-26-sphuta-1";
+    /// <remarks>-2: Saturn's drishti 60-90 degrees ahead follows BPHS 26.10 (60 less half the excess) instead of
+    /// "+45", which exceeded the 60-virupa full aspect (see <see cref="ShadbalaDrishti.Value"/>).</remarks>
+    public const string DrishtiRulesVersion = "drishti-bphs-26-sphuta-2";
 
     /// <summary>The grahas BPHS 26 gives a sphuta drishti for.</summary>
     public static readonly IReadOnlyList<string> AspectingPlanets =
