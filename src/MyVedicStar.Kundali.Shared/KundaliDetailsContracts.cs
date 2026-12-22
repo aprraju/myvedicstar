@@ -74,7 +74,7 @@ public sealed record KundaliAstronomicalData(
     double TrueObliquityDegrees,
     double LocalSiderealTimeDegrees);
 
-/// <summary>The Avakhada chakra section; favourable points and Ghatak are named in <paramref name="Unsupported"/>.</summary>
+/// <summary>The Avakhada chakra section, with Paya, Yunja, name syllable, favourable points and the Ghatak table.</summary>
 public sealed record KundaliAvakhadaSection(
     string RulesVersion,
     KundaliAvakhada? Avakhada,
@@ -82,6 +82,8 @@ public sealed record KundaliAvakhadaSection(
 
 /// <summary>The Avakhada attributes. Sign values are names from <see cref="KundaliSigns"/>.</summary>
 /// <param name="Lagna">Null when the ascendant is withheld.</param>
+/// <param name="Paya">Paya by the Moon's house from the Lagna; null (and named <c>Paya</c> in unsupported) when the
+/// ascendant is withheld.</param>
 public sealed record KundaliAvakhada(
     string Varna,
     string Vashya,
@@ -97,7 +99,29 @@ public sealed record KundaliAvakhada(
     string? Lagna,
     string? LagnaLord,
     string SunSignSidereal,
-    string SunSignTropical);
+    string SunSignTropical,
+    KundaliAvakhadaClass? Paya,
+    KundaliAvakhadaClass PayaByNakshatra,
+    KundaliAvakhadaClass Yunja,
+    KundaliNamakshar Namakshar,
+    KundaliFavourablePoints FavourablePoints,
+    KundaliGhatak Ghatak);
+
+/// <summary>A classified value and the code of the convention (table) it was read by.</summary>
+public sealed record KundaliAvakhadaClass(string Value, string Convention);
+
+/// <summary>The name syllable of the Moon's nakshatra pada.</summary>
+public sealed record KundaliNamakshar(string Syllable, string Devanagari, string Convention);
+
+/// <summary>Favourable points read from <paramref name="Lord"/> (the Moon-sign lord).</summary>
+public sealed record KundaliFavourablePoints(string Lord, string Weekday, int Number, string Colour, string Gem,
+    string Direction, string Deity, string Convention);
+
+/// <summary>The Ghatak chakra row of the Moon sign. Signs are names from <see cref="KundaliSigns"/>.</summary>
+/// <param name="Tithis">The tithi numbers of <paramref name="TithiGroup"/> within a paksha.</param>
+public sealed record KundaliGhatak(string Month, string TithiGroup, IReadOnlyList<int> Tithis, string Weekday,
+    string Nakshatra, string Yoga, string Karana, int Prahar, string MoonSignMale, string MoonSignFemale,
+    string LagnaSameSex, string LagnaOppositeSex, string Convention);
 
 /// <summary>Natural, temporal and five-fold relationships among the seven grahas.</summary>
 public sealed record KundaliFriendshipSection(

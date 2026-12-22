@@ -16,7 +16,7 @@ public interface IKundaliDetailsFacade
     /// <summary>Birth data, the Panchang at birth and the astronomical constants.</summary>
     Task<KundaliBasicDetailsSection> GetBasicDetailsAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token);
 
-    /// <summary>The Avakhada chakra; favourable points and Ghatak are reported as unavailable with a reason.</summary>
+    /// <summary>The Avakhada chakra with Paya, Yunja, the name syllable, favourable points and the Ghatak table.</summary>
     Task<KundaliAvakhadaSection> GetAvakhadaAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token);
 
     /// <summary>Natural, temporal and compound relationships among the seven grahas.</summary>
@@ -71,10 +71,6 @@ internal sealed class KundaliDetailsFacade(IKundaliProfileReader profiles,
     {
         var (display, input, engine) = await ReadAsync(user, profileId, token, calculate: true);
         var unsupported = new List<KundaliUnsupportedField>();
-        foreach (var attribute in rules.WithheldAvakhadaAttributes)
-            unsupported.Add(new KundaliUnsupportedField(attribute, KundaliDetailsReasons.NoCitedSource));
-        unsupported.Add(new KundaliUnsupportedField("favourablePoints", KundaliDetailsReasons.NoCitedSource));
-        unsupported.Add(new KundaliUnsupportedField("ghatak", KundaliDetailsReasons.NoCitedSource));
 
         var moment = rules.BirthMoment(input);
         if (engine!.SiderealMoonLongitude is not { } moon || engine.SiderealSunLongitude is not { } sun
@@ -86,7 +82,11 @@ internal sealed class KundaliDetailsFacade(IKundaliProfileReader profiles,
         }
 
         if (engine.SiderealAscendantLongitude is null)
+        {
+            // Paya is read from the Moon's house counted from the Lagna, so it goes with the Lagna.
             unsupported.Add(new KundaliUnsupportedField(nameof(KundaliAvakhada.Lagna), AscendantReason(engine)));
+            unsupported.Add(new KundaliUnsupportedField(nameof(KundaliAvakhada.Paya), AscendantReason(engine)));
+        }
 
         return new KundaliAvakhadaSection(rules.AvakhadaVersion,
             rules.Avakhada(moon, sun, moment.SunTropicalLongitude, engine.SiderealAscendantLongitude), unsupported);

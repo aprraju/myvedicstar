@@ -102,15 +102,42 @@ public sealed class KundaliDetailsSectionTests
     }
 
     [Fact]
-    public async Task Avakhada_names_every_attribute_without_a_cited_source()
+    public async Task Avakhada_publishes_paya_yunja_syllable_favourable_points_and_ghatak()
     {
+        // Synthetic Moon 101.5 (Cancer, Pushya pada 3), Lagna 45 (Taurus): the Moon is in the 3rd house.
         var section = await Facade().GetAvakhadaAsync(user, profileId, Token);
-        Xunit.Assert.NotNull(section.Avakhada);
-        Xunit.Assert.Equal(["paya", "yunja", "namakshar", "favourablePoints", "ghatak"],
-            section.Unsupported.Select(u => u.Path));
-        Xunit.Assert.All(section.Unsupported, u => Xunit.Assert.Equal("no-cited-source", u.Reason));
-        Xunit.Assert.Equal("Taurus", section.Avakhada!.Lagna);
-        Xunit.Assert.Equal("Pisces", section.Avakhada.SunSignSidereal);
+        var table = section.Avakhada!;
+        Xunit.Assert.Equal("avakhada-bphs-3", section.RulesVersion);
+        Xunit.Assert.Empty(section.Unsupported);
+        Xunit.Assert.Equal("Taurus", table.Lagna);
+        Xunit.Assert.Equal("Pisces", table.SunSignSidereal);
+        Xunit.Assert.Equal(new KundaliAvakhadaClass("Copper", "moon-house-from-lagna"), table.Paya);
+        Xunit.Assert.Equal(new KundaliAvakhadaClass("Silver", "nakshatra-3-3-12-9"), table.PayaByNakshatra);
+        Xunit.Assert.Equal(new KundaliAvakhadaClass("Madhya", "nakshatra-6-12-9"), table.Yunja);
+        Xunit.Assert.Equal(new KundaliNamakshar("Ho", "हो", "avakahada-syllables"), table.Namakshar);
+        Xunit.Assert.Equal(new KundaliFavourablePoints("Moon", "Monday", 2, "White", "Pearl", "North-west", "Varuna",
+            "moon-sign-lord"), table.FavourablePoints);
+        var ghatak = table.Ghatak;
+        Xunit.Assert.Equal(("Pausha", "Bhadra", "Wednesday", "Anuradha", "Vyaghata", "Naga", 1),
+            (ghatak.Month, ghatak.TithiGroup, ghatak.Weekday, ghatak.Nakshatra, ghatak.Yoga, ghatak.Karana,
+                ghatak.Prahar));
+        Xunit.Assert.Equal([2, 7, 12], ghatak.Tithis);
+        Xunit.Assert.Equal(("Leo", "Pisces", "Libra", "Aries", "ghata-chakra"), (ghatak.MoonSignMale,
+            ghatak.MoonSignFemale, ghatak.LagnaSameSex, ghatak.LagnaOppositeSex, ghatak.Convention));
+    }
+
+    [Fact]
+    public async Task A_withheld_ascendant_withholds_paya_by_house_and_names_it()
+    {
+        engine.Calculate(Arg.Any<KundaliEngineInput>()).Returns(new KundaliEngineResult(Longitudes["Sun"],
+            Longitudes["Moon"], null, null, null, null, null, [new KundaliEngineGap("Ascendant", "unvalidated-reference")],
+            Longitudes.Select(pair => new KundaliEngineGrahaPosition(pair.Key, pair.Value,
+                KundaliSigns.NameOf((int)(pair.Value / 30)), null, pair.Key is "Rahu" or "Ketu")).ToArray()));
+        var section = await Facade().GetAvakhadaAsync(user, profileId, Token);
+        Xunit.Assert.Null(section.Avakhada!.Paya);
+        Xunit.Assert.Equal("Silver", section.Avakhada.PayaByNakshatra.Value);
+        Xunit.Assert.Equal(["Lagna", "Paya"], section.Unsupported.Select(u => u.Path));
+        Assert(section, KundaliAvakhadaResponse.From, "kundaliAvakhadaSchema", "avakhada-no-lagna");
     }
 
     [Fact]
@@ -150,7 +177,6 @@ internal sealed class RealDetailsRules : IKundaliDetailsRules
     public string KarakasVersion => JaiminiKarakas.RulesVersion;
     public string AvasthasVersion => GrahaAvasthas.RulesVersion;
     public IReadOnlyList<string> KarakaSchemes => JaiminiKarakas.Schemes;
-    public IReadOnlyList<string> WithheldAvakhadaAttributes => Calculation.Avakhada.WithheldAttributes;
     public IReadOnlyList<string> FriendshipGrahas => GrahaFriendship.Grahas;
 
     public IReadOnlyList<KundaliSthiraKaraka> SthiraKarakas =>
@@ -180,10 +206,21 @@ internal sealed class RealDetailsRules : IKundaliDetailsRules
         double? ascendantSidereal)
     {
         var r = Calculation.Avakhada.Compute(moonSidereal, sunSidereal, sunTropical, ascendantSidereal);
+        var g = r.Ghatak;
+        var f = r.Favourable;
         return new KundaliAvakhada(r.Varna, r.Vashya, r.Yoni, r.Gana, r.Nadi, r.Tatva, KundaliSigns.NameOf(r.MoonSign),
             r.MoonSignLord, r.Nakshatra.Name, r.Nakshatra.Pada, r.Nakshatra.Lord,
             r.LagnaSign is { } lagna ? KundaliSigns.NameOf(lagna) : null, r.LagnaLord,
-            KundaliSigns.NameOf(r.SunSignSidereal), KundaliSigns.NameOf(r.SunSignTropical));
+            KundaliSigns.NameOf(r.SunSignSidereal), KundaliSigns.NameOf(r.SunSignTropical),
+            r.Paya is { } paya ? new KundaliAvakhadaClass(paya, AvakhadaTables.PayaHouseConvention) : null,
+            new KundaliAvakhadaClass(r.PayaByNakshatra, AvakhadaTables.PayaNakshatraConvention),
+            new KundaliAvakhadaClass(r.Yunja, AvakhadaTables.YunjaConvention),
+            new KundaliNamakshar(r.Namakshar.Latin, r.Namakshar.Devanagari, AvakhadaTables.NamaksharConvention),
+            new KundaliFavourablePoints(f.Lord, f.Weekday.ToString(), f.Number, f.Colour, f.Gem, f.Direction, f.Deity,
+                FavourablePoints.Convention),
+            new KundaliGhatak(g.Month, g.TithiGroup, g.Tithis, g.Weekday.ToString(), g.Nakshatra, g.Yoga, g.Karana,
+                g.Prahar, KundaliSigns.NameOf(g.MoonSignMale), KundaliSigns.NameOf(g.MoonSignFemale),
+                KundaliSigns.NameOf(g.LagnaSameSex), KundaliSigns.NameOf(g.LagnaOppositeSex), GhatakChakra.Convention));
     }
 
     public IReadOnlyList<KundaliGrahaRelation> Friendship(IReadOnlyDictionary<string, int>? signByGraha) =>
