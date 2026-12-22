@@ -1101,6 +1101,16 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
 
     /// <summary>A profile with no Kundali yet is a valid, empty state, not an error: the module shell uses it to
     /// render "not generated yet" rather than a failure.</summary>
+    private const double NakshatraSpan = 360.0 / 27;
+
+    private static readonly string[] NakshatraNames =
+    [
+        "Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha",
+        "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha",
+        "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada",
+        "Uttara Bhadrapada", "Revati"
+    ];
+
     /// <summary>Bodies the engine can place today. Anything else is listed as rule-only, never as an empty placement.</summary>
     private static readonly string[] BodiesWithPositions = ["Sun", "Moon"];
 
@@ -1186,13 +1196,17 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             .Select(sign => new KundaliPlanetAspect(KundaliSigns.NameOf(sign), "Parashari-WholeSign"))
             .ToArray();
 
+        // Nakshatra and pada follow from the sidereal longitude alone: 27 equal arcs of 13°20', each in four padas.
+        var nakshatraIndex = (int)Math.Floor(longitude / NakshatraSpan) % 27;
+        var pada = (int)Math.Floor((longitude % NakshatraSpan) / (NakshatraSpan / 4)) + 1;
+
         target.Add(new KundaliPlanetDetail(
             planet,
             longitude,
             KundaliSigns.NameOf(signIndex),
             Math.Round(degreeInSign, 4),
-            null,
-            null,
+            NakshatraNames[nakshatraIndex],
+            pada,
             null,
             null,
             null,
