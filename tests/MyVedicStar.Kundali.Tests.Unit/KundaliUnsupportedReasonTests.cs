@@ -194,6 +194,6 @@ public sealed class KundaliUnsupportedReasonTests
         public IReadOnlyList<string> ScoredPlanets => [];
         public IReadOnlyDictionary<string, string> WithheldComponents =>
             new Dictionary<string, string>(StringComparer.Ordinal);
-        public IReadOnlyList<KundaliShadbalaResult> Compute(IReadOnlyDictionary<string, double> longitudeByPlanet) => [];
+        public KundaliBalaComputation Compute(KundaliBalaInput input) => new([], [], [], false);
     }
 }

@@ -63,7 +63,7 @@ public sealed class UiSchemaBalaDashasOverviewTests
         // The withheld shape is the first-answer state: the engine produced no positions, so Shadbala is withheld.
         shadbala.RulesVersion.Returns("test-rules-1");
         shadbala.Unit.Returns("rupas");
-        shadbala.ScoredPlanets.Returns(Array.Empty<string>());
+        shadbala.ScoredPlanets.Returns(MyVedicStar.Kundali.Calculation.Shadbala.ScoredPlanets);
 
         // GetOverviewAsync reads every rule set's RulesVersion to build the cache key, so ashtakavarga and yoga
         // rules must be registered too - otherwise the facade throws before a response exists and the guard would
@@ -95,6 +95,31 @@ public sealed class UiSchemaBalaDashasOverviewTests
         var json = JsonSerializer.Serialize(KundaliBalaResponse.From(section), ApiJson);
         UiContractConformanceTests.AssertUiSchemaAccepts(
             "kundali-bala.ts", "kundaliBalaSchema", json, "bala-withheld");
+    }
+
+    [Fact]
+    public void A_planetary_war_serialises_as_partial_for_exactly_the_two_planets_and_the_UI_schema_accepts_it()
+    {
+        // V.P. Jain's published chart, real values: Mercury and Jupiter are at war, so their Yuddha is withheld and the
+        // houses they own are withheld; everything else is complete. The UI must read those two totals as partial.
+        var computed = RealShadbalaRules.Of(ShadbalaPublishedExampleTests.JainChart(sripati: false));
+        var section = KundaliBalaSectionMapper.ToSection(MyVedicStar.Kundali.Calculation.Shadbala.RulesVersion,
+            "rupas", computed, []);
+        var response = KundaliBalaResponse.From(section);
+
+        Assert.False(response.Complete);
+        foreach (var planet in response.Shadbala)
+        {
+            Assert.Equal(["sthana", "dig", "kala", "chesta", "naisargika", "drik"], planet.ComponentsInTotal);
+            Assert.Equal(planet.Planet is "Mercury" or "Jupiter" ? ["yuddha"] : [], planet.ComponentsWithheld);
+        }
+
+        Assert.Equal(8, response.BhavaBala.Count);
+        Assert.All(response.BhavaBala, house => Assert.Equal(["adhipati", "dig", "drishti"], house.Components.Keys));
+
+        var json = JsonSerializer.Serialize(response, ApiJson);
+        UiContractConformanceTests.AssertUiSchemaAccepts(
+            "kundali-bala.ts", "kundaliBalaSchema", json, "bala-partial-planetary-war");
     }
 
     [Fact]

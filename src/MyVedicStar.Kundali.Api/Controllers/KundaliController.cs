@@ -134,12 +134,11 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
 
     /// <summary>KUN-12 Shadbala and Bhava Bala. Returned as two separate top-level objects - planetary strength and house
     /// strength are different quantities and are never merged into one score.</summary>
-    /// <remarks><c>complete</c> is false while any classical component is missing, which is the current state: Kala and
-    /// Chesta are not producible, so <c>ratioToThreshold</c> must not be read against the classical required-rupas table.
-    /// <c>bhavaBala</c> is empty with an explanation: the Bhava Bala rules are not built (and, for a chart without a published ascendant, the house frame is missing too).</remarks>
-    /// <summary>KUN-10 yoga and dosha assessments. Evaluated and never-evaluated combinations are returned together,
-    /// each with its own completeness and reason - plus every withheld combination enumerated by name, so an empty
-    /// satisfied list is never read as a clean bill of health.</summary>
+    /// <remarks>All six Shadbala components (BPHS ch. 27) and Bhava Bala (Adhipati, Dig, Drishti per house) are
+    /// computed. <c>complete</c> is false only when this chart lacks an input - no published ascendant (Dig, Kendradi,
+    /// Bhava Bala), an inexact birth time (Kala, Chesta) or a planetary war (Yuddha) - and each withheld item is named in
+    /// <c>unsupported</c>; read <c>ratioToThreshold</c> against the required-rupas table only when <c>complete</c> is
+    /// true. Component names are lower case (<c>sthana</c>, <c>dig</c>, ...).</remarks>
     [HttpGet("{profileId:guid}/sections/bala"), ProducesResponseType<KundaliBalaResponse>(200)]
     public async Task<ActionResult<KundaliBalaResponse>> Bala(Guid profileId, CancellationToken token) =>
         Ok(KundaliBalaResponse.From(await facade.GetBalaAsync(User, profileId, token)));

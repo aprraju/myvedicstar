@@ -207,9 +207,38 @@ public interface IKundaliShadbalaRules
     /// <summary>Classical components this build cannot produce, with a reason each.</summary>
     IReadOnlyDictionary<string, string> WithheldComponents { get; }
 
-    /// <summary>Per-planet strength from sidereal longitudes.</summary>
-    IReadOnlyList<KundaliShadbalaResult> Compute(IReadOnlyDictionary<string, double> longitudeByPlanet);
+    /// <summary>
+    /// Shadbala per planet and Bhava Bala per house for one chart. Every component the chart's inputs do not support
+    /// is withheld and named in <see cref="KundaliBalaComputation.Gaps"/>, never approximated.
+    /// </summary>
+    KundaliBalaComputation Compute(KundaliBalaInput input);
 }
+
+/// <summary>What the Bala rules need from one chart.</summary>
+/// <param name="Birth">The birth input the engine was run with; the rules derive the birth moment's astronomical frame
+/// (sunrise, hour angle, ayanamsa) from it for Kala and Chesta Bala.</param>
+/// <param name="LongitudeByPlanet">Published sidereal longitudes of the seven scored planets.</param>
+/// <param name="SiderealAscendantLongitude">The published ascendant, or null while it is withheld.</param>
+/// <param name="AscendantWithheldReason">Why the ascendant is withheld, carried onto the components that need it.</param>
+public sealed record KundaliBalaInput(
+    KundaliEngineInput Birth,
+    IReadOnlyDictionary<string, double> LongitudeByPlanet,
+    double? SiderealAscendantLongitude,
+    string? AscendantWithheldReason);
+
+/// <summary>Shadbala and Bhava Bala for one chart, with every withheld component and why.</summary>
+/// <param name="Complete">True only when every planet's six components (and their sub-parts) are computed.</param>
+public sealed record KundaliBalaComputation(
+    IReadOnlyList<KundaliShadbalaResult> Planets,
+    IReadOnlyList<KundaliBhavaBalaResult> Houses,
+    IReadOnlyList<KundaliBalaGap> Gaps,
+    bool Complete);
+
+/// <summary>One house's strength in rupas, with its component breakdown (Adhipati, Dig, Drishti).</summary>
+public sealed record KundaliBhavaBalaResult(int House, IReadOnlyDictionary<string, double> Components, double TotalRupas);
+
+/// <summary>One withheld component, sub-part or house, and the reason code.</summary>
+public sealed record KundaliBalaGap(string Path, string Reason);
 
 /// <summary>
 /// Yoga and dosha evaluation as a port. The rule catalogue lives in the calculation project; Business consumes the
@@ -387,7 +416,7 @@ internal sealed class UnconfiguredShadbalaRules : IKundaliShadbalaRules
     public IReadOnlyDictionary<string, string> WithheldComponents =>
         new Dictionary<string, string>(StringComparer.Ordinal);
 
-    public IReadOnlyList<KundaliShadbalaResult> Compute(IReadOnlyDictionary<string, double> longitudeByPlanet) =>
+    public KundaliBalaComputation Compute(KundaliBalaInput input) =>
         throw new InvalidOperationException("No Shadbala rules are registered.");
 }
 

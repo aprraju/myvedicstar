@@ -33,18 +33,13 @@ public sealed class KundaliCapabilityBoundaryTests
     }
 
     [Fact]
-    public void Shadbala_reports_chesta_as_unsupported_and_never_as_supported()
+    public void Shadbala_reports_all_six_classical_components_as_supported()
     {
-        Assert.Contains("Chesta", KundaliCapabilities.UnsupportedShadbalaComponents);
-        Assert.DoesNotContain("Chesta", KundaliCapabilities.SupportedShadbalaComponents);
-
-        // The other five classical balas stay supported, so Shadbala is partial rather than absent.
-        Assert.Equal(5, KundaliCapabilities.SupportedShadbalaComponents.Count);
-        Assert.Contains("Sthana", KundaliCapabilities.SupportedShadbalaComponents);
-        Assert.Contains("Dig", KundaliCapabilities.SupportedShadbalaComponents);
-        Assert.Contains("Kala", KundaliCapabilities.SupportedShadbalaComponents);
-        Assert.Contains("Naisargika", KundaliCapabilities.SupportedShadbalaComponents);
-        Assert.Contains("Drik", KundaliCapabilities.SupportedShadbalaComponents);
+        // Every classical component is built (BPHS ch. 27). What a given chart cannot support is reported by the Bala
+        // section with a reason; the build-level boundary therefore lists nothing as unsupported.
+        Assert.Equal(["Sthana", "Dig", "Kala", "Chesta", "Naisargika", "Drik"],
+            KundaliCapabilities.SupportedShadbalaComponents);
+        Assert.Empty(KundaliCapabilities.UnsupportedShadbalaComponents);
     }
 
     [Fact]
@@ -78,12 +73,13 @@ public sealed class KundaliCapabilityBoundaryTests
         var report = KundaliCapabilities.Report();
 
         Assert.Contains(60, report.ProvisionalDivisionalCharts);
-        Assert.Contains("Chesta", report.UnsupportedShadbalaComponents);
+        Assert.Empty(report.UnsupportedShadbalaComponents);
         Assert.Equal("MeanNode", report.LunarNodeConvention);
 
-        // At least one human-readable entry must name each mandated item: D60, Chesta, and pada boundaries.
+        // At least one human-readable entry must name each mandated item: D60, Yuddha (the one Shadbala sub-part a
+        // chart can still lack), and pada boundaries.
         Assert.Contains(report.UnsupportedCapabilities, c => c.Contains("D60", StringComparison.Ordinal));
-        Assert.Contains(report.UnsupportedCapabilities, c => c.Contains("Chesta", StringComparison.Ordinal));
+        Assert.Contains(report.UnsupportedCapabilities, c => c.Contains("Yuddha", StringComparison.Ordinal));
         Assert.Contains(report.UnsupportedCapabilities, c => c.Contains("pada", StringComparison.OrdinalIgnoreCase));
     }
 

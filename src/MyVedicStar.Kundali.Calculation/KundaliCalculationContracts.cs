@@ -16,6 +16,14 @@ public static class KundaliCalculationReasons
 
     /// <summary>Not built yet.</summary>
     public const string NotImplemented = "not-implemented";
+
+    /// <summary>The Sun does not rise or set on the birth date at the birth latitude, so the day/night divisions a
+    /// value is measured in do not exist. A fact about the input, not a gap in the engine.</summary>
+    public const string NoSunriseOrSunset = "no-sunrise-or-sunset";
+
+    /// <summary>Needs the planets' ecliptic latitudes, which the graha port does not publish (e.g. the victor of a
+    /// planetary war, BPHS 27.20).</summary>
+    public const string RequiresPlanetaryLatitude = "requires-planetary-latitude";
 }
 
 /// <summary>One withheld value and why.</summary>

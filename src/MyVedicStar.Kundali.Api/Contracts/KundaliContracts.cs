@@ -856,17 +856,29 @@ public sealed record KundaliShadbalaPlanetResponse(
     IReadOnlyList<string> ComponentsInTotal,
     IReadOnlyList<string> ComponentsExcludedFromTotal)
 {
+    /// <remarks>Component names are emitted in the UI contract's wire vocabulary - lower case (<c>sthana</c>,
+    /// <c>dig</c>, ...; <c>shadbalaComponentValues</c> in <c>kundali-bala.ts</c>). The UI judges completeness by
+    /// comparing <c>componentsInTotal</c> with that closed set, so the engine's PascalCase names would make a complete
+    /// total read as partial (and a <c>complete: true</c> section fail the schema).</remarks>
     public static KundaliShadbalaPlanetResponse From(
         MyVedicStar.Kundali.Shared.KundaliShadbalaPlanet value) => new(
         value.Planet,
-        value.Components,
-        value.ComponentStates,
+        WireKeys(value.Components),
+        WireKeys(value.ComponentStates),
         value.Total,
         value.RequiredRupas,
         value.RatioToThreshold,
-        value.ComponentsWithheld,
-        value.ComponentsInTotal,
-        value.ComponentsExcludedFromTotal);
+        WireNames(value.ComponentsWithheld),
+        WireNames(value.ComponentsInTotal),
+        WireNames(value.ComponentsExcludedFromTotal));
+
+    /// <summary>The wire spelling of a component name.</summary>
+    internal static string WireName(string component) => component.ToLowerInvariant();
+
+    internal static IReadOnlyDictionary<string, T> WireKeys<T>(IReadOnlyDictionary<string, T> values) =>
+        values.ToDictionary(pair => WireName(pair.Key), pair => pair.Value, StringComparer.Ordinal);
+
+    private static IReadOnlyList<string> WireNames(IReadOnlyList<string> names) => names.Select(WireName).ToArray();
 }
 
 /// <summary>One house's strength, with its own component breakdown.</summary>
@@ -878,7 +890,7 @@ public sealed record KundaliBhavaBalaHouseResponse(
     public static KundaliBhavaBalaHouseResponse From(
         MyVedicStar.Kundali.Shared.KundaliBhavaBalaHouse value) => new(
         value.House,
-        value.Components,
+        KundaliShadbalaPlanetResponse.WireKeys(value.Components),
         value.Total);
 }
 

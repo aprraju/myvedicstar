@@ -76,7 +76,7 @@ public sealed class KundaliOverviewTests
                 ["Chesta"] = KundaliUnsupportedReasons.EngineUnavailable
             };
 
-        public IReadOnlyList<KundaliShadbalaResult> Compute(IReadOnlyDictionary<string, double> longitudeByPlanet) =>
+        public KundaliBalaComputation Compute(KundaliBalaInput input) => new(
             ScoredPlanets.Select(planet => new KundaliShadbalaResult(
                 planet,
                 [
@@ -88,7 +88,16 @@ public sealed class KundaliOverviewTests
                 5.0,
                 0.1,
                 ["Sthana"],
-                ["Dig"])).ToArray();
+                ["Dig"])).ToArray(),
+            [],
+            WithheldComponents.Select(pair => new KundaliBalaGap(pair.Key, pair.Value))
+                // Echoes the reason the facade hands over, so the facade tests prove it passes the ascendant's own
+                // reason rather than inventing one.
+                .Concat(input.SiderealAscendantLongitude is null
+                    ? [new KundaliBalaGap(nameof(KundaliBalaSection.BhavaBala), input.AscendantWithheldReason!)]
+                    : [])
+                .ToArray(),
+            false);
     }
 
 

@@ -295,7 +295,9 @@ public sealed class KundaliFacadeTests : IDisposable
         var report = facade.GetCapabilities();
 
         Assert.Contains(60, report.ProvisionalDivisionalCharts);
-        Assert.Contains("Chesta", report.UnsupportedShadbalaComponents);
+        // All six Shadbala components are built; per-chart withholding is the Bala section's job, not the boundary's.
+        Assert.Contains("Chesta", report.SupportedShadbalaComponents);
+        Assert.Empty(report.UnsupportedShadbalaComponents);
     }
 
     private static KundaliInputSnapshot Snapshot() => new(new DateOnly(1990, 4, 12), BirthTimeMode.Known,
@@ -371,7 +373,7 @@ internal sealed class UnregisteredShadbalaRules : IKundaliShadbalaRules
     public IReadOnlyList<string> ScoredPlanets => [];
     public IReadOnlyDictionary<string, string> WithheldComponents =>
         new Dictionary<string, string>(StringComparer.Ordinal);
-    public IReadOnlyList<KundaliShadbalaResult> Compute(IReadOnlyDictionary<string, double> longitudeByPlanet) => [];
+    public KundaliBalaComputation Compute(KundaliBalaInput input) => new([], [], [], false);
 }
 
 internal sealed class UnregisteredYogaRules : IKundaliYogaRules

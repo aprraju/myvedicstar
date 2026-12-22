@@ -18,15 +18,14 @@ public static class KundaliCapabilities
     /// (wire: "approximate", reason "provisional-divisional"); its Lagna sign is not published.</summary>
     public static readonly IReadOnlyList<int> ProvisionalDivisionalCharts = [60];
 
-    /// <summary>Shadbala components that are computed. Chesta Bala is deliberately absent; see
-    /// <see cref="UnsupportedShadbalaComponents"/>.</summary>
+    /// <summary>Shadbala components that are computed: all six classical components (BPHS ch. 27). Chesta Bala uses
+    /// the classical Seeghra-kendra (mean against true longitude), not a velocity series.</summary>
     public static readonly IReadOnlyList<string> SupportedShadbalaComponents =
-        ["Sthana", "Dig", "Kala", "Naisargika", "Drik"];
+        ["Sthana", "Dig", "Kala", "Chesta", "Naisargika", "Drik"];
 
-    /// <summary>Chesta Bala needs a true apparent-velocity convention per graha, including the classical retrograde
-    /// re-scaling, that this provider set does not define to the classical formula's satisfaction. Its absence makes
-    /// a Shadbala total partial, never a classical required-rupas verdict.</summary>
-    public static readonly IReadOnlyList<string> UnsupportedShadbalaComponents = ["Chesta"];
+    /// <summary>No component is unsupported by the build. What a particular chart cannot support (no published
+    /// ascendant, an inexact birth time, a planetary war) is reported per chart by the Bala section itself.</summary>
+    public static readonly IReadOnlyList<string> UnsupportedShadbalaComponents = [];
 
     /// <summary>Inclusive supported birth-date range. Instants outside it are refused, not extrapolated.</summary>
     public static readonly DateOnly MinimumSupportedBirthDate = new(1800, 1, 1);
@@ -88,7 +87,7 @@ public static class KundaliCapabilities
         AshtakootaComparisonIndeterminateReasons,
         [
             "D60 is placed by the BPHS Shashtiamsa rule but returned provisional only (approximate, without a Lagna marker); divisionals finer than D9 are never asserted as definitive.",
-            "Shadbala Chesta Bala is not computed; any Shadbala total is partial and is not a classical required-rupas verdict.",
+            "Shadbala Yuddha Bala (planetary war) is not computed: the victor needs planetary latitudes, so when two of Mars-Saturn are within one degree both totals are reported partial.",
             "Tight Nakshatra and pada boundaries are not asserted; a placement inside the accuracy budget is marked provisional.",
             "Rahu/Ketu use the mean lunar node; true-node positions are not produced.",
             "No arc-second astronomy, eclipse prediction, topocentric parallax or atmospheric refraction.",
