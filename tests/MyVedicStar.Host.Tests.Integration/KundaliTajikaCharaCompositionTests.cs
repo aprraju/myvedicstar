@@ -72,6 +72,26 @@ public sealed class KundaliTajikaCharaCompositionTests
     }
 
     [Fact]
+    public void Gochar_places_all_nine_grahas_with_tara_and_chandrabala()
+    {
+        using var factory = new SharedHostTests.CombinedFactory();
+        using var analytical = factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Astronomy:Provider", "analytical"));
+        using var scope = analytical.Services.CreateScope();
+        var engine = scope.ServiceProvider.GetRequiredService<IKundaliCalculationEngine>();
+
+        var gochar = engine.CalculateGochar(new KundaliGocharQuery(
+            new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.Zero), 100.0, 350.0));
+
+        Assert.Equal(9, gochar.Gochar.Count);
+        Assert.All(gochar.Gochar, graha => Assert.InRange(graha.HouseFromMoon, 1, 12));
+        Assert.All(gochar.Gochar, graha => Assert.NotNull(graha.HouseFromLagna));
+        Assert.NotNull(gochar.Tara);
+        Assert.NotNull(gochar.ChandraBala);
+        Assert.Empty(gochar.Gaps);
+    }
+
+    [Fact]
     public void The_annual_chart_carries_the_lord_of_the_year()
     {
         using var factory = new SharedHostTests.CombinedFactory();
