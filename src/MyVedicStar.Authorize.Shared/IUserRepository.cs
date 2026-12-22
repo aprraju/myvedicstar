@@ -18,4 +18,14 @@ public interface IUserRepository
     /// <returns>The stored account, including the names the API returns.</returns>
     Task<RegisteredUser> UpsertAsync(UserProfileData profile, CancellationToken cancellationToken);
     Task<Guid?> FindIdAsync(string issuer, string externalId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Read-only sign-in check for a repeated request in an already recorded session: returns the stored account
+    /// when its login for <paramref name="sessionKey"/> is already audited and <see cref="UpsertAsync"/> would change
+    /// nothing; otherwise <see langword="null"/>, and the caller performs the full registration. Rejects inactive
+    /// accounts exactly as <see cref="UpsertAsync"/> does. Makes one database round trip and writes nothing.
+    /// </summary>
+    /// <exception cref="Shared.Exceptions.AccountInactiveException">The account is deactivated.</exception>
+    /// <exception cref="Shared.Exceptions.DataAccessException">The database could not be read.</exception>
+    Task<RegisteredUser?> FindUnchangedSessionSignInAsync(UserProfileData profile, string sessionKey, CancellationToken cancellationToken);
 }
