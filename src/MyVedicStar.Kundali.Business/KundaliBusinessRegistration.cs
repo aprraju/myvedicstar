@@ -235,7 +235,11 @@ public sealed record KundaliBalaComputation(
     bool Complete);
 
 /// <summary>One house's strength in rupas, with its component breakdown (Adhipati, Dig, Drishti).</summary>
-public sealed record KundaliBhavaBalaResult(int House, IReadOnlyDictionary<string, double> Components, double TotalRupas);
+public sealed record KundaliBhavaBalaResult(int House, IReadOnlyDictionary<string, double> Components, double TotalRupas)
+{
+    /// <summary>1 = strongest house. Null unless all twelve houses are computed.</summary>
+    public int? Rank { get; init; }
+}
 
 /// <summary>One withheld component, sub-part or house, and the reason code.</summary>
 public sealed record KundaliBalaGap(string Path, string Reason);
@@ -294,12 +298,29 @@ public sealed record KundaliShadbalaResult(
     double? RequiredRupas,
     double? RatioToThreshold,
     IReadOnlyList<string> ComponentsInTotal,
-    IReadOnlyList<string> ComponentsExcludedFromTotal);
+    IReadOnlyList<string> ComponentsExcludedFromTotal)
+{
+    /// <summary>Ishta Phala in virupas; null when Chesta Bala is withheld.</summary>
+    public double? IshtaPhala { get; init; }
+
+    /// <summary>Kashta Phala in virupas; null when Chesta Bala is withheld.</summary>
+    public double? KashtaPhala { get; init; }
+
+    /// <summary>Relative rank by ratio to required rupas, 1 = strongest; null unless every total is complete.</summary>
+    public int? Rank { get; init; }
+}
+
+/// <summary>One named sub-part of a Shadbala component, in virupas.</summary>
+public sealed record KundaliShadbalaPartResult(string Name, double Virupas);
 
 /// <summary>One component's value, the basis it was computed on, and its machine-readable state.</summary>
 /// <remarks>State exists so a consumer can distinguish a computed zero from a placeholder zero without parsing
 /// <paramref name="Basis"/>. Only <c>computed</c> components are strength.</remarks>
-public sealed record KundaliShadbalaComponent(string Component, double Rupas, string Basis, string State);
+public sealed record KundaliShadbalaComponent(string Component, double Rupas, string Basis, string State)
+{
+    /// <summary>The sub-parts the component was summed from, in virupas. Disclosure only.</summary>
+    public IReadOnlyList<KundaliShadbalaPartResult> Parts { get; init; } = [];
+}
 
 
 public interface IKundaliDignityRules

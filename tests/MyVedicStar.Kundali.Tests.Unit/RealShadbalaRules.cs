@@ -34,11 +34,20 @@ internal sealed class RealShadbalaRules(IServiceProvider astronomy) : IKundaliSh
         return new KundaliBalaComputation(
             shadbala.Planets.Select(planet => new KundaliShadbalaResult(planet.Planet,
                 planet.Components.Select(component => new KundaliShadbalaComponent(component.Component,
-                    component.Rupas, component.Basis, component.State)).ToArray(),
+                    component.Rupas, component.Basis, component.State)
+                {
+                    Parts = component.Parts.Select(part => new KundaliShadbalaPartResult(part.Name, part.Virupas))
+                        .ToArray()
+                }).ToArray(),
                 planet.TotalRupas, planet.ComponentsWithheld, planet.RequiredRupas, planet.RatioToThreshold,
-                planet.ComponentsInTotal, planet.ComponentsExcludedFromTotal)).ToArray(),
+                planet.ComponentsInTotal, planet.ComponentsExcludedFromTotal)
+            {
+                IshtaPhala = planet.IshtaPhala,
+                KashtaPhala = planet.KashtaPhala,
+                Rank = planet.Rank,
+            }).ToArray(),
             bhava.Houses.Select(house => new KundaliBhavaBalaResult(house.Number, house.Components,
-                house.TotalRupas)).ToArray(),
+                house.TotalRupas) { Rank = house.Rank }).ToArray(),
             shadbala.Gaps.Concat(bhava.Gaps).Select(gap => new KundaliBalaGap(gap.Path, gap.Reason)).ToArray(),
             shadbala.IsComplete);
     }
