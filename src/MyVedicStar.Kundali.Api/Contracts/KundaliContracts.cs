@@ -464,6 +464,10 @@ public sealed record KundaliPlanetsSectionResponse(
     IReadOnlyList<KundaliPlanetDetailResponse> Planets,
     IReadOnlyList<KundaliUnsupportedResponse> Unsupported)
 {
+    /// <summary>The Lagna's row for a planet table; omitted when the ascendant was withheld.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public KundaliLagnaDetailResponse? Ascendant { get; init; }
+
     public static KundaliPlanetsSectionResponse From(MyVedicStar.Kundali.Shared.KundaliPlanetsSection value)
     {
         var placed = value.Planets.ToArray();
@@ -479,7 +483,13 @@ public sealed record KundaliPlanetsSectionResponse(
             placed.Select(planet => KundaliPlanetDetailResponse.From(planet, placed))
                 .Concat(withheld)
                 .ToArray(),
-            value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray());
+            value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray())
+        {
+            Ascendant = value.Ascendant is { } lagna
+                ? new KundaliLagnaDetailResponse(lagna.Longitude, lagna.Sign, lagna.DegreeInSign, lagna.Nakshatra,
+                    lagna.Pada, lagna.SignLord.ToLowerInvariant(), lagna.NakshatraLord.ToLowerInvariant())
+                : null
+        };
     }
 
     private const string PlanetPathPrefix = "Planets.";
@@ -523,6 +533,22 @@ public sealed record KundaliPlanetDetailResponse(
     IReadOnlyList<KundaliPlanetAspectResponse>? Aspects,
     IReadOnlyList<KundaliUnsupportedResponse> Unsupported)
 {
+    /// <summary>Ruler of the occupied sign, as a planet id (<c>mars</c>).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? SignLord { get; init; }
+
+    /// <summary>Vimshottari lord of the occupied nakshatra, as a planet id.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? NakshatraLord { get; init; }
+
+    /// <summary>Whole-sign houses lorded, from the Lagna. Omitted without one; empty for the nodes.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<int>? LordOfHouses { get; init; }
+
+    /// <summary>Whole-sign houses fully aspected (Parashari), from the Lagna. Omitted without one.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<int>? AspectedHouses { get; init; }
+
     /// <summary>One placed graha. <paramref name="placed"/> is every placed graha, to resolve aspected signs.</summary>
     public static KundaliPlanetDetailResponse From(MyVedicStar.Kundali.Shared.KundaliPlanetDetail value,
         IReadOnlyList<MyVedicStar.Kundali.Shared.KundaliPlanetDetail> placed)
@@ -544,7 +570,13 @@ public sealed record KundaliPlanetDetailResponse(
             .ToArray();
 
         return new(id, value.Longitude, value.Sign, value.DegreeInSign, value.Nakshatra, value.Pada, value.House,
-            value.Retrograde, value.Combust, DignityId(value.Dignity), aspects, unsupported);
+            value.Retrograde, value.Combust, DignityId(value.Dignity), aspects, unsupported)
+        {
+            SignLord = value.SignLord?.ToLowerInvariant(),
+            NakshatraLord = value.NakshatraLord?.ToLowerInvariant(),
+            LordOfHouses = value.LordOfHouses,
+            AspectedHouses = value.AspectedHouses
+        };
     }
 
     /// <summary>A graha with no position: listed with its reason and nothing else.</summary>
@@ -578,6 +610,16 @@ public sealed record KundaliPlanetDetailResponse(
 }
 
 public sealed record KundaliPlanetAspectResponse(string To, string Type);
+
+/// <summary>The Lagna's planet-table row. Lords are planet ids (<c>mars</c>), as in the planet rows.</summary>
+public sealed record KundaliLagnaDetailResponse(
+    double Longitude,
+    string Sign,
+    decimal DegreeInSign,
+    string Nakshatra,
+    int Pada,
+    string SignLord,
+    string NakshatraLord);
 
 
 

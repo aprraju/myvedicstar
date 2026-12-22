@@ -667,7 +667,21 @@ public sealed record KundaliPlanetsSection(
     string AspectMethod,
     KundaliRuleCapabilities Rules,
     IReadOnlyList<KundaliPlanetDetail> Planets,
-    IReadOnlyList<KundaliUnsupportedField> Unsupported);
+    IReadOnlyList<KundaliUnsupportedField> Unsupported)
+{
+    /// <summary>The Lagna as the first row of a planet table; null when the engine did not publish the ascendant.</summary>
+    public KundaliLagnaDetail? Ascendant { get; init; }
+}
+
+/// <summary>The Lagna's row: its sidereal position, nakshatra and pada, and the lords of its sign and nakshatra.</summary>
+public sealed record KundaliLagnaDetail(
+    double Longitude,
+    string Sign,
+    decimal DegreeInSign,
+    string Nakshatra,
+    int Pada,
+    string SignLord,
+    string NakshatraLord);
 
 /// <summary>
 /// What this build can and cannot answer. Separating "rule implemented" from "placement available" is the whole point:
@@ -691,7 +705,20 @@ public sealed record KundaliPlanetDetail(
     bool? Retrograde,
     bool? Combust,
     string Dignity,
-    IReadOnlyList<KundaliPlanetAspect> Aspects);
+    IReadOnlyList<KundaliPlanetAspect> Aspects)
+{
+    /// <summary>Ruler of the sign occupied (BPHS sign rulership).</summary>
+    public string? SignLord { get; init; }
+
+    /// <summary>Vimshottari lord of the nakshatra occupied; null when the nakshatra is.</summary>
+    public string? NakshatraLord { get; init; }
+
+    /// <summary>Whole-sign houses this planet lords, from the ascendant. Null without an ascendant; empty for the nodes.</summary>
+    public IReadOnlyList<int>? LordOfHouses { get; init; }
+
+    /// <summary>Whole-sign houses this planet fully aspects (Parashari), from the ascendant. Null without one.</summary>
+    public IReadOnlyList<int>? AspectedHouses { get; init; }
+}
 
 /// <summary>One whole-sign aspect. There is no orb: whole-sign aspects do not have one.</summary>
 public sealed record KundaliPlanetAspect(string To, string Type);
