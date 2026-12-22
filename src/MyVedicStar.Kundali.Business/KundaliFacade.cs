@@ -1218,7 +1218,10 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
                 published.Select(graha => graha.Name).ToArray(),
                 withheld.Select(graha => graha.Name).ToArray()),
             planets,
-            unsupported);
+            unsupported)
+        {
+            Ascendant = engine.SiderealAscendantLongitude is { } ascendant ? LagnaDetailOf(ascendant) : null
+        };
     }
 
     /// <summary>
@@ -1252,7 +1255,27 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
             graha.Retrograde,
             Combustion(graha, sun),
             dignityRules.DignityOf(graha.Name, longitude),
-            aspects);
+            aspects)
+        {
+            SignLord = KundaliLordships.SignRuler(signIndex),
+            NakshatraLord = KundaliLordships.NakshatraLord(nakshatraIndex),
+            LordOfHouses = ascendantSign is { } lordFrom ? KundaliLordships.HousesLordedBy(graha.Name, lordFrom) : null,
+            AspectedHouses = ascendantSign is { } aspectFrom
+                ? dignityRules.AspectedSigns(graha.Name, signIndex)
+                    .Select(sign => WholeSignHouse(sign, aspectFrom)).Order().ToArray()
+                : null
+        };
+    }
+
+    /// <summary>The Lagna's planet-table row, from the published sidereal ascendant.</summary>
+    private static KundaliLagnaDetail LagnaDetailOf(double longitude)
+    {
+        var sign = SignOfLongitude(longitude);
+        var nakshatra = (int)Math.Floor(longitude / NakshatraSpan) % 27;
+        var pada = (int)Math.Floor((longitude % NakshatraSpan) / (NakshatraSpan / 4)) + 1;
+        return new KundaliLagnaDetail(longitude, KundaliSigns.NameOf(sign),
+            NatalGrahaPlacements.DegreeWithinSign(longitude), NakshatraNames[nakshatra], pada,
+            KundaliLordships.SignRuler(sign), KundaliLordships.NakshatraLord(nakshatra));
     }
 
     /// <summary>
