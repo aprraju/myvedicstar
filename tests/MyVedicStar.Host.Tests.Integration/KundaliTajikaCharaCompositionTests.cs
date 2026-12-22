@@ -41,6 +41,37 @@ public sealed class KundaliTajikaCharaCompositionTests
     }
 
     [Fact]
+    public void The_drill_down_opens_each_system_one_level_at_a_time()
+    {
+        using var factory = new SharedHostTests.CombinedFactory();
+        using var analytical = factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Astronomy:Provider", "analytical"));
+        using var scope = analytical.Services.CreateScope();
+        var engine = scope.ServiceProvider.GetRequiredService<IKundaliCalculationEngine>();
+        var at = new DateTimeOffset(1940, 6, 1, 0, 0, 0, TimeSpan.Zero);
+
+        // Chara: K. N. Rao's Pisces mahadasha opens on Aries (Nov 1939 - Sep 1940), as in the current-path test above.
+        var chara = engine.CalculateDashaTimeline(new KundaliDashaQuery(Indira, at)).CharaSignPeriods!;
+        var pisces = chara.Select((period, index) => (period, index)).First(item => item.period.Sign == "Pisces").index;
+        var opened = engine.CalculateDashaTimeline(new KundaliDashaQuery(Indira, at, "chara", [pisces])).Children!;
+        Assert.True(opened.Found);
+        Assert.Equal("Pisces", opened.Chain.Single().Lord);
+        Assert.Equal(12, opened.Children.Count);
+        Assert.Equal("Aries", opened.Children[0].Lord);
+
+        // Vimshottari: the third level of the second mahadasha's first antardasha has nine pratyantardashas.
+        var vimshottari = engine.CalculateDashaTimeline(new KundaliDashaQuery(Indira, at, "vimshottari", [1, 0, 0]));
+        Assert.Equal(4, vimshottari.PeriodPath.Count);
+        Assert.Equal(9, vimshottari.Children!.Children.Count);
+        Assert.All(vimshottari.Children.Children, level => Assert.Equal("Sookshma", level.Level));
+
+        var yogini = engine.CalculateDashaTimeline(new KundaliDashaQuery(Indira, at, "yogini", [1])).Children!;
+        Assert.Equal(8, yogini.Children.Count);
+        Assert.Equal(["Yogini", "Antara"],
+            engine.CalculateDashaTimeline(new KundaliDashaQuery(Indira, at)).YoginiPeriodPath!.Select(l => l.Level));
+    }
+
+    [Fact]
     public void The_annual_chart_carries_the_lord_of_the_year()
     {
         using var factory = new SharedHostTests.CombinedFactory();

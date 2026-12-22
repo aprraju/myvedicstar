@@ -39,6 +39,14 @@ public interface IKundaliFacade
     Task<KundaliDashaTimeline> GetDashasAsync(ClaimsPrincipal user, Guid profileId, string system,
         DateTimeOffset? at, CancellationToken token);
 
+    /// <summary>
+    /// Dasha drill-down: the sub-periods of the period named by <paramref name="path"/> (zero-based indices, one per
+    /// level; empty = the top-level periods). Vimshottari goes to four levels, Yogini and Chara to two. An unknown
+    /// system, or a path deeper than the system allows or naming no period, is a validation error.
+    /// </summary>
+    Task<KundaliDashaPeriods> GetDashaPeriodsAsync(ClaimsPrincipal user, Guid profileId, string system,
+        IReadOnlyList<int> path, CancellationToken token);
+
 
     /// <summary>KUN-07: one divisional chart for an owned profile. A division whose rule is not implemented is rejected
     /// here; a division that is implemented but whose placements need unvalidated inputs is returned with a precision

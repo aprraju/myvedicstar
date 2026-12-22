@@ -328,6 +328,25 @@ public sealed record KundaliDashaTimelineResponse(
 
 
 
+/// <summary>Dasha drill-down: <c>chain</c> is the periods the path selects (outermost first) and <c>periods</c> the
+/// sub-periods of the last one. Bounds are UTC instants rendered in <c>displayTimezone</c>.</summary>
+public sealed record KundaliDashaPeriodsResponse(
+    string System,
+    string DisplayTimezone,
+    IReadOnlyList<int> Path,
+    IReadOnlyList<KundaliDashaResponse> Chain,
+    IReadOnlyList<KundaliDashaResponse> Periods,
+    IReadOnlyList<KundaliUnsupportedResponse> Unsupported)
+{
+    public static KundaliDashaPeriodsResponse From(MyVedicStar.Kundali.Shared.KundaliDashaPeriods value) => new(
+        value.System,
+        value.DisplayTimezone,
+        value.Path,
+        value.Chain.Select(KundaliDashaResponse.From).ToArray(),
+        value.Periods.Select(KundaliDashaResponse.From).ToArray(),
+        value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray());
+}
+
 /// <summary>KUN-07 charts response. Style is absent by design: North/South/East render the same placements.</summary>
 public sealed record KundaliChartsSectionResponse(
     string Divisional,

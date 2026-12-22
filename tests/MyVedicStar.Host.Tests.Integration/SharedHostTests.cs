@@ -84,6 +84,7 @@ public sealed partial class SharedHostTests
             "POST api/v1/kundali/{profileId:guid}/generations",
             "POST api/v1/kundali/{profileId:guid}/retry",
             "GET api/v1/kundali/{profileId:guid}/sections/dashas",
+            "GET api/v1/kundali/{profileId:guid}/sections/dashas/periods",
             "GET api/v1/kundali/{profileId:guid}/sections/charts",
             "GET api/v1/kundali/{profileId:guid}/sections/vargas",
             "GET api/v1/kundali/{profileId:guid}/sections/remedies",

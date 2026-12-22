@@ -47,6 +47,29 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
         Ok(KundaliDashaTimelineResponse.From(
             await facade.GetDashasAsync(User, profileId, system ?? "vimshottari", at, token)));
 
+    /// <summary>Dasha drill-down, loaded one level at a time so each response stays small. <c>path</c> is the
+    /// dot-separated zero-based indices of the period to open (e.g. <c>2.5</c> = the 6th antardasha of the 3rd
+    /// mahadasha); omitted or empty lists the top level. Vimshottari opens to four levels (sookshma), Yogini and Chara
+    /// to two. A malformed or too-deep path, or an unknown system, is a 400.</summary>
+    [HttpGet("{profileId:guid}/sections/dashas/periods"), ProducesResponseType<KundaliDashaPeriodsResponse>(200),
+     ProducesResponseType(400)]
+    public async Task<ActionResult<KundaliDashaPeriodsResponse>> DashaPeriods(Guid profileId,
+        [FromQuery] string? system, [FromQuery] string? path, CancellationToken token) =>
+        Ok(KundaliDashaPeriodsResponse.From(
+            await facade.GetDashaPeriodsAsync(User, profileId, system ?? "vimshottari", ParseDashaPath(path), token)));
+
+    /// <summary>Parses "2.5.1" into indices. At most four segments of at most three digits each; anything else is a
+    /// validation error rather than a guess.</summary>
+    private static int[] ParseDashaPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return [];
+        var segments = path.Split('.');
+        if (segments.Length > 4 || segments.Any(segment => segment.Length is 0 or > 3 || !segment.All(char.IsAsciiDigit)))
+            throw new MyVedicStar.Shared.Exceptions.ValidationException(MyVedicStar.Kundali.Shared.KundaliErrors.InvalidDashaPath);
+        return segments.Select(segment => int.Parse(segment, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+    }
+
 
 
     /// <summary>
