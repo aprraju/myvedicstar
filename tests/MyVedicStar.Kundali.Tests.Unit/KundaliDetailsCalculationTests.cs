@@ -178,7 +178,10 @@ public sealed class KundaliDetailsCalculationTests
 
     [Theory]
     [InlineData(5.0, "Chatushpada")]    // Aries quadruped
-    [InlineData(95.0, "Keeta")]         // Cancer centipede
+    [InlineData(95.0, "Jalachara")]     // Cancer aquatic (koota classes, Muhurta Chintamani Vivaha 23)
+    [InlineData(125.0, "Vanachara")]    // Leo, the lion the verse singles out
+    [InlineData(215.0, "Keeta")]        // Scorpio
+    [InlineData(305.0, "Manava")]       // Aquarius human
     [InlineData(245.0, "Manava")]       // Sagittarius first half biped
     [InlineData(260.0, "Chatushpada")]  // Sagittarius second half quadruped
     [InlineData(275.0, "Chatushpada")]  // Capricorn first half quadruped

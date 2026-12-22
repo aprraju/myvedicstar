@@ -1050,7 +1050,7 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
 
             var signIndex = (int)(moon / 30.0) % 12;
             var nakshatraIndex = (int)(moon / (360.0 / 27.0)) % 27;
-            return AshtakootaSide.Of(signIndex, nakshatraIndex);
+            return AshtakootaSide.Of(signIndex, nakshatraIndex, moon - (signIndex * 30.0));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

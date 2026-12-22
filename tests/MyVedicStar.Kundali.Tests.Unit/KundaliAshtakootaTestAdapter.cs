@@ -22,9 +22,9 @@ internal sealed class KundaliAshtakootaTestAdapter : IKundaliAshtakootaRules
         ArgumentNullException.ThrowIfNull(sideB);
 
         var result = Ashtakoota.Assess(
-            sideA.Available ? Ashtakoota.Side.Of(sideA.SignIndex, sideA.NakshatraIndex)
+            sideA.Available ? Ashtakoota.Side.Of(sideA.SignIndex, sideA.NakshatraIndex, sideA.DegreeInSign)
                 : Ashtakoota.Side.Unavailable(sideA.UnavailableReason ?? AshtakootaReasons.MoonPositionUnavailable),
-            sideB.Available ? Ashtakoota.Side.Of(sideB.SignIndex, sideB.NakshatraIndex)
+            sideB.Available ? Ashtakoota.Side.Of(sideB.SignIndex, sideB.NakshatraIndex, sideB.DegreeInSign)
                 : Ashtakoota.Side.Unavailable(sideB.UnavailableReason ?? AshtakootaReasons.MoonPositionUnavailable));
 
         return new AshtakootaAssessment(result.RulesVersion,
