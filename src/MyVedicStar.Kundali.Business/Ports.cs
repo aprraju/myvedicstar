@@ -190,6 +190,14 @@ public interface IKundaliCalculationEngine
     KundaliEngineTransits CalculateTransits(KundaliTransitQuery query);
 
     /// <summary>
+    /// Gochar: all nine grahas at an instant read against the natal Lagna and Moon, with Tarabala and Chandrabala of the
+    /// transit Moon. The default answers "not implemented" for every graha; the transit adapter supplies the real one.
+    /// </summary>
+    KundaliEngineGochar CalculateGochar(KundaliGocharQuery query) =>
+        new(Gochar: [], Tara: null, ChandraBala: null, RulesVersion: string.Empty,
+            Gaps: [new KundaliEngineGap("Gochar", KundaliEngineReasons.NotImplemented)]);
+
+    /// <summary>
     /// KUN-14 (api#210): the Varshaphal for one year - the sidereal solar return and the grahas at it. Pure, like
     /// <see cref="Calculate"/>; a return already persisted for this input and year is passed in rather than searched for.
     /// </summary>
@@ -352,6 +360,29 @@ public sealed record KundaliEngineGap(string Path, string Reason);
 /// reproducible and a test asserting an interval is asserting the engine, not the wall clock.
 /// </remarks>
 public sealed record KundaliTransitQuery(KundaliEngineInput Input, DateTimeOffset At, string Timezone);
+
+/// <summary>Gochar input: the transit instant and the natal frame it is read against.</summary>
+/// <param name="NatalAscendantLongitude">Null when the natal ascendant is withheld; houses from Lagna are then absent.</param>
+public sealed record KundaliGocharQuery(DateTimeOffset At, double NatalMoonLongitude, double? NatalAscendantLongitude);
+
+/// <summary>Gochar output. A graha the provider withheld is named in <paramref name="Gaps"/>, never placed at zero.</summary>
+public sealed record KundaliEngineGochar(
+    IReadOnlyList<KundaliEngineGocharGraha> Gochar,
+    KundaliEngineTara? Tara,
+    KundaliEngineChandraBala? ChandraBala,
+    string RulesVersion,
+    IReadOnlyList<KundaliEngineGap> Gaps);
+
+/// <summary>One transiting graha. Sign and nakshatra are zero-based indices.</summary>
+public sealed record KundaliEngineGocharGraha(string Graha, double Longitude, int Sign, int Nakshatra, int Pada,
+    bool IsRetrograde, int? HouseFromLagna, int HouseFromMoon);
+
+/// <summary>Tarabala of the transit Moon from the janma nakshatra (zero-based nakshatra indices).</summary>
+public sealed record KundaliEngineTara(int JanmaNakshatra, int TransitNakshatra, int Position, string Name,
+    string Quality);
+
+/// <summary>Chandrabala of the transit Moon.</summary>
+public sealed record KundaliEngineChandraBala(int HouseFromMoon, bool Favourable);
 
 /// <summary>
 /// KUN-13 transit output: both slow grahas' current sign and ingress windows, and the Sade Sati interval covering or

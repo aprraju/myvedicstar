@@ -129,7 +129,7 @@ public sealed class KundaliEngineCallGuardTests : IDisposable
             .ToArray();
 
         Assert.Equal(
-            new[] { "Calculate", "CalculateAnnualChart", "CalculateDashaTimeline", "CalculateTransits" },
+            new[] { "Calculate", "CalculateAnnualChart", "CalculateDashaTimeline", "CalculateGochar", "CalculateTransits" },
             members);
 
         // And each one must actually be counted by the double, or the contract above is decorative.
@@ -137,7 +137,8 @@ public sealed class KundaliEngineCallGuardTests : IDisposable
         engine.Calculate(default!);
         engine.CalculateDashaTimeline(default!);
         engine.CalculateTransits(default!);
-        Assert.Equal(3, engine.Calls);
+        ((IKundaliCalculationEngine)engine).CalculateGochar(default!);
+        Assert.Equal(4, engine.Calls);
     }
 
     public void Dispose() => provider.Dispose();
@@ -171,6 +172,12 @@ public sealed class KundaliEngineCallGuardTests : IDisposable
             Calls++;
             return new KundaliEngineTransits(string.Empty, [], string.Empty, [], null,
                 Array.Empty<KundaliEngineGap>());
+        }
+
+        public KundaliEngineGochar CalculateGochar(KundaliGocharQuery query)
+        {
+            Calls++;
+            return new KundaliEngineGochar([], null, null, string.Empty, Array.Empty<KundaliEngineGap>());
         }
 
         public KundaliEngineAnnualChart CalculateAnnualChart(KundaliAnnualChartQuery query)

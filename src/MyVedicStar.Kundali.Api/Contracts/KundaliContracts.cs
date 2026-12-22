@@ -347,6 +347,60 @@ public sealed record KundaliDashaPeriodsResponse(
         value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray());
 }
 
+/// <summary>Gochar (transits of the nine grahas) against the natal chart. Fields that are unknown for this chart
+/// are omitted, never null; <c>unsupported</c> says why.</summary>
+public sealed record KundaliGocharResponse(
+    DateTimeOffset At,
+    string DisplayTimezone,
+    string RulesVersion,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? NatalLagnaSign,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? NatalMoonSign,
+    IReadOnlyList<KundaliGocharGrahaResponse> Grahas,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    KundaliTaraBalaResponse? Tara,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    KundaliChandraBalaResponse? ChandraBala,
+    IReadOnlyList<KundaliUnsupportedResponse> Unsupported)
+{
+    public static KundaliGocharResponse From(MyVedicStar.Kundali.Shared.KundaliGocharSection value) => new(
+        value.At, value.DisplayTimezone, value.RulesVersion, value.NatalLagnaSign, value.NatalMoonSign,
+        value.Grahas.Select(graha => new KundaliGocharGrahaResponse(graha.Graha, graha.Sign, graha.Longitude,
+            graha.Nakshatra, graha.Pada, graha.IsRetrograde, graha.HouseFromLagna, graha.HouseFromMoon,
+            graha.SavBindus, graha.BavBindus)).ToArray(),
+        value.Tara is { } tara
+            ? new KundaliTaraBalaResponse(tara.JanmaNakshatra, tara.TransitNakshatra, tara.Position, tara.Name,
+                tara.Quality)
+            : null,
+        value.ChandraBala is { } chandra ? new KundaliChandraBalaResponse(chandra.HouseFromMoon, chandra.Favourable) : null,
+        value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray());
+}
+
+/// <summary>One transiting graha: sidereal longitude, nakshatra and pada, motion, whole-sign houses from the natal
+/// Lagna and Moon, and the natal Ashtakavarga bindus of the transited sign.</summary>
+public sealed record KundaliGocharGrahaResponse(
+    string Graha,
+    string Sign,
+    double Longitude,
+    string Nakshatra,
+    int Pada,
+    bool IsRetrograde,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? HouseFromLagna,
+    int HouseFromMoon,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? SavBindus,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? BavBindus);
+
+/// <summary>Tarabala of the transit Moon.</summary>
+public sealed record KundaliTaraBalaResponse(string JanmaNakshatra, string TransitNakshatra, int Position,
+    string Name, string Quality);
+
+/// <summary>Chandrabala of the transit Moon.</summary>
+public sealed record KundaliChandraBalaResponse(int HouseFromMoon, bool Favourable);
+
 /// <summary>KUN-07 charts response. Style is absent by design: North/South/East render the same placements.</summary>
 public sealed record KundaliChartsSectionResponse(
     string Divisional,
