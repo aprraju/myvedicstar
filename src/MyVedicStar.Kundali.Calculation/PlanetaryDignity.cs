@@ -138,6 +138,36 @@ public static class PlanetaryDignity
         return "Neutral";
     }
 
+    /// <summary>
+    /// Natural (naisargika) relationship of <paramref name="planet"/> towards <paramref name="other"/>: +1 friend, 0
+    /// neutral, -1 enemy. Read from the same table <see cref="Of"/> uses, so Shadbala's compound relationship and the
+    /// published dignity cannot disagree about who is a friend.
+    /// </summary>
+    public static int NaturalRelationship(string planet, string other)
+    {
+        if (!Friendships.TryGetValue(planet, out var relations))
+            return 0;
+        if (relations.Friends.Contains(other, StringComparer.Ordinal))
+            return 1;
+        return relations.Enemies.Contains(other, StringComparer.Ordinal) ? -1 : 0;
+    }
+
+    /// <summary>True when <paramref name="planet"/> owns the sign (Parashari rulership; the nodes own none).</summary>
+    public static bool OwnsSign(string planet, int signIndex) =>
+        OwnSigns.TryGetValue(planet, out var own) && own.Contains(NormalizeIndex(signIndex));
+
+    /// <summary>True when the longitude lies in the planet's moolatrikona span (sign and degree range).</summary>
+    public static bool IsInMoolatrikona(string planet, double siderealLongitude)
+    {
+        if (!Moolatrikona.TryGetValue(planet, out var moola))
+            return false;
+
+        var normalized = Normalize(siderealLongitude);
+        var sign = (int)Math.Floor(normalized / DegreesPerSign) % 12;
+        var degree = normalized - (sign * DegreesPerSign);
+        return moola.Sign == sign && degree >= moola.From && degree < moola.To;
+    }
+
     /// <summary>The classical ruler of a sign. Used for friendship-based dignity only.</summary>
     public static string SignRuler(int signIndex) => NormalizeIndex(signIndex) switch
     {

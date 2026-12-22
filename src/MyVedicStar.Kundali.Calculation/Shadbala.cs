@@ -1,24 +1,21 @@
 namespace MyVedicStar.Kundali.Calculation;
 
 /// <summary>
-/// Shadbala: the six-fold strength of the seven classical planets, and Bhava Bala, the strength of the houses.
+/// Shadbala: the six-fold strength of the seven classical planets (Brihat Parashara Hora Shastra ch. 27).
 /// </summary>
 /// <remarks>
-/// <para><b>Scope limit, stated up front.</b> This module implements the components that can be derived from
-/// <i>positions alone</i>: Sthana (positional), Dig (directional), Naisargika (natural) and Drik (aspectual). The two
-/// components that need either a birth-time-dependent lagna or a genuine motion/velocity series - Kala (time) and
-/// Chesta (motional) - are <b>withheld</b>, not approximated. One of the classical inputs to Kala is the exact birth
-/// moment's diurnal division, and Chesta in the classical texts is a function of the planet's true speed against its
-/// mean speed, which the current engine does not produce. Substituting a near-equivalent would produce a total that
-/// looks authoritative and is wrong, so the total is instead reported as explicitly partial.</para>
-/// <para><b>Why partial is reported rather than hidden.</b> Shadbala's whole purpose is a comparison against required
-/// rupas. A total missing two of six components will usually fall below that threshold for reasons that have nothing to
-/// do with the chart. So the result carries <see cref="ComponentsWithheld"/> and a
-/// <see cref="IsComplete"/> flag, and consumers must be able to see that the ratio is not comparable to the classical
-/// threshold until the missing components exist.</para>
-/// <para><b>What is claimed.</b> The <i>rules</i> are implemented as versioned data and tested as rules - component
-/// sums, units, and the invariants between them. No claim is made that a partial total matches any published
-/// Shadbala table, because a partial total cannot be compared to a six-component reference in the first place.</para>
+/// <para><b>All six components are computed</b> - Sthana, Dig, Kala, Chesta, Naisargika and Drik - following BPHS
+/// 27.1-25 and, where the translations leave the arithmetic open, B.V. Raman's "Graha and Bhava Balas" (the convention
+/// his and V.P. Jain's published worked examples are computed in). Each component class names its verses.</para>
+/// <para><b>Withholding is per chart, not per build.</b> A component is withheld only when this chart lacks its input:
+/// Dig Bala and the Kendradi part of Sthana Bala need the published ascendant; Kala and Chesta Bala need an exact birth
+/// moment (and Kala a sunrise at the birth latitude). Yuddha Bala (planetary war, BPHS 27.20) needs the planets'
+/// ecliptic latitudes to decide the victor, which the graha port does not publish: when two of Mars-Saturn are within
+/// one degree, both are reported partial with <see cref="SubParts.Yuddha"/> withheld rather than given a guessed
+/// victor. A total is complete only when nothing is withheld, and the result says so per planet and per section.</para>
+/// <para><b>Validated.</b> The rule set reproduces two published worked examples (B.V. Raman's chart, Bangalore 16 Oct
+/// 1918, and V.P. Jain's, Delhi 13 Sep 1981) component by component within the tolerances stated in
+/// <c>ShadbalaPublishedExampleTests</c>.</para>
 /// </remarks>
 public static class Shadbala
 {
@@ -38,8 +35,14 @@ public static class Shadbala
     /// component-level partiality is already stated per planet by <c>PlanetStrength.IsComplete</c> and
     /// <c>ComponentsWithheld</c>.
     /// </para>
+    /// <para>
+    /// <b>-2: the component rules changed, the thresholds did not.</b> Dig, Kala and Chesta are now computed, Sthana
+    /// gained its Saptavargaja, Ojayugma, Kendradi and Drekkana parts and Drik moved from whole-sign +/-1 rupa to the
+    /// classical degree-based drishti. A result cached under <c>-1</c> is a different quantity and must not be served
+    /// as this one; the owner-confirmed required rupas are unchanged.
+    /// </para>
     /// </remarks>
-    public const string RulesVersion = "shadbala-classical-owner-confirmed-1";
+    public const string RulesVersion = "shadbala-classical-owner-confirmed-2";
 
     /// <summary>The seven planets Shadbala scores. The nodes are not scored in the classical scheme.</summary>
     public static readonly IReadOnlyList<string> ScoredPlanets =
@@ -49,20 +52,31 @@ public static class Shadbala
     public static readonly IReadOnlyList<string> AllComponents =
         ["Sthana", "Dig", "Kala", "Chesta", "Naisargika", "Drik"];
 
-    /// <summary>
-    /// Components this module can actually produce. The complement of this list within
-    /// <see cref="AllComponents"/> is what the caller must treat as withheld.
-    /// </summary>
-    public static readonly IReadOnlyList<string> SupportedComponents =
-        ["Sthana", "Dig", "Naisargika", "Drik"];
+    /// <summary>Components this module can produce. All six: what is withheld is decided per chart.</summary>
+    public static readonly IReadOnlyList<string> SupportedComponents = AllComponents;
 
-    /// <summary>Components that are knowingly not producible, with a reason each. Never silently absent.</summary>
+    /// <summary>
+    /// Components no chart can obtain from this build, with a reason each. Empty: every component is implemented, and
+    /// a chart that lacks an input reports its own gaps in <see cref="Result.Gaps"/>.
+    /// </summary>
     public static readonly IReadOnlyDictionary<string, string> WithheldComponents =
-        new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["Kala"] = KundaliCalculationReasons.RequiresExactBirthTime,
-            ["Chesta"] = KundaliCalculationReasons.NotImplemented
-        };
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>Sub-parts that can be withheld while their component is still computed, making the planet partial.</summary>
+    public static class SubParts
+    {
+        /// <summary>Kendradi (Sthana Bala): needs the ascendant.</summary>
+        public const string Kendradi = "Kendradi";
+
+        /// <summary>Yuddha (Kala Bala): needs ecliptic latitudes to decide the victor of a planetary war.</summary>
+        public const string Yuddha = "Yuddha";
+    }
+
+    /// <summary>The planets that can be at war (BPHS 27.20): the five star planets, never the luminaries.</summary>
+    private static readonly string[] StarPlanets = ["Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
+
+    /// <summary>Separation, in degrees, within which two star planets are at war.</summary>
+    public const double WarOrbDegrees = 1.0;
 
     /// <summary>
     /// Where the required-rupas table stands, as data rather than a comment (api#116).
@@ -101,7 +115,7 @@ public static class Shadbala
               + "(Sun 5, Moon 6, Mars 5, Mercury 7, Jupiter 6.5, Venus 5.5, Saturn 5). The values are unchanged by that "
               + "confirmation; what changed is that they are now a settled decision rather than a provisional table. "
               + "This is a statement about the THRESHOLD only - it says nothing about the tolerance in #144, and "
-              + "Shadbala remains partial in its components while Kala and Chesta are withheld.",
+              + "A Shadbala total is complete only when the chart supplies every component's input.",
         Thresholds: RequiredRupas
             .OrderBy(entry => entry.Key, StringComparer.Ordinal)
             .Select(entry => new ThresholdDecision(entry.Key, entry.Value, DecisionStatus.Confirmed, ConfirmedOn,
@@ -165,7 +179,8 @@ public static class Shadbala
         public const string Withheld = "withheld";
 
         /// <summary>Occupies the component slot but is not the classical quantity - e.g. Dig, which needs the
-        /// unvalidated ascendant. Currently zero, and zero BY FLAG rather than by measurement.</summary>
+        /// unvalidated ascendant. No rule emits it since rules version -2 (Dig is computed or withheld); the state is
+        /// kept because the UI contract's vocabulary includes it.</summary>
         public const string Placeholder = "placeholder";
     }
 
@@ -284,214 +299,206 @@ public static class Shadbala
         string? DecidedOn,
         string OwnedBy);
 
+
+    /// <summary>One withheld input and why, at section level.</summary>
+    public sealed record Gap(string Path, string Reason);
+
     /// <summary>The Shadbala section as a whole.</summary>
+    /// <param name="Gaps">Every component or sub-part this chart could not produce, with its reason. Empty exactly when
+    /// <see cref="IsComplete"/> is true.</param>
     public sealed record Result(
         string RulesVersion,
         string Unit,
         IReadOnlyList<PlanetStrength> Planets,
         IReadOnlyList<string> ComponentsWithheld,
-        bool IsComplete);
+        bool IsComplete,
+        IReadOnlyList<Gap> Gaps);
+
+    /// <summary>Positions-only computation: Sthana (without Kendradi), Naisargika and Drik; everything needing the
+    /// ascendant or the birth moment is withheld.</summary>
+    public static Result Compute(IReadOnlyDictionary<string, double> longitudeByPlanet) =>
+        Compute(new ShadbalaChart(longitudeByPlanet, null, null));
 
     /// <summary>
-    /// Computes the producible components for each planet.
+    /// Computes every component this chart's inputs allow, for each planet.
     /// </summary>
-    /// <param name="longitudeByPlanet">Sidereal longitudes for the seven scored planets. A missing planet is an error,
-    /// not a zero: scoring a planet at 0 degrees would produce a plausible wrong chart.</param>
-    /// <param name="hiddenByPlanet">Signs in which a planet is combust or otherwise classically weakened, if known.
-    /// Passed explicitly so this module never reaches for chart state it was not given.</param>
-    public static Result Compute(
-        IReadOnlyDictionary<string, double> longitudeByPlanet,
-        IReadOnlyDictionary<string, bool>? hiddenByPlanet = null)
+    /// <exception cref="ArgumentException">A scored planet has no longitude. Scoring a planet at 0 degrees would
+    /// produce a plausible wrong chart, so a missing planet is an error, not a zero.</exception>
+    public static Result Compute(ShadbalaChart chart)
     {
-        ArgumentNullException.ThrowIfNull(longitudeByPlanet);
-
-        var planets = new List<PlanetStrength>(ScoredPlanets.Count);
-
+        ArgumentNullException.ThrowIfNull(chart);
+        var longitudes = chart.LongitudeByPlanet ?? throw new ArgumentNullException(nameof(chart));
         foreach (var planet in ScoredPlanets)
         {
-            if (!longitudeByPlanet.TryGetValue(planet, out var longitude))
+            if (!longitudes.ContainsKey(planet))
             {
                 throw new ArgumentException(
                     $"Missing sidereal longitude for '{planet}'; Shadbala cannot be computed partially per-planet.",
-                    nameof(longitudeByPlanet));
+                    nameof(chart));
             }
-
-            var components = new List<ComponentScore>(SupportedComponents.Count)
-            {
-                Sthana(planet, longitude),
-                Dig(planet, longitude),
-                Naisargika(planet),
-                Drik(planet, longitude, longitudeByPlanet, hiddenByPlanet)
-            };
-
-            // Only genuinely computed components contribute. Dig is present with a zero that is a PLACEHOLDER, not a
-            // measurement, so adding it would make the total correct only for a reader who also read a list of strings.
-            // Excluding it is the same statement the numeric state makes, and the two cannot drift apart.
-            var total = components.Where(component => component.CountsTowardTotal)
-                .Sum(component => component.Rupas);
-            var withheld = WithheldComponents.Keys.ToArray();
-            var required = RequiredRupas[planet];
-
-            // Ratio and shortfall are computed but explicitly marked incomparable while the total is partial: they are
-            // published because a consumer charting progress needs a number, and refusing to publish would push callers
-            // to compute it themselves from a partial total - the same error, unlabelled.
-            planets.Add(new PlanetStrength(
-                planet,
-                components,
-                total,
-                withheld,
-                required,
-                required == 0 ? null : total / required,
-                required - total,
-                components.Where(component => component.CountsTowardTotal)
-                    .Select(component => component.Component).ToArray(),
-                components.Where(component => !component.CountsTowardTotal)
-                    .Select(component => component.Component).ToArray()));
         }
 
-        return new Result(
-            RulesVersion,
-            "rupas",
-            planets,
-            WithheldComponents.Keys.ToArray(),
-            IsComplete: false);
+        var gaps = new List<Gap>();
+        var ascendantReason = chart.AscendantWithheldReason ?? KundaliCalculationReasons.UnvalidatedReference;
+        var madhyas = chart.AscendantLongitude is { } ascendant
+            ? ShadbalaHouses.Madhyas(ascendant, chart.MidheavenLongitude)
+            : null;
+        if (madhyas is null)
+        {
+            gaps.Add(new Gap("Dig", ascendantReason));
+            gaps.Add(new Gap(SubParts.Kendradi, ascendantReason));
+        }
+
+        var moment = chart.Moment;
+        var day = moment?.Day;
+        if (moment is null)
+        {
+            gaps.Add(new Gap("Kala", KundaliCalculationReasons.RequiresExactBirthTime));
+            gaps.Add(new Gap("Chesta", KundaliCalculationReasons.RequiresExactBirthTime));
+        }
+        else if (day is null)
+        {
+            gaps.Add(new Gap("Kala", KundaliCalculationReasons.NoSunriseOrSunset));
+        }
+
+        var warring = WarringPlanets(longitudes);
+        if (warring.Count > 0 && day is not null)
+            gaps.Add(new Gap(SubParts.Yuddha, KundaliCalculationReasons.RequiresPlanetaryLatitude));
+
+        var planets = ScoredPlanets
+            .Select(planet => Score(planet, longitudes, chart.AscendantLongitude, madhyas, moment, day,
+                warring.Contains(planet)))
+            .ToArray();
+
+        return new Result(RulesVersion, "rupas", planets,
+            planets.SelectMany(planet => planet.ComponentsWithheld).Distinct(StringComparer.Ordinal).ToArray(),
+            planets.All(planet => planet.IsComplete), gaps);
+    }
+
+    /// <summary>Scores one planet from whatever inputs are present.</summary>
+    private static PlanetStrength Score(string planet, IReadOnlyDictionary<string, double> longitudes,
+        double? ascendant, double[]? madhyas, ShadbalaMoment? moment, ShadbalaDay? day, bool atWar)
+    {
+        var components = new List<ComponentScore>(AllComponents.Count);
+        var withheld = new List<string>();
+
+        var sthana = ShadbalaSthana.Parts(planet, longitudes, ascendant);
+        components.Add(Computed("Sthana", sthana));
+        if (ascendant is null)
+            withheld.Add(SubParts.Kendradi);
+
+        if (madhyas is not null)
+        {
+            components.Add(Computed("Dig",
+                [new ShadbalaPart("Dig", ShadbalaDig.Virupas(planet, longitudes[planet], madhyas))]));
+        }
+        else
+        {
+            withheld.Add("Dig");
+        }
+
+        if (moment is not null && day is not null)
+        {
+            components.Add(Computed("Kala", ShadbalaKala.Parts(planet, longitudes, moment, day)));
+            if (atWar)
+                withheld.Add(SubParts.Yuddha);
+        }
+        else
+        {
+            withheld.Add("Kala");
+        }
+
+        if (Chesta(planet, longitudes, moment) is { } chesta)
+            components.Add(Computed("Chesta", chesta));
+        else
+            withheld.Add("Chesta");
+
+        components.Add(Computed("Naisargika", [new ShadbalaPart("Naisargika", NaisargikaRupas[planet] * VirupasPerRupa)]));
+        components.Add(Computed("Drik", Drik(planet, longitudes)));
+
+        // Only genuinely computed components contribute; the state is the same flag the total is built from, so the two
+        // cannot drift apart.
+        var total = components.Where(component => component.CountsTowardTotal).Sum(component => component.Rupas);
+        var required = RequiredRupas[planet];
+
+        return new PlanetStrength(
+            planet,
+            components,
+            total,
+            withheld,
+            required,
+            total / required,
+            required - total,
+            components.Where(component => component.CountsTowardTotal).Select(component => component.Component)
+                .ToArray(),
+            components.Where(component => !component.CountsTowardTotal).Select(component => component.Component)
+                .ToArray());
     }
 
     /// <summary>
-    /// Sthana Bala: positional strength, dominated by the planet's distance from its debilitation point.
+    /// Chesta Bala, or null when the birth moment is not available. The Sun's is his Ayana Bala and the Moon's her
+    /// Paksha Bala (BPHS 27.18); the star planets use the Seeghra-kendra (27.24-25).
     /// </summary>
-    /// <remarks>
-    /// Scored from the planet's own longitude only, so it is available without an ascendant. Kept deliberately simple
-    /// and named as such: this is one classical contributor (uchcha bala) plus the saptavargaja-free portion, not a
-    /// silent stand-in for the full multi-varga Sthana scheme.
-    /// </remarks>
-    private static ComponentScore Sthana(string planet, double longitude)
+    private static IReadOnlyList<ShadbalaPart>? Chesta(string planet, IReadOnlyDictionary<string, double> longitudes,
+        ShadbalaMoment? moment)
     {
-        var debilitation = DebilitationDegree(planet);
-        var separation = Math.Abs(AngularSeparation(longitude, debilitation));
+        if (moment is null)
+            return null;
 
-        // Maximum at 180 degrees from debilitation (exaltation), zero at debilitation itself.
-        var rupas = separation / 180.0;
-
-        return new ComponentScore(
-            "Sthana",
-            rupas,
-            $"uchcha-bala from own longitude; debilitation {debilitation:0.###} deg, separation {separation:0.###} deg",
-            ComponentStates.Computed);
+        return planet switch
+        {
+            "Sun" => [new ShadbalaPart("Ayana", ShadbalaKala.Ayana("Sun", longitudes["Sun"] + moment.AyanamsaDegrees))],
+            "Moon" => [new ShadbalaPart("Paksha", ShadbalaKala.Paksha("Moon", longitudes))],
+            _ => [new ShadbalaPart("Kendra/3", ShadbalaChesta.ForStarPlanet(planet,
+                longitudes[planet] + moment.AyanamsaDegrees, moment.JulianDayUt).Virupas)]
+        };
     }
 
     /// <summary>
-    /// Dig Bala: directional strength, a function of which house the planet occupies from the ascendant.
+    /// Drik Bala (BPHS 27.19): a quarter of the drishti received from benefics added, a quarter of that from malefics
+    /// subtracted. Every other scored planet's aspect is measured by degree (<see cref="ShadbalaDrishti.Value"/>).
     /// </summary>
-    /// <remarks>
-    /// <b>Withheld in practice.</b> Dig Bala is classically defined against the ascendant and the descendant, and the
-    /// ascendant is not validated in this engine. Rather than invent a substitute measured from the Sun or the Moon -
-    /// which would be a different quantity wearing the same name - the method returns a zero-weighted component whose
-    /// basis string records that it is not the classical quantity. Callers must treat Dig as unproven.
-    /// </remarks>
-    private static ComponentScore Dig(string planet, double longitude)
+    private static IReadOnlyList<ShadbalaPart> Drik(string planet, IReadOnlyDictionary<string, double> longitudes)
     {
-        _ = planet;
-        _ = longitude;
-
-        return new ComponentScore(
-            "Dig",
-            0.0,
-            "dig-bala is measured from the unvalidated ascendant; this zero is a placeholder, not a score",
-            ComponentStates.Placeholder);
-    }
-
-    /// <summary>Naisargika Bala: natural strength, a fixed classical ordering. Independent of the chart entirely.</summary>
-    private static ComponentScore Naisargika(string planet) =>
-        new("Naisargika", NaisargikaRupas[planet], "classical natural order; fixed, chart-independent",
-            ComponentStates.Computed);
-
-    /// <summary>
-    /// Drik Bala: aspectual strength, from Parashari whole-sign aspects cast onto the planet.
-    /// </summary>
-    /// <remarks>
-    /// Whole-sign aspects per the owner-approved default. Benefic and malefic weights follow the classical
-    /// division. A planet aspecting itself is excluded, since the classical rule concerns aspects received from others.
-    /// </remarks>
-    private static ComponentScore Drik(
-        string planet,
-        double longitude,
-        IReadOnlyDictionary<string, double> longitudeByPlanet,
-        IReadOnlyDictionary<string, bool>? hiddenByPlanet)
-    {
-        var planetSign = SignIndex(longitude);
-        var rupas = 0.0;
-        var contributors = new List<string>();
-
+        var parts = new List<ShadbalaPart>();
         foreach (var aspecting in ScoredPlanets)
         {
-            if (string.Equals(aspecting, planet, StringComparison.Ordinal))
+            if (aspecting == planet)
                 continue;
 
-            if (!longitudeByPlanet.TryGetValue(aspecting, out var aspectingLongitude))
+            var drishti = ShadbalaDrishti.Value(aspecting, longitudes[aspecting], longitudes[planet]);
+            if (drishti == 0.0)
                 continue;
 
-            var houses = (SignIndex(aspectingLongitude) - planetSign + 12) % 12 + 1;
-            if (!Aspects(aspecting, houses))
-                continue;
-
-            var weight = IsBenefic(aspecting) ? 1.0 : -1.0;
-            if (hiddenByPlanet is not null && hiddenByPlanet.TryGetValue(aspecting, out var hidden) && hidden)
-                weight *= 0.5;
-
-            rupas += weight;
-            contributors.Add($"{aspecting}({houses}th,{weight:+0.#;-0.#})");
+            var sign = ShadbalaDrishti.IsBenefic(aspecting, longitudes) ? 1.0 : -1.0;
+            parts.Add(new ShadbalaPart(aspecting, sign * drishti / 4.0));
         }
 
-        return new ComponentScore(
-            "Drik",
-            rupas,
-            contributors.Count == 0
-                ? "no Parashari whole-sign aspects received"
-                : $"whole-sign aspects: {string.Join(", ", contributors)}",
+        return parts;
+    }
+
+    /// <summary>Star planets within <see cref="WarOrbDegrees"/> of another star planet (BPHS 27.20).</summary>
+    private static HashSet<string> WarringPlanets(IReadOnlyDictionary<string, double> longitudes)
+    {
+        var warring = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < StarPlanets.Length; i++)
+        {
+            for (var j = i + 1; j < StarPlanets.Length; j++)
+            {
+                if (PlanetaryDignity.AngularSeparation(longitudes[StarPlanets[i]], longitudes[StarPlanets[j]])
+                    < WarOrbDegrees)
+                {
+                    warring.Add(StarPlanets[i]);
+                    warring.Add(StarPlanets[j]);
+                }
+            }
+        }
+
+        return warring;
+    }
+
+    private static ComponentScore Computed(string component, IReadOnlyList<ShadbalaPart> parts) =>
+        new(component, parts.Sum(part => part.Virupas) / VirupasPerRupa,
+            parts.Count == 0 ? "no contributions (virupas 0)" : $"virupas: {ShadbalaFormat.Of(parts)}",
             ComponentStates.Computed);
-    }
-
-    /// <summary>Parashari whole-sign aspect rule: which houses each planet aspects, counted from itself.</summary>
-    private static bool Aspects(string planet, int house) => planet switch
-    {
-        "Sun" or "Moon" or "Mercury" or "Venus" => house == 7,
-        "Mars" => house is 4 or 7 or 8,
-        "Jupiter" => house is 5 or 7 or 9,
-        "Saturn" => house is 3 or 7 or 10,
-        _ => false
-    };
-
-    /// <summary>Benefic planets for Drik weighting, per the owner-approved Parashari default.</summary>
-    /// <remarks>
-    /// Moon and Mercury are benefic when unafflicted in the classical scheme; affliction is not computed by this engine,
-    /// so they are treated as benefic unconditionally and the basis string says so rather than implying a refinement
-    /// that is not happening.
-    /// </remarks>
-    private static bool IsBenefic(string planet) => planet is "Jupiter" or "Venus" or "Moon" or "Mercury";
-
-    /// <summary>Debilitation degree per planet, in degrees of sidereal longitude.</summary>
-    private static double DebilitationDegree(string planet) => planet switch
-    {
-        "Sun" => 190.0,
-        "Moon" => 213.0,
-        "Mars" => 118.0,
-        "Mercury" => 345.0,
-        "Jupiter" => 275.0,
-        "Venus" => 177.0,
-        "Saturn" => 20.0,
-        _ => throw new ArgumentException($"'{planet}' is not a scored Shadbala planet.", nameof(planet))
-    };
-
-    /// <summary>Shortest angular separation, always in [0, 180].</summary>
-    private static double AngularSeparation(double a, double b)
-    {
-        var difference = (a - b) % 360.0;
-        if (difference > 180.0) difference -= 360.0;
-        if (difference < -180.0) difference += 360.0;
-        return difference;
-    }
-
-    /// <summary>Sign index 0..11 from a sidereal longitude.</summary>
-    private static int SignIndex(double longitude) => (int)(((longitude % 360.0) + 360.0) % 360.0 / 30.0);
 }

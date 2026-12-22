@@ -352,7 +352,7 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
         return wrapped < 0 ? wrapped + CircleDegrees : wrapped;
     }
 
-    private static Instant ResolveBirthInstant(KundaliCalculationRequest request)
+    internal static Instant ResolveBirthInstant(KundaliCalculationRequest request)
     {
         // The birth date and time are local wall-clock values in the profile's own zone, so the offset is resolved
         // through the zone rather than assumed to be UTC.
