@@ -9,6 +9,7 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
     IKundaliAlertRepository alerts,
     KundaliValidator validator, KundaliEngineVersions versions, IKundaliAstronomyMetadataReader metadataReader,
     IKundaliCalculationEngine calculationEngine, IKundaliDivisionalMapper divisionalMapper,
+    IKundaliBhavaRules bhavaRules,
     IKundaliDignityRules dignityRules, IKundaliAshtakavargaRules ashtakavargaRules,
     IKundaliAshtakootaRules ashtakootaRules,
     IKundaliShadbalaRules shadbalaRules,

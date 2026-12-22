@@ -65,6 +65,7 @@ public static class KundaliIntegrationRegistration
         services.AddKundaliAstronomyMetadata();
         services.AddKundaliCalculationEngine();
         services.AddKundaliDivisionalMapper();
+        services.AddKundaliBhavaRules();
         services.AddKundaliDignityRules();
         services.AddKundaliAshtakavargaRules();
         services.AddKundaliAshtakootaRules();
@@ -74,6 +75,7 @@ public static class KundaliIntegrationRegistration
         services.TryAddScoped<IKundaliResultCache, KundaliResultCacheAdapter>();
         services.AddKundaliShadbalaRules();
         services.AddKundaliYogaRules();
+        services.AddKundaliKpRules();
         return services;
     }
 }
