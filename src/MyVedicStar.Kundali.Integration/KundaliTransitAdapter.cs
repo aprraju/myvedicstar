@@ -28,6 +28,40 @@ internal sealed class KundaliTransitAdapter(TransitCalculator calculator, IKunda
     public KundaliEngineAnnualChart CalculateAnnualChart(KundaliAnnualChartQuery query) =>
         natalEngine.CalculateAnnualChart(query);
 
+    public KundaliEngineGochar CalculateGochar(KundaliGocharQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var gaps = new List<KundaliEngineGap>();
+        var placements = new List<KundaliEngineGocharGraha>(9);
+        double? transitMoon = null;
+        foreach (var (graha, longitude, retrograde, reason) in
+                 calculator.AllPositions(NodaTime.Instant.FromDateTimeOffset(query.At.ToUniversalTime())))
+        {
+            if (longitude is not { } value || retrograde is not { } isRetrograde)
+            {
+                gaps.Add(new KundaliEngineGap($"Gochar/{graha}", reason ?? KundaliEngineReasons.NotImplemented));
+                continue;
+            }
+
+            var placed = Gochar.Place(graha, value, isRetrograde, query.NatalAscendantLongitude,
+                query.NatalMoonLongitude);
+            placements.Add(new KundaliEngineGocharGraha(placed.Graha, placed.Longitude, placed.Sign,
+                placed.Nakshatra, placed.Pada, placed.IsRetrograde, placed.HouseFromLagna, placed.HouseFromMoon));
+            if (graha == "Moon")
+                transitMoon = value;
+        }
+
+        if (transitMoon is not { } moon)
+            return new KundaliEngineGochar(placements, null, null, Gochar.RulesVersion, gaps);
+
+        var tara = Gochar.Tara(query.NatalMoonLongitude, moon);
+        var chandra = Gochar.ChandraBala(query.NatalMoonLongitude, moon);
+        return new KundaliEngineGochar(placements,
+            new KundaliEngineTara(tara.JanmaNakshatra, tara.TransitNakshatra, tara.Position, tara.Name, tara.Quality),
+            new KundaliEngineChandraBala(chandra.HouseFromMoon, chandra.Favourable), Gochar.RulesVersion, gaps);
+    }
+
     public KundaliEngineTransits CalculateTransits(KundaliTransitQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);

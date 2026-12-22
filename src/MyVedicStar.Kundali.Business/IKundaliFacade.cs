@@ -39,6 +39,11 @@ public interface IKundaliFacade
     Task<KundaliDashaTimeline> GetDashasAsync(ClaimsPrincipal user, Guid profileId, string system,
         DateTimeOffset? at, CancellationToken token);
 
+    /// <summary>Gochar at <paramref name="at"/> (server now when omitted): all nine grahas against the natal chart,
+    /// with Ashtakavarga bindus, Tarabala and Chandrabala.</summary>
+    Task<KundaliGocharSection> GetGocharAsync(ClaimsPrincipal user, Guid profileId, DateTimeOffset? at,
+        CancellationToken token);
+
     /// <summary>
     /// Dasha drill-down: the sub-periods of the period named by <paramref name="path"/> (zero-based indices, one per
     /// level; empty = the top-level periods). Vimshottari goes to four levels, Yogini and Chara to two. An unknown

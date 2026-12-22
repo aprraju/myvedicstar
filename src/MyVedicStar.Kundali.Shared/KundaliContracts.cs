@@ -620,6 +620,44 @@ public sealed record KundaliAscendant(string Sign, decimal DegreeWithinSign, str
 public sealed record KundaliDasha(string Lord, string Level, DateTimeOffset StartUtc, DateTimeOffset EndUtc);
 
 /// <summary>
+/// Gochar: the nine grahas at <paramref name="At"/>, read against the natal Lagna and Moon, with the natal
+/// Ashtakavarga bindus of the sign each one transits and the transit Moon's Tarabala and Chandrabala.
+/// </summary>
+/// <param name="NatalLagnaSign">Null when the natal ascendant is withheld (houses from Lagna are then absent).</param>
+public sealed record KundaliGocharSection(
+    DateTimeOffset At,
+    string DisplayTimezone,
+    string RulesVersion,
+    string? NatalLagnaSign,
+    string? NatalMoonSign,
+    IReadOnlyList<KundaliGocharGraha> Grahas,
+    KundaliTaraBala? Tara,
+    KundaliChandraBala? ChandraBala,
+    IReadOnlyList<KundaliUnsupportedField> Unsupported);
+
+/// <summary>One transiting graha.</summary>
+/// <param name="SavBindus">Natal Sarvashtakavarga bindus of the transited sign (0-56).</param>
+/// <param name="BavBindus">The graha's own natal Bhinnashtakavarga bindus in that sign (0-8); null for the nodes.</param>
+public sealed record KundaliGocharGraha(
+    string Graha,
+    string Sign,
+    double Longitude,
+    string Nakshatra,
+    int Pada,
+    bool IsRetrograde,
+    int? HouseFromLagna,
+    int HouseFromMoon,
+    int? SavBindus,
+    int? BavBindus);
+
+/// <summary>Tarabala: position 1-9 counted from the janma nakshatra, its name and quality.</summary>
+public sealed record KundaliTaraBala(string JanmaNakshatra, string TransitNakshatra, int Position, string Name,
+    string Quality);
+
+/// <summary>Chandrabala: the transit Moon's house from the natal Moon and whether it is favourable.</summary>
+public sealed record KundaliChandraBala(int HouseFromMoon, bool Favourable);
+
+/// <summary>
 /// One step of a dasha drill-down: the periods selected by <paramref name="Path"/> (outermost first) and the children
 /// of the last of them.
 /// </summary>

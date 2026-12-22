@@ -128,6 +128,14 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
     /// omitting it means server now, and the resolved instant is echoed so the caller never has to assume it. An
     /// unresolvable <c>tz</c> is a 400, never a quiet substitution of the profile's zone.
     /// </summary>
+    /// <summary>Gochar: all nine transiting grahas at <c>at</c> (server now when omitted) read against the natal Lagna
+    /// and Moon, with the natal Ashtakavarga bindus of each transited sign, and the transit Moon's Tarabala and
+    /// Chandrabala.</summary>
+    [HttpGet("{profileId:guid}/sections/gochar"), ProducesResponseType<KundaliGocharResponse>(200)]
+    public async Task<ActionResult<KundaliGocharResponse>> Gochar(Guid profileId, [FromQuery] DateTimeOffset? at,
+        CancellationToken token) =>
+        Ok(KundaliGocharResponse.From(await facade.GetGocharAsync(User, profileId, at, token)));
+
     [HttpGet("{profileId:guid}/sections/transits"), ProducesResponseType<KundaliTransitsSectionResponse>(200)]
     public async Task<ActionResult<KundaliTransitsSectionResponse>> Transits(Guid profileId,
         [FromQuery] DateTimeOffset? at, [FromQuery] string? tz, CancellationToken token) =>
