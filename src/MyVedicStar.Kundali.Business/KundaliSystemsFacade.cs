@@ -19,7 +19,11 @@ public interface IKundaliSystemsFacade
         decimal longitude, string timezoneId, CancellationToken token);
 
     /// <summary>Jaimini: Chara karakas, Karakamsa and Swamsa charts, Arudha padas.</summary>
-    Task<KundaliJaiminiSection> GetJaiminiAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token);
+    /// <remarks><paramref name="karakaScheme"/> is a Karakas-section scheme code (null = its default); the Atmakaraka
+    /// behind the Karakamsa is taken under it, so the two sections always agree. An unknown code is a validation
+    /// error.</remarks>
+    Task<KundaliJaiminiSection> GetJaiminiAsync(ClaimsPrincipal user, Guid profileId, string? karakaScheme,
+        CancellationToken token);
 
     /// <summary>The Sun-based upagrahas and Gulika/Mandi, with a chart placing them.</summary>
     Task<KundaliUpagrahasSection> GetUpagrahasAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token);
@@ -68,8 +72,14 @@ internal sealed class KundaliSystemsFacade(IKundaliProfileReader profiles, IKund
     }
 
     public async Task<KundaliJaiminiSection> GetJaiminiAsync(ClaimsPrincipal user, Guid profileId,
-        CancellationToken token)
+        string? karakaScheme, CancellationToken token)
     {
+        var schemes = specialPoints.KarakaSchemes;
+        var scheme = string.IsNullOrWhiteSpace(karakaScheme) ? schemes[0] : karakaScheme.Trim().ToLowerInvariant();
+        if (!schemes.Contains(scheme, StringComparer.Ordinal))
+            throw new ValidationException(
+                $"Unknown karaka scheme. Supported values are {string.Join(", ", schemes)}.");
+
         var (input, engine) = await CalculateAsync(user, profileId, token);
         var published = Published(engine);
 
@@ -80,9 +90,8 @@ internal sealed class KundaliSystemsFacade(IKundaliProfileReader profiles, IKund
                          ? KundaliUnsupportedReasons.UnvalidatedReference
                          : null);
         return reason is null
-            ? specialPoints.Jaimini(published, engine.SiderealAscendantLongitude!.Value)
-            : new KundaliJaiminiSection(KundaliSpecialPointsConventions.KarakaScheme,
-                KundaliSpecialPointsConventions.PadaRules, [], null, null, null, [], null,
+            ? specialPoints.Jaimini(published, engine.SiderealAscendantLongitude!.Value, scheme)
+            : new KundaliJaiminiSection(scheme, KundaliSpecialPointsConventions.PadaRules, null, null, null, null, [], null,
                 [new KundaliUnsupportedField("jaimini", reason)]);
     }
 

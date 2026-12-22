@@ -13,8 +13,11 @@ internal sealed class KundaliSpecialPointsAdapter(IAyanamsa ayanamsa, ISunEventC
 {
     private SpecialPointsSectionBuilder Builder => new(ayanamsa, sunEvents, KundaliAscendantGate.Value);
 
-    public KundaliJaiminiSection Jaimini(IReadOnlyList<KundaliEngineGrahaPosition> grahas, double ascendant) =>
-        Builder.Jaimini(Longitudes(grahas), ascendant);
+    public IReadOnlyList<string> KarakaSchemes => SpecialPointsSectionBuilder.KarakaSchemes;
+
+    public KundaliJaiminiSection Jaimini(IReadOnlyList<KundaliEngineGrahaPosition> grahas, double ascendant,
+        string karakaScheme) =>
+        Builder.Jaimini(Longitudes(grahas), ascendant, karakaScheme);
 
     public KundaliUpagrahasSection Upagrahas(KundaliEngineInput birth,
         IReadOnlyList<KundaliEngineGrahaPosition> grahas, double? ascendant)

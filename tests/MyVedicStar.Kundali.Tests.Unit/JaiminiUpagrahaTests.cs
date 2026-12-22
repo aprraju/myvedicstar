@@ -13,28 +13,32 @@ namespace MyVedicStar.Kundali.Tests.Unit;
 public sealed class JaiminiUpagrahaTests
 {
     // Lagna Aries. Aries: Sun 10.5, Mars 29, Mercury 20, Venus 5. Taurus: Moon 15.2, Ketu 0. Cancer: Jupiter 10.1.
-    // Libra: Rahu 0. Sagittarius: Saturn 10.
+    // Scorpio: Rahu 0. Sagittarius: Saturn 10.
     private static readonly Dictionary<string, double> Chart = new(StringComparer.Ordinal)
     {
         ["Sun"] = 10.5, ["Moon"] = 45.2, ["Mars"] = 29.0, ["Mercury"] = 20.0, ["Jupiter"] = 100.1, ["Venus"] = 5.0,
         ["Saturn"] = 250.0, ["Rahu"] = 210.0, ["Ketu"] = 30.0,
     };
 
-    [Fact]
-    public void Karakas_rank_the_seven_grahas_by_degrees_in_their_sign()
+    [Theory]
+    [InlineData(JaiminiKarakas.SevenKarakaScheme)]
+    [InlineData(JaiminiKarakas.EightKarakaScheme)]
+    public void The_atmakaraka_is_the_karakas_sections_for_the_same_scheme(string scheme)
     {
-        var points = Jaimini.Compute(Chart, 5.0);
-        Assert.Equal(["Mars", "Mercury", "Moon", "Sun", "Jupiter", "Saturn", "Venus"],
-            points.Karakas.Select(karaka => karaka.Graha));
-        Assert.Equal("Atmakaraka", points.Karakas[0].Karaka);
-        Assert.Equal("Darakaraka", points.Karakas[^1].Karaka);
+        Assert.Equal(JaiminiKarakas.Chara(Chart, scheme)![0], Jaimini.Compute(Chart, 5.0, scheme).Atmakaraka);
     }
 
-    [Fact]
-    public void Karakamsa_is_the_navamsa_sign_of_the_atmakaraka()
+    [Theory]
+    // Seven karakas: Mars at 29° Aries is the Atmakaraka; the ninth navamsa of Aries is Sagittarius.
+    [InlineData(JaiminiKarakas.SevenKarakaScheme, "Mars", 8)]
+    // Eight karakas: Rahu at 0° Scorpio counts 30 - 0 = 30° and outranks Mars; the first navamsa of Scorpio (a water
+    // sign) is Cancer.
+    [InlineData(JaiminiKarakas.EightKarakaScheme, "Rahu", 3)]
+    public void Karakamsa_is_the_navamsa_sign_of_the_atmakaraka(string scheme, string atmakaraka, int karakamsa)
     {
-        // Mars at 29° Aries is in the ninth navamsa of Aries, which is Sagittarius.
-        Assert.Equal(8, Jaimini.Compute(Chart, 5.0).KarakamsaSign);
+        var points = Jaimini.Compute(Chart, 5.0, scheme);
+        Assert.Equal(atmakaraka, points.Atmakaraka.Graha);
+        Assert.Equal(karakamsa, points.KarakamsaSign);
     }
 
     [Theory]
@@ -46,7 +50,7 @@ public sealed class JaiminiUpagrahaTests
     [InlineData(11, 6, "Saturn", false)] // Aquarius: Saturn and Rahu tie on conjunctions and exaltation; Saturn more advanced.
     public void Arudha_padas_follow_bphs_29(int house, int sign, string lord, bool exception)
     {
-        var pada = Jaimini.Compute(Chart, 5.0).Padas[house - 1];
+        var pada = Jaimini.Compute(Chart, 5.0, JaiminiKarakas.SevenKarakaScheme).Padas[house - 1];
         Assert.Equal((house, sign, lord, exception), (pada.House, pada.Sign, pada.Lord, pada.Exception));
     }
 
