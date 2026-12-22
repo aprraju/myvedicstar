@@ -478,8 +478,8 @@ public sealed record KundaliPlanetDetailResponse(
     {
         var id = value.Planet.ToLowerInvariant();
         var unsupported = new List<KundaliUnsupportedResponse>();
-        // House needs the ascendant, which is withheld until validated; retrograde and combustion need speeds and
-        // positions the engine does not publish yet.
+        // House needs the ascendant, which is withheld until validated. Retrograde is absent only when the graha
+        // provider stated no motion, and combustion only when the Sun or that motion is unknown.
         if (value.Nakshatra is null) unsupported.Add(new($"planets/{id}/nakshatra", "engine-unavailable"));
         if (value.Pada is null) unsupported.Add(new($"planets/{id}/pada", "engine-unavailable"));
         if (value.House is null) unsupported.Add(new($"planets/{id}/house", "unvalidated-reference"));

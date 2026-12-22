@@ -277,6 +277,15 @@ public interface IKundaliDignityRules
 
     /// <summary>Sign indices this planet aspects from the given sign.</summary>
     IReadOnlyList<int> AspectedSigns(string planet, int fromSign);
+
+    /// <summary>
+    /// Whether <paramref name="planet"/> is combust: within its classical combustion orb of the Sun. The Sun and the
+    /// nodes are never combust. Mercury's and Venus's orbs depend on their motion, which is why the retrograde state is
+    /// an input rather than an assumption.
+    /// </summary>
+    /// <returns>The verdict, or null when this rule set does not define combustion. The default is null so a rule set
+    /// that never declared combustion reports it as unknown, never as a plausible <c>false</c>.</returns>
+    bool? IsCombust(string planet, double planetLongitude, double sunLongitude, bool isRetrograde) => null;
 }
 
 
