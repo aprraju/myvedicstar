@@ -55,34 +55,19 @@ public static class VimshottariSubPeriods
     }
 
     /// <summary>
-    /// Full three-level path containing <paramref name="at"/>: mahadasha, antara and pratyantar, from the outside in.
+    /// The full path containing <paramref name="at"/>, outermost first: mahadasha, antara, pratyantar and sookshma.
     /// </summary>
     /// <remarks>
-    /// Returns empty when the instant lies outside every mahadasha. It never returns a partial path: a caller either
-    /// gets the whole chain or nothing, because a pratyantar shown without its parent would misrepresent the chart.
+    /// Returns empty when the instant lies outside every mahadasha, never a partial path. Delegates to
+    /// <see cref="DashaDrillDown"/> so the balance at birth is handled once: the first mahadasha's sub-periods are those
+    /// of its full term, cut at birth.
     /// </remarks>
     public static IReadOnlyList<VimshottariSubPeriod> PathAt(IReadOnlyList<VimshottariPeriod> mahadashas,
-        Instant at)
-    {
-        ArgumentNullException.ThrowIfNull(mahadashas);
-
-        foreach (var maha in mahadashas)
-        {
-            if (at < maha.StartUtc || at >= maha.EndUtc)
-                continue;
-
-            var antaras = Build(maha.Lord, maha.StartUtc, maha.EndUtc);
-            var antara = antaras.FirstOrDefault(a => at >= a.StartUtc && at < a.EndUtc) ?? antaras[^1];
-
-            var pratyantaras = Build(antara.Lord, antara.StartUtc, antara.EndUtc);
-            var pratyantara = pratyantaras.FirstOrDefault(p => at >= p.StartUtc && at < p.EndUtc)
-                ?? pratyantaras[^1];
-
-            return [new VimshottariSubPeriod(maha.Lord, maha.StartUtc, maha.EndUtc), antara, pratyantara];
-        }
-
-        return [];
-    }
+        Instant at) =>
+        DashaDrillDown.PathAt(DashaDrillDown.VimshottariRoots(mahadashas), at, DashaDrillDown.VimshottariChildren,
+                DashaDrillDown.VimshottariLevels)
+            .Select(node => new VimshottariSubPeriod(node.Lord, node.Start, node.End))
+            .ToArray();
 }
 
 /// <summary>One sub-period. The level is implied by position in the returned sequence, not stored.</summary>

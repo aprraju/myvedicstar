@@ -54,6 +54,11 @@ public static class KundaliErrors
     /// <summary>KUN-14: the requested interpretation domain is not one of the closed set.</summary>
     public const string InvalidInterpretationDomain =
         "The interpretation domain is not one this service produces.";
+
+    /// <summary>A dasha drill-down path that is malformed, too deep for its system, or names no period.</summary>
+    public const string InvalidDashaPath =
+        "path must be dot-separated zero-based period indices naming a period above the system's deepest level "
+        + "(four levels for vimshottari, two for yogini and chara).";
 }
 
 /// <summary>Map centrally to HTTP 409; carries no persistence detail and no personal input.</summary>
