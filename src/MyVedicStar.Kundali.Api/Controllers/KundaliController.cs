@@ -136,7 +136,7 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
     /// strength are different quantities and are never merged into one score.</summary>
     /// <remarks><c>complete</c> is false while any classical component is missing, which is the current state: Kala and
     /// Chesta are not producible, so <c>ratioToThreshold</c> must not be read against the classical required-rupas table.
-    /// <c>bhavaBala</c> is empty with an explanation because house cusps need the unvalidated ascendant.</remarks>
+    /// <c>bhavaBala</c> is empty with an explanation: the Bhava Bala rules are not built (and, for a chart without a published ascendant, the house frame is missing too).</remarks>
     /// <summary>KUN-10 yoga and dosha assessments. Evaluated and never-evaluated combinations are returned together,
     /// each with its own completeness and reason - plus every withheld combination enumerated by name, so an empty
     /// satisfied list is never read as a clean bill of health.</summary>

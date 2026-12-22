@@ -160,6 +160,13 @@ public static class PlanetaryDignity
     }
 
     /// <summary>Combustion orb in degrees, or null when the body is never called combust.</summary>
+    /// <remarks>
+    /// <para><b>Source.</b> The classical kalamsha (visibility) orbs of Surya Siddhanta ch. 9, the table that the
+    /// standard Parashari references reproduce for asta (combustion): Moon 12°, Mars 17°, Mercury 14° (12° when
+    /// retrograde), Jupiter 11°, Venus 10° (8° when retrograde), Saturn 15°. Measured as the shortest separation of
+    /// sidereal longitudes; the ayanamsa cancels in a difference, so the frame does not matter.</para>
+    /// <para>The Sun is never combust (it is the reference), and Rahu and Ketu are shadow points with no orb.</para>
+    /// </remarks>
     public static double? CombustionOrb(string planet, bool isRetrograde) => planet switch
     {
         "Moon" => 12.0,

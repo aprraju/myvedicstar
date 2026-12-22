@@ -16,6 +16,9 @@ internal sealed class CalculationDignityRules : IKundaliDignityRules
 
     public IReadOnlyList<int> AspectedSigns(string planet, int fromSign) =>
         PlanetaryDignity.AspectedSigns(planet, fromSign);
+
+    public bool? IsCombust(string planet, double planetLongitude, double sunLongitude, bool isRetrograde) =>
+        PlanetaryDignity.IsCombust(planet, planetLongitude, sunLongitude, isRetrograde);
 }
 
 /// <inheritdoc cref="CalculationDignityRules"/>

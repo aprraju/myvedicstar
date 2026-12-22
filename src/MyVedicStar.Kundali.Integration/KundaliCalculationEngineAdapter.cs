@@ -39,9 +39,9 @@ internal sealed class KundaliCalculationEngineAdapter : IKundaliCalculationEngin
                 .ToArray(),
             result.Gaps.Select(gap => new KundaliEngineGap(gap.Path, gap.Reason)).ToArray(),
             result.GrahaPositions?.Grahas
-                .Select(graha => new KundaliEngineGrahaPosition(graha.Graha, graha.SiderealLongitude,
-                    graha.Sign, graha.Reason))
-                .ToArray());
+                .Select(ToPort)
+                .ToArray(),
+            result.SiderealAscendantLongitude);
     }
 
     public KundaliEngineDashaTimeline CalculateDashaTimeline(KundaliDashaQuery query)
@@ -56,8 +56,7 @@ internal sealed class KundaliCalculationEngineAdapter : IKundaliCalculationEngin
             return new KundaliEngineDashaTimeline(result.SiderealMoonLongitude, [], [], null, null,
                 result.Gaps.Select(gap => new KundaliEngineGap(gap.Path, gap.Reason)).ToArray(),
             result.GrahaPositions?.Grahas
-                .Select(graha => new KundaliEngineGrahaPosition(graha.Graha, graha.SiderealLongitude,
-                    graha.Sign, graha.Reason))
+                .Select(ToPort)
                 .ToArray());
         }
 
@@ -80,8 +79,7 @@ internal sealed class KundaliCalculationEngineAdapter : IKundaliCalculationEngin
         return new KundaliEngineDashaTimeline(result.SiderealMoonLongitude, mahadashas, path, null, null,
             result.Gaps.Select(gap => new KundaliEngineGap(gap.Path, gap.Reason)).ToArray(),
             result.GrahaPositions?.Grahas
-                .Select(graha => new KundaliEngineGrahaPosition(graha.Graha, graha.SiderealLongitude,
-                    graha.Sign, graha.Reason))
+                .Select(ToPort)
                 .ToArray());
     }
 
@@ -101,11 +99,16 @@ internal sealed class KundaliCalculationEngineAdapter : IKundaliCalculationEngin
         return new KundaliEngineAnnualChart(result.Year, result.CompletedYears, result.ReturnInstantUtc,
             result.NatalSunSiderealLongitude, result.AyanamsaDegrees,
             result.Grahas?.Grahas
-                .Select(graha => new KundaliEngineGrahaPosition(graha.Graha, graha.SiderealLongitude,
-                    graha.Sign, graha.Reason))
+                .Select(ToPort)
                 .ToArray(),
-            result.Gaps.Select(gap => new KundaliEngineGap(gap.Path, gap.Reason)).ToArray());
+            result.Gaps.Select(gap => new KundaliEngineGap(gap.Path, gap.Reason)).ToArray(),
+            result.AnnualAscendantSiderealLongitude, result.MunthaSign);
     }
+
+    /// <summary>One mapping from the engine's graha row to the port's, shared by every path so the natal, dasha and
+    /// annual sections cannot disagree about which fields travel (the retrograde flag was once dropped here).</summary>
+    private static KundaliEngineGrahaPosition ToPort(KundaliGrahaPosition graha) =>
+        new(graha.Graha, graha.SiderealLongitude, graha.Sign, graha.Reason, graha.Retrograde);
 
     /// <summary>Path position to level name. Indexed because the engine returns the chain outermost first.</summary>
     private static readonly string[] LevelNames = ["Mahadasha", "Antara", "Pratyantar"];
@@ -134,6 +137,7 @@ public static class KundaliCalculationEngineRegistration
         {
             GrahaProvider = provider.GetService<MyVedicStar.Astronomy.Calculation.IGrahaPositionsProvider>(),
             PlanetaryReferences = GrahaReferences.Load(provider),
+            AscendantReferences = AscendantReferenceSet.Load(),
         });
         // KUN-13: one registration for the port. The adapter delegates natal work to the real engine and adds the
         // transit surface, so there is still exactly one IKundaliCalculationEngine in the container - a second

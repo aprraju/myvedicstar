@@ -74,11 +74,12 @@ public sealed class KundaliEngineTests
 
         Assert.All(result.Gaps, gap => Assert.Equal(
             KundaliCalculationReasons.RequiresExactBirthTime, gap.Reason));
-        // Eight time-dependent outputs: sun/moon longitudes, sun/moon signs, the three dasha systems' sequences,
-        // and the nine-graha section (added with the planetary positions: every graha's longitude is an instant,
-        // so an inexact birth time makes the whole section indeterminate). Asserted by name as well as counted so
-        // the total cannot drift silently when one is added.
-        Assert.Equal(8, result.Gaps.Count);
+        // Nine time-dependent outputs: sun/moon longitudes, sun/moon signs, the three dasha systems' sequences,
+        // the nine-graha section (every graha's longitude is an instant, so an inexact birth time makes the whole
+        // section indeterminate) and the ascendant (which moves a degree every four minutes). Asserted by name as well
+        // as counted so the total cannot drift silently when one is added.
+        Assert.Equal(9, result.Gaps.Count);
+        Assert.Contains(result.Gaps, gap => gap.Path == KundaliEngine.AscendantPath);
         Assert.Contains(result.Gaps, gap => gap.Path == nameof(KundaliCalculationResult.YoginiPeriods));
         Assert.Contains(result.Gaps, gap => gap.Path == nameof(KundaliCalculationResult.CharaSignPeriods));
         Assert.Contains(result.Gaps, gap => gap.Path == nameof(KundaliCalculationResult.VimshottariMahadashas));

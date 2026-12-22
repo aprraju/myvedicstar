@@ -117,5 +117,89 @@
     "tropicalLongitudeDegrees": 40.3956627357,
     "toleranceArcseconds": 3.316,
     "source": "SPICE (DE440) provider measurement - geocentric apparent, ecliptic of date, tropical, JD 2451545.0 UT (J2000); value from the SPICE (DE440) path (SpiceAstronomyEngine.GetPlanetaryPosition, de440.bsp + naif0012.tls + pck00011.tpc, TtSeam from TimeScales.DeltaTSeconds). The tolerance is the measured SPICE dense in-range residual envelope against JPL Horizons (n=31, 1800-01-01..2050-12-31, DE440; SPICE-RESIDUAL-TABLE-282.md) - a capability limit, NOT a 1 arcsec pass. The 1 arcsec target is UNMET for this body in range."
+  },
+  {
+    "graha": "Rahu",
+    "julianDayUt": 2451545.0,
+    "tropicalLongitudeDegrees": 125.0445087608,
+    "toleranceArcseconds": 0.01,
+    "source": "Meeus, Astronomical Algorithms (2nd ed.) - Meeus AA 2nd ed. eq. 47.7: Omega = 125.0445479 - 1934.1362891 T + 0.0020754 T^2 + T^3/467441 - T^4/60616000 degrees, longitude of the mean ascending node of the lunar orbit, mean equinox of date (the same Omega Meeus tabulates in worked example 22.a: 11.2531 deg at JDE 2446895.5). Rahu is the mean ascending node (KundaliCapabilities.LunarNodeConvention = MeanNode). MeanDefinitionIdentity, a catalogue definition not an observation; stated validity 1900-2100; the 0.01 arcsec budget is the published precision of these identities, evaluated at the TT instant of the row (UT->TT as in deploy/scripts/generate-mean-reference-set.py), identical to the MeanNode rows of the astronomy package's mean-reference-set.json."
+  },
+  {
+    "graha": "Rahu",
+    "julianDayUt": 2415020.5,
+    "tropicalLongitudeDegrees": 259.1564350134,
+    "toleranceArcseconds": 0.01,
+    "source": "Meeus, Astronomical Algorithms (2nd ed.) - Meeus AA 2nd ed. eq. 47.7: Omega = 125.0445479 - 1934.1362891 T + 0.0020754 T^2 + T^3/467441 - T^4/60616000 degrees, longitude of the mean ascending node of the lunar orbit, mean equinox of date (the same Omega Meeus tabulates in worked example 22.a: 11.2531 deg at JDE 2446895.5). Rahu is the mean ascending node (KundaliCapabilities.LunarNodeConvention = MeanNode). MeanDefinitionIdentity, a catalogue definition not an observation; stated validity 1900-2100; the 0.01 arcsec budget is the published precision of these identities, evaluated at the TT instant of the row (UT->TT as in deploy/scripts/generate-mean-reference-set.py), identical to the MeanNode rows of the astronomy package's mean-reference-set.json."
+  },
+  {
+    "graha": "Rahu",
+    "julianDayUt": 2438761.5,
+    "tropicalLongitudeDegrees": 81.9792428437,
+    "toleranceArcseconds": 0.01,
+    "source": "Meeus, Astronomical Algorithms (2nd ed.) - Meeus AA 2nd ed. eq. 47.7: Omega = 125.0445479 - 1934.1362891 T + 0.0020754 T^2 + T^3/467441 - T^4/60616000 degrees, longitude of the mean ascending node of the lunar orbit, mean equinox of date (the same Omega Meeus tabulates in worked example 22.a: 11.2531 deg at JDE 2446895.5). Rahu is the mean ascending node (KundaliCapabilities.LunarNodeConvention = MeanNode). MeanDefinitionIdentity, a catalogue definition not an observation; stated validity 1900-2100; the 0.01 arcsec budget is the published precision of these identities, evaluated at the TT instant of the row (UT->TT as in deploy/scripts/generate-mean-reference-set.py), identical to the MeanNode rows of the astronomy package's mean-reference-set.json."
+  },
+  {
+    "graha": "Rahu",
+    "julianDayUt": 2461600.0,
+    "tropicalLongitudeDegrees": 312.5945453719,
+    "toleranceArcseconds": 0.01,
+    "source": "Meeus, Astronomical Algorithms (2nd ed.) - Meeus AA 2nd ed. eq. 47.7: Omega = 125.0445479 - 1934.1362891 T + 0.0020754 T^2 + T^3/467441 - T^4/60616000 degrees, longitude of the mean ascending node of the lunar orbit, mean equinox of date (the same Omega Meeus tabulates in worked example 22.a: 11.2531 deg at JDE 2446895.5). Rahu is the mean ascending node (KundaliCapabilities.LunarNodeConvention = MeanNode). MeanDefinitionIdentity, a catalogue definition not an observation; stated validity 1900-2100; the 0.01 arcsec budget is the published precision of these identities, evaluated at the TT instant of the row (UT->TT as in deploy/scripts/generate-mean-reference-set.py), identical to the MeanNode rows of the astronomy package's mean-reference-set.json."
+  },
+  {
+    "graha": "Rahu",
+    "julianDayUt": 2440000.5,
+    "tropicalLongitudeDegrees": 16.3694786345,
+    "toleranceArcseconds": 0.01,
+    "source": "Meeus, Astronomical Algorithms (2nd ed.) - Meeus AA 2nd ed. eq. 47.7: Omega = 125.0445479 - 1934.1362891 T + 0.0020754 T^2 + T^3/467441 - T^4/60616000 degrees, longitude of the mean ascending node of the lunar orbit, mean equinox of date (the same Omega Meeus tabulates in worked example 22.a: 11.2531 deg at JDE 2446895.5). Rahu is the mean ascending node (KundaliCapabilities.LunarNodeConvention = MeanNode). MeanDefinitionIdentity, a catalogue definition not an observation; stated validity 1900-2100; the 0.01 arcsec budget is the published precision of these identities, evaluated at the TT instant of the row (UT->TT as in deploy/scripts/generate-mean-reference-set.py), identical to the MeanNode rows of the astronomy package's mean-reference-set.json."
+  },
+  {
+    "graha": "Rahu",
+    "julianDayUt": 2458000.5,
+    "tropicalLongitudeDegrees": 143.2015356898,
+    "toleranceArcseconds": 0.01,
+    "source": "Meeus, Astronomical Algorithms (2nd ed.) - Meeus AA 2nd ed. eq. 47.7: Omega = 125.0445479 - 1934.1362891 T + 0.0020754 T^2 + T^3/467441 - T^4/60616000 degrees, longitude of the mean ascending node of the lunar orbit, mean equinox of date (the same Omega Meeus tabulates in worked example 22.a: 11.2531 deg at JDE 2446895.5). Rahu is the mean ascending node (KundaliCapabilities.LunarNodeConvention = MeanNode). MeanDefinitionIdentity, a catalogue definition not an observation; stated validity 1900-2100; the 0.01 arcsec budget is the published precision of these identities, evaluated at the TT instant of the row (UT->TT as in deploy/scripts/generate-mean-reference-set.py), identical to the MeanNode rows of the astronomy package's mean-reference-set.json."
+  },
+  {
+    "graha": "Ketu",
+    "julianDayUt": 2451545.0,
+    "tropicalLongitudeDegrees": 305.0445087608,
+    "toleranceArcseconds": 0.01,
+    "source": "Meeus, Astronomical Algorithms (2nd ed.) - eq. 47.7 Omega + 180 degrees: Ketu is the mean DESCENDING node, by definition diametrically opposite the mean ascending node (Rahu) on the same mean lunar orbit. Derived from the Rahu row at the same instant by that identity, not separately observed; MeanDefinitionIdentity, stated validity 1900-2100, 0.01 arcsec budget inherited from the Rahu identity."
+  },
+  {
+    "graha": "Ketu",
+    "julianDayUt": 2415020.5,
+    "tropicalLongitudeDegrees": 79.1564350134,
+    "toleranceArcseconds": 0.01,
+    "source": "Meeus, Astronomical Algorithms (2nd ed.) - eq. 47.7 Omega + 180 degrees: Ketu is the mean DESCENDING node, by definition diametrically opposite the mean ascending node (Rahu) on the same mean lunar orbit. Derived from the Rahu row at the same instant by that identity, not separately observed; MeanDefinitionIdentity, stated validity 1900-2100, 0.01 arcsec budget inherited from the Rahu identity."
+  },
+  {
+    "graha": "Ketu",
+    "julianDayUt": 2438761.5,
+    "tropicalLongitudeDegrees": 261.9792428437,
+    "toleranceArcseconds": 0.01,
+    "source": "Meeus, Astronomical Algorithms (2nd ed.) - eq. 47.7 Omega + 180 degrees: Ketu is the mean DESCENDING node, by definition diametrically opposite the mean ascending node (Rahu) on the same mean lunar orbit. Derived from the Rahu row at the same instant by that identity, not separately observed; MeanDefinitionIdentity, stated validity 1900-2100, 0.01 arcsec budget inherited from the Rahu identity."
+  },
+  {
+    "graha": "Ketu",
+    "julianDayUt": 2461600.0,
+    "tropicalLongitudeDegrees": 132.5945453719,
+    "toleranceArcseconds": 0.01,
+    "source": "Meeus, Astronomical Algorithms (2nd ed.) - eq. 47.7 Omega + 180 degrees: Ketu is the mean DESCENDING node, by definition diametrically opposite the mean ascending node (Rahu) on the same mean lunar orbit. Derived from the Rahu row at the same instant by that identity, not separately observed; MeanDefinitionIdentity, stated validity 1900-2100, 0.01 arcsec budget inherited from the Rahu identity."
+  },
+  {
+    "graha": "Ketu",
+    "julianDayUt": 2440000.5,
+    "tropicalLongitudeDegrees": 196.3694786345,
+    "toleranceArcseconds": 0.01,
+    "source": "Meeus, Astronomical Algorithms (2nd ed.) - eq. 47.7 Omega + 180 degrees: Ketu is the mean DESCENDING node, by definition diametrically opposite the mean ascending node (Rahu) on the same mean lunar orbit. Derived from the Rahu row at the same instant by that identity, not separately observed; MeanDefinitionIdentity, stated validity 1900-2100, 0.01 arcsec budget inherited from the Rahu identity."
+  },
+  {
+    "graha": "Ketu",
+    "julianDayUt": 2458000.5,
+    "tropicalLongitudeDegrees": 323.2015356898,
+    "toleranceArcseconds": 0.01,
+    "source": "Meeus, Astronomical Algorithms (2nd ed.) - eq. 47.7 Omega + 180 degrees: Ketu is the mean DESCENDING node, by definition diametrically opposite the mean ascending node (Rahu) on the same mean lunar orbit. Derived from the Rahu row at the same instant by that identity, not separately observed; MeanDefinitionIdentity, stated validity 1900-2100, 0.01 arcsec budget inherited from the Rahu identity."
   }
 ]
