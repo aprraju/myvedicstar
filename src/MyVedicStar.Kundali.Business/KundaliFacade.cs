@@ -104,23 +104,21 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
     /// KUN-12: Shadbala per planet and Bhava Bala per house for an owned profile.
     /// </summary>
     /// <remarks>
-    /// <para><b>Shadbala is reported as explicitly partial.</b> Kala needs the birth moment's diurnal division and Chesta
-    /// needs a true velocity series; neither is available, so four of the six classical components are produced and the
-    /// result says <c>Complete = false</c> with both missing components named per planet. A total silently missing two
-    /// components would be compared against a six-component threshold and read as a weak chart.</para>
-    /// <para><b>Bhava Bala is withheld entirely.</b> Every classical Bhava Bala scheme requires the house cusps, which
-    /// require the ascendant, and the Bhava Bala rules themselves are not built. It is returned as an explained empty
-    /// list - the reason naming the missing ascendant when it is withheld, the missing rules otherwise - rather than as twelve
-    /// zeros - zero would read as "computed and weak", which is a different and false statement.</para>
+    /// <para><b>All six Shadbala components and the three Bhava Bala components are computed</b> by the rules port
+    /// (BPHS ch. 27). A component is withheld only when this chart lacks its input - Dig, Kendradi and Bhava Bala
+    /// without the published ascendant, Kala and Chesta without an exact birth moment, Yuddha whenever two star planets
+    /// are at war - and each withheld item is named in <c>Unsupported</c>; <c>Complete</c> is true only when nothing
+    /// is.</para>
     /// </remarks>
     public async Task<KundaliBalaSection> GetBalaAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token)
     {
         var display = await ReadOwnedDisplayAsync(user, profileId, token);
         var metadata = await metadataReader.GetAsync(user, token);
 
-        var engine = calculationEngine.Calculate(new KundaliEngineInput(
+        var input = new KundaliEngineInput(
             display.BirthDate, display.BirthTimeMode, display.BirthTime, display.Latitude, display.Longitude,
-            display.TimezoneId, metadata.Ayanamsa));
+            display.TimezoneId, metadata.Ayanamsa);
+        var engine = calculationEngine.Calculate(input);
 
         var unsupported = new List<KundaliUnsupportedField>();
 
@@ -150,51 +148,22 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
                 KundaliUnsupportedReasons.EngineUnavailable));
         }
 
-        // Bhava Bala depends on house cusps, hence on the ascendant. Without a published ascendant the cause is the
-        // ascendant's own withholding; with one, the Bhava Bala rules themselves are not built, and the reason says that
-        // instead of blaming an ascendant that is now proven.
-        unsupported.Add(new KundaliUnsupportedField(nameof(KundaliBalaSection.BhavaBala),
-            engine.SiderealAscendantLongitude is null
-                ? AscendantReasonOf(engine)
-                : KundaliUnsupportedReasons.EngineUnavailable));
-
         if (longitudeByPlanet.Count < shadbalaRules.ScoredPlanets.Count)
         {
+            // Bhava Bala needs the ascendant (its cusps) and the lords' Shadbala; the ascendant's own reason wins when
+            // it is the one missing, because that is the cause a reader can act on.
+            unsupported.Add(new KundaliUnsupportedField(nameof(KundaliBalaSection.BhavaBala),
+                engine.SiderealAscendantLongitude is null
+                    ? AscendantReasonOf(engine)
+                    : KundaliUnsupportedReasons.EngineUnavailable));
             return new KundaliBalaSection(shadbalaRules.RulesVersion, shadbalaRules.Unit, false, [], [], unsupported);
         }
 
-        var computed = shadbalaRules.Compute(longitudeByPlanet);
+        var computed = shadbalaRules.Compute(new KundaliBalaInput(input, longitudeByPlanet,
+            engine.SiderealAscendantLongitude,
+            engine.SiderealAscendantLongitude is null ? AscendantReasonOf(engine) : null));
 
-        var planets = computed
-            .Select(planet => new KundaliShadbalaPlanet(
-                planet.Planet,
-                planet.Components.ToDictionary(
-                    component => component.Component,
-                    component => component.Rupas,
-                    StringComparer.Ordinal),
-                planet.Components.ToDictionary(
-                    component => component.Component,
-                    component => component.State,
-                    StringComparer.Ordinal),
-                planet.TotalRupas,
-                planet.RequiredRupas,
-                planet.RatioToThreshold,
-                planet.ComponentsWithheld,
-                planet.ComponentsInTotal,
-                planet.ComponentsExcludedFromTotal))
-            .ToArray();
-
-        // Each withheld component is named on the section too, so a consumer reading only the top level still learns why
-        // Complete is false without walking every planet.
-        foreach (var withheld in shadbalaRules.WithheldComponents)
-            unsupported.Add(new KundaliUnsupportedField(withheld.Key, withheld.Value));
-
-        return new KundaliBalaSection(
-            shadbalaRules.RulesVersion,
-            shadbalaRules.Unit,
-            Complete: false,
-            planets,
-            [],
+        return KundaliBalaSectionMapper.ToSection(shadbalaRules.RulesVersion, shadbalaRules.Unit, computed,
             unsupported);
     }
 

@@ -1,8 +1,9 @@
 # Shadbala threshold basis — owner-confirmed (api#116)
 
 **Status: the required-rupas table IS owner-confirmed, 2026-11-22.** It ships as versioned config
-(`Shadbala.RulesVersion = "shadbala-classical-owner-confirmed-1"`). The values did not change when they were confirmed;
-what changed is the recorded decision and the rules version.
+(`Shadbala.RulesVersion` was `"shadbala-classical-owner-confirmed-1"` at confirmation and is now
+`"shadbala-classical-owner-confirmed-2"`, moved again when all six components were implemented — see below). The values
+did not change when they were confirmed; what changed is the recorded decision and the rules version.
 
 > This file previously read "owner-pending". The history below is kept because it explains why the confirmation gate has
 > the shape it does.
@@ -28,13 +29,12 @@ and would make a partial correction impossible to express.
 
 ## Why this was safe while unconfirmed, and what changed
 
-Shadbala reports `complete: false` for every planet: Kala needs the birth moment's diurnal division and Chesta needs a
-true velocity series, and both are withheld rather than approximated. A partial total **understates** strength, so a
+Shadbala used to report `complete: false` for every planet: Kala and Chesta were withheld rather than approximated. A partial total **understates** strength, so a
 planet that looks short of its threshold may simply be missing two components. Four independent signals say so —
 section `complete`, per-planet `isComplete`, per-planet `componentsWithheld`, and
 `componentsInTotal`/`componentsExcludedFromTotal`. No user can obtain a confirmed-looking answer.
 
-**The day Kala and Chesta are implemented and `complete` can be `true`, that stops being true.** The ratio moves from
+**Now that Kala and Chesta are implemented and `complete` can be `true`, that is no longer true.** The ratio moves from
 visibly provisional to apparently authoritative — and it would be authoritative against a number nobody approved. That
 is why the threshold was confirmed before completeness became reachable, rather than after.
 
@@ -63,8 +63,35 @@ and unit-tested directly against a synthetic unconfirmed state, so it cannot rot
    per threshold.
 4. ✅ The gate is kept and both branches are exercised.
 
-**What this confirmation does NOT settle:** the tolerance budget in **#144** (a separate decision), and the withheld
-components — **Kala and Chesta are still not implemented**, so Shadbala remains component-partial for its own reasons.
+**What this confirmation does NOT settle:** the tolerance budget in **#144** (a separate decision).
+
+**Recorded discrepancy, not acted on:** BPHS 27.32–36 (Santhanam) gives the Sun's requirement as 390 virupas = 6.5
+rupas; the confirmed table says 5. The other six agree with BPHS. The table is the owner's decision and is unchanged; the
+difference is flagged here for the owner.
+
+## All six components (rules version `-2`)
+
+Every classical component of BPHS ch. 27 is now computed. `complete` is `true` for a chart with a published ascendant,
+an exact birth time, a sunrise and sunset at the birth place, and no planetary war; otherwise exactly what is missing is
+withheld with a reason (`unsupported` on the section, `componentsWithheld` per planet). Conventions, where authorities
+differ (BPHS, standard B.V. Raman *Graha and Bhava Balas* convention):
+
+| Component | Rule (BPHS ch. 27) | Convention chosen |
+|---|---|---|
+| Sthana | Uchcha, Saptavargaja, Ojayugma, Kendradi, Drekkana (vv. 1–6) | Raman's Saptavargaja virupas; moolatrikona by degree range, rasi only; Kendradi by whole sign from the ascendant |
+| Dig | arc from the powerless cusp / 3, folded above 180° (v. 7) | Equal houses from the ascendant degree (the product's frame); the books use Sripati — the rule accepts a midheaven and reproduces them |
+| Kala | Natonnata, Paksha, Tribhaga, Abda, Masa, Vara, Hora, Ayana (vv. 8–17) | Apparent hour angle of the Sun; BPHS Creation ahargana for the year/month/day lords; 60-minute horas from sunrise; parama kranti 24° |
+| Yuddha | planetary war (v. 20) | **Withheld** for the two planets at war (within 1°): the victor needs planetary latitudes the engine does not publish |
+| Chesta | Seeghra kendra (vv. 24–25); Sun = Ayana, Moon = Paksha (v. 18) | Mean longitudes from Meeus Table 31.A instead of Surya Siddhanta tables |
+| Naisargika | fixed | unchanged |
+| Drik | quarter of benefic minus malefic drishti | Degree-based drishti with special aspects; a signed quarter for every planet (confirmed by Raman's figures) |
+
+Bhava Bala (vv. 26–29) is Bhavadhipati (the lord's Shadbala) + Bhava Dig (BPHS sign groups) + Bhava Drishti (a quarter
+of each aspect; Jupiter's and Mercury's in full). A house whose lord is incomplete is withheld, never partially summed.
+The 27.30–31 occupation and day/night additions are not applied.
+
+Validation: `ShadbalaPublishedExampleTests` reproduces B.V. Raman's standard chart and V.P. Jain's example component by
+component, with each tolerance and its explained residual stated in the test.
 
 ## Ownership
 

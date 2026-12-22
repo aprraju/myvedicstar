@@ -51,7 +51,10 @@ public sealed class ShadbalaThresholdBasisTests
 
         // The version moved with the decision. A confirmation is a real decision, so a persisted result naming the old
         // version must remain distinguishable from one computed under a confirmed basis.
-        Assert.Equal("shadbala-classical-owner-confirmed-1", Shadbala.RulesVersion);
+        // -2 moved again for the component rules (all six components computed), not for the thresholds; a result cached
+        // under -1 is a different quantity and must not be served as this one.
+        Assert.Equal("shadbala-classical-owner-confirmed-2", Shadbala.RulesVersion);
+        Assert.NotEqual("shadbala-classical-owner-confirmed-1", Shadbala.RulesVersion);
         Assert.NotEqual("shadbala-classical-partial-1", Shadbala.RulesVersion);
         Assert.Contains("owner-confirmed", Shadbala.RulesVersion, StringComparison.Ordinal);
 
@@ -231,15 +234,24 @@ public sealed class ShadbalaThresholdBasisTests
     }
 
     [Fact]
-    public void The_withheld_components_are_unaffected_by_the_threshold_confirmation()
+    public void Completeness_is_now_reachable_and_the_confirmed_basis_permits_it()
     {
-        // The confirmation settles the THRESHOLD. It does not settle the component set, and Kala and Chesta stay
-        // withheld with reasons. Implemented when those land, not by this decision.
-        Assert.Contains("Kala", Shadbala.WithheldComponents.Keys);
-        Assert.Contains("Chesta", Shadbala.WithheldComponents.Keys);
-        Assert.DoesNotContain("Kala", Shadbala.SupportedComponents);
-        Assert.DoesNotContain("Chesta", Shadbala.SupportedComponents);
+        // The state the gate was built for: every component is implemented, so a chart with all its inputs is complete,
+        // and that is permitted only because the threshold basis is owner-confirmed. A chart lacking an input still
+        // reports its own gaps with reasons - completeness is never claimed by the build.
+        Assert.Empty(Shadbala.WithheldComponents);
+        Assert.Equal(Shadbala.AllComponents, Shadbala.SupportedComponents);
 
-        Assert.All(Shadbala.WithheldComponents.Values, reason => Assert.False(string.IsNullOrWhiteSpace(reason)));
+        var positionsOnly = Shadbala.Compute(Chart);
+        Assert.False(positionsOnly.IsComplete);
+        Assert.All(positionsOnly.Gaps, gap => Assert.False(string.IsNullOrWhiteSpace(gap.Reason)));
+        Assert.Contains(positionsOnly.Gaps, gap => gap.Path == "Kala");
+        Assert.Contains(positionsOnly.Gaps, gap => gap.Path == "Chesta");
+        Assert.Contains(positionsOnly.Gaps, gap => gap.Path == "Dig");
+
+        var complete = Shadbala.Compute(ShadbalaPublishedExampleTests.RamanChart());
+        Assert.True(complete.IsComplete);
+        Assert.True(Shadbala.ThresholdBasis.IsOwnerConfirmed,
+            Shadbala.ThresholdBasis.BlockingMessage(Shadbala.RulesVersion));
     }
 }

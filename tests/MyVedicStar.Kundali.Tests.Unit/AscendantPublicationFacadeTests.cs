@@ -70,7 +70,7 @@ public sealed class AscendantPublicationFacadeTests : IDisposable
             .With<IKundaliDignityRules>(new RealDignityRules())
             .With<IKundaliAshtakavargaRules>(new RealAshtakavargaRules())
             .With<IKundaliYogaRules>(new RealYogaRules())
-            .With<IKundaliShadbalaRules>(new RealShadbalaRules())
+            .With<IKundaliShadbalaRules>(new RealShadbalaRules(astronomy))
             .With<IKundaliAshtakootaRules>(new RealAshtakootaRules())
             .BuildFacade();
     }
@@ -170,17 +170,34 @@ public sealed class AscendantPublicationFacadeTests : IDisposable
     }
 
     [Fact]
-    public async Task Bhava_bala_names_the_missing_rules_rather_than_the_now_validated_ascendant()
+    public async Task Bala_is_complete_for_a_published_chart_and_the_UI_schema_accepts_its_real_values()
     {
+        // With every graha and the ascendant published and no planetary war in this chart, all six Shadbala components
+        // and all twelve houses are computed: nothing is withheld and the section claims completeness.
         var section = await facade.GetBalaAsync(user, profileId, Token);
 
-        Assert.Empty(section.BhavaBala);
-        Assert.Equal(KundaliUnsupportedReasons.EngineUnavailable,
-            Assert.Single(section.Unsupported, field => field.Path == nameof(KundaliBalaSection.BhavaBala)).Reason);
+        Assert.True(section.Complete);
+        Assert.Empty(section.Unsupported);
+        Assert.Equal(Shadbala.ScoredPlanets.Count, section.Shadbala.Count);
+        foreach (var planet in section.Shadbala)
+        {
+            Assert.Equal(Shadbala.AllComponents, planet.ComponentsInTotal);
+            Assert.Empty(planet.ComponentsWithheld);
+            Assert.Equal(planet.Components.Values.Sum(), planet.Total, 10);
+            Assert.InRange(planet.Total, 3.0, 12.0);
+        }
 
-        // The full bala payload is not schema-checked here: with all seven real grahas, Drik Bala can make a Shadbala
-        // total negative, and the UI schema requires ratioToThreshold >= 0. That is a Shadbala/contract question
-        // independent of the ascendant, reported separately rather than hidden by this test.
+        Assert.Equal(Enumerable.Range(1, 12), section.BhavaBala.Select(house => house.House));
+        foreach (var house in section.BhavaBala)
+            Assert.Equal(house.Components.Values.Sum(), house.Total, 10);
+
+        // Bhava Bala's Adhipati is the lord's Shadbala: house 1 is Taurus, ruled by Venus.
+        Assert.Equal(section.Shadbala.Single(planet => planet.Planet == "Venus").Total,
+            section.BhavaBala[0].Components["Adhipati"], 10);
+
+        var json = JsonSerializer.Serialize(KundaliBalaResponse.From(section), ApiJson);
+        UiContractConformanceTests.AssertUiSchemaAccepts("kundali-bala.ts", "kundaliBalaSchema", json,
+            "bala-complete-real-chart");
     }
 
     [Fact]
@@ -286,23 +303,6 @@ public sealed class AscendantPublicationFacadeTests : IDisposable
         private static Ashtakoota.Side ToCalculation(AshtakootaSide side) => side.Available
             ? Ashtakoota.Side.Of(side.SignIndex, side.NakshatraIndex)
             : Ashtakoota.Side.Unavailable(side.UnavailableReason ?? AshtakootaReasons.MoonPositionUnavailable);
-    }
-
-    private sealed class RealShadbalaRules : IKundaliShadbalaRules
-    {
-        public string RulesVersion => Shadbala.RulesVersion;
-        public string Unit => "rupas";
-        public IReadOnlyList<string> ScoredPlanets => Shadbala.ScoredPlanets;
-        public IReadOnlyDictionary<string, string> WithheldComponents => Shadbala.WithheldComponents;
-
-        public IReadOnlyList<KundaliShadbalaResult> Compute(IReadOnlyDictionary<string, double> longitudeByPlanet) =>
-            Shadbala.Compute(longitudeByPlanet).Planets
-                .Select(planet => new KundaliShadbalaResult(planet.Planet,
-                    planet.Components.Select(component => new KundaliShadbalaComponent(component.Component,
-                        component.Rupas, component.Basis, component.State)).ToArray(),
-                    planet.TotalRupas, planet.ComponentsWithheld, planet.RequiredRupas, planet.RatioToThreshold,
-                    planet.ComponentsInTotal, planet.ComponentsExcludedFromTotal))
-                .ToArray();
     }
 
     private sealed class RealDignityRules : IKundaliDignityRules
