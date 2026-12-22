@@ -68,7 +68,7 @@ public sealed class UiSchemaSectionGuardsTests
         // The production reader for a yoga-free remedies section: every graha is withheld, so no finding is
         // evaluated and nothing is emitted. That is the real first-answer shape, not a fixture.
         yoga.RulesVersion.Returns("test-rules-1");
-        yoga.Evaluate(Arg.Any<IReadOnlyDictionary<string, int>>()).Returns(
+        yoga.Evaluate(Arg.Any<IReadOnlyDictionary<string, int>>(), Arg.Any<IReadOnlyDictionary<string, double>>()).Returns(
             new KundaliYogaEvaluation("test-rules-1", Array.Empty<KundaliYogaResult>(), Array.Empty<KundaliYogaResult>()));
 
         interpreter.IsEnabled.Returns(false);

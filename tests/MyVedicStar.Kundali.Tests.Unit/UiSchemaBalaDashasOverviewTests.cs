@@ -76,7 +76,7 @@ public sealed class UiSchemaBalaDashasOverviewTests
         yoga.RulesVersion.Returns("test-yogas-1");
         yoga.Statuses.Returns(Array.Empty<string>());
         yoga.Catalogue.Returns(Array.Empty<string>());
-        yoga.Evaluate(Arg.Any<IReadOnlyDictionary<string, int>>())
+        yoga.Evaluate(Arg.Any<IReadOnlyDictionary<string, int>>(), Arg.Any<IReadOnlyDictionary<string, double>>())
             .Returns(new KundaliYogaEvaluation("test-yogas-1", [], []));
 
         facade = KundaliTestProvider.Create()
@@ -104,6 +104,35 @@ public sealed class UiSchemaBalaDashasOverviewTests
         var json = JsonSerializer.Serialize(KundaliDashaTimelineResponse.From(timeline), ApiJson);
         UiContractConformanceTests.AssertUiSchemaAccepts(
             "kundali-dashas.ts", "kundaliDashaTimelineSchema", json, "dashas");
+    }
+
+    [Fact]
+    public async Task Published_chara_dasha_serialises_to_what_the_UI_schema_accepts()
+    {
+        // K. N. Rao's Chara for Indira Gandhi (see CharaDashaRaoTests): Cancer 6, Gemini 5, ..., Pisces 1939-1949, and at
+        // 1 Jun 1940 the path Pisces / Aries.
+        DateTimeOffset At(int year, int month, int day) => new(year, month, day, 0, 0, 0, TimeSpan.Zero);
+        engine.CalculateDashaTimeline(Arg.Any<KundaliDashaQuery>()).Returns(new KundaliEngineDashaTimeline(275.59, [],
+            [], null,
+            [
+                new KundaliEngineCharaPeriod("Cancer", At(1917, 11, 19), At(1923, 11, 19), 6),
+                new KundaliEngineCharaPeriod("Pisces", At(1939, 11, 19), At(1949, 11, 19), 10)
+            ],
+            Array.Empty<KundaliEngineGap>(), [],
+            [
+                new KundaliEngineDashaLevel("Pisces", "Mahadasha", At(1939, 11, 19), At(1949, 11, 19)),
+                new KundaliEngineDashaLevel("Aries", "Antara", At(1939, 11, 19), At(1940, 9, 19))
+            ]));
+
+        var timeline = await facade.GetDashasAsync(user, profileId, "chara", At(1940, 6, 1), Token);
+
+        Assert.Equal("chara", timeline.System);
+        Assert.Equal(["Cancer", "Pisces"], timeline.Mahadashas.Select(period => period.Lord));
+        Assert.Equal(["Pisces", "Aries"], timeline.PeriodPath.Select(level => level.Lord));
+        Assert.Empty(timeline.Unsupported);
+        var json = JsonSerializer.Serialize(KundaliDashaTimelineResponse.From(timeline), ApiJson);
+        UiContractConformanceTests.AssertUiSchemaAccepts(
+            "kundali-dashas.ts", "kundaliDashaTimelineSchema", json, "dashas-chara");
     }
 
     [Fact]

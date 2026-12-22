@@ -45,9 +45,10 @@ public sealed class YogaGrahaSignTests
     {
         engine.Calculate(Arg.Any<KundaliEngineInput>()).Returns(result);
         yoga.RulesVersion.Returns(MyVedicStar.Kundali.Calculation.Yogas.RulesVersion);
-        yoga.Evaluate(Arg.Any<IReadOnlyDictionary<string, int>>()).Returns(call =>
+        yoga.Evaluate(Arg.Any<IReadOnlyDictionary<string, int>>(), Arg.Any<IReadOnlyDictionary<string, double>>()).Returns(call =>
         {
-            var evaluated = MyVedicStar.Kundali.Calculation.Yogas.Evaluate(call.Arg<IReadOnlyDictionary<string, int>>());
+            var evaluated = MyVedicStar.Kundali.Calculation.Yogas.Evaluate(call.Arg<IReadOnlyDictionary<string, int>>(),
+                call.Arg<IReadOnlyDictionary<string, double>>());
             return new KundaliYogaEvaluation(
                 evaluated.RulesVersion,
                 evaluated.Assessments.Select(MapCalculated).ToArray(),

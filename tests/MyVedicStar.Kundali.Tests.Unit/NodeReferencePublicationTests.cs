@@ -107,7 +107,9 @@ public sealed class NodeReferencePublicationTests
         // With both nodes and the seven classical grahas published, Kaal Sarp is a finished verdict instead of
         // "indeterminate"; Manglik still needs the ascendant and stays honestly indeterminate.
         var yogas = Yogas.Evaluate(grahas.Published.ToDictionary(graha => graha.Graha,
-            graha => KundaliEngine.SignOf(graha.SiderealLongitude!.Value), StringComparer.Ordinal));
+                graha => KundaliEngine.SignOf(graha.SiderealLongitude!.Value), StringComparer.Ordinal),
+            grahas.Published.ToDictionary(graha => graha.Graha, graha => graha.SiderealLongitude!.Value,
+                StringComparer.Ordinal));
         Assert.Contains(yogas.Assessments, assessment => assessment.Code == "kaal-sarp" && assessment.Complete);
         Assert.Contains(yogas.Indeterminate, assessment => assessment.Code == "manglik");
     }

@@ -167,6 +167,8 @@ public sealed record KundaliVarshaphalSection(bool Available, string Reason, Kun
 /// engine published it; otherwise <see cref="Withheld"/> names it.</param>
 /// <param name="MunthaSign">The Muntha sign (natal ascendant sign advanced one sign per completed year), when the natal
 /// ascendant is published; otherwise <see cref="Withheld"/> names it.</param>
+/// <param name="YearLord">The lord of the year (Varsheshwara, Tajika Neelakanthi), when both ascendants and the seven
+/// grahas are published; otherwise <see cref="Withheld"/> names it.</param>
 public sealed record KundaliAnnualChart(
     int Year,
     int CompletedYears,
@@ -178,7 +180,8 @@ public sealed record KundaliAnnualChart(
     IReadOnlyList<KundaliAnnualGraha> Grahas,
     IReadOnlyList<KundaliUnsupportedField> Withheld,
     double? AnnualAscendantSiderealLongitude = null,
-    string? MunthaSign = null);
+    string? MunthaSign = null,
+    string? YearLord = null);
 
 /// <summary>One graha at the solar return.</summary>
 public sealed record KundaliAnnualGraha(string Graha, double SiderealLongitude, string Sign);

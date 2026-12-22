@@ -35,7 +35,8 @@ internal sealed class KundaliCalculationEngineAdapter : IKundaliCalculationEngin
                     period.EndUtc, period.IsRemainder))
                 .ToArray(),
             result.CharaSignPeriods?
-                .Select(period => new KundaliEngineCharaPeriod(period.Sign, period.StartUtc, period.EndUtc))
+                .Select(period => new KundaliEngineCharaPeriod(period.Sign, period.StartUtc, period.EndUtc,
+                    period.Years))
                 .ToArray(),
             result.Gaps.Select(gap => new KundaliEngineGap(gap.Path, gap.Reason)).ToArray(),
             result.GrahaPositions?.Grahas
@@ -53,7 +54,7 @@ internal sealed class KundaliCalculationEngineAdapter : IKundaliCalculationEngin
         if (result.VimshottariMahadashas is not { Count: > 0 } periods)
         {
             // The engine withheld the sequence and already explained why; carry its reasons through unchanged.
-            return new KundaliEngineDashaTimeline(result.SiderealMoonLongitude, [], [], null, null,
+            return new KundaliEngineDashaTimeline(result.SiderealMoonLongitude, [], [], Yogini(result), Chara(result),
                 result.Gaps.Select(gap => new KundaliEngineGap(gap.Path, gap.Reason)).ToArray(),
             result.GrahaPositions?.Grahas
                 .Select(ToPort)
@@ -76,11 +77,13 @@ internal sealed class KundaliCalculationEngineAdapter : IKundaliCalculationEngin
                 sub.StartUtc.ToDateTimeOffset(), sub.EndUtc.ToDateTimeOffset()))
             .ToArray();
 
-        return new KundaliEngineDashaTimeline(result.SiderealMoonLongitude, mahadashas, path, null, null,
+        return new KundaliEngineDashaTimeline(result.SiderealMoonLongitude, mahadashas, path, Yogini(result),
+            Chara(result),
             result.Gaps.Select(gap => new KundaliEngineGap(gap.Path, gap.Reason)).ToArray(),
             result.GrahaPositions?.Grahas
                 .Select(ToPort)
-                .ToArray());
+                .ToArray(),
+            CharaPathAt(result, at));
     }
 
     /// <summary>
@@ -102,7 +105,41 @@ internal sealed class KundaliCalculationEngineAdapter : IKundaliCalculationEngin
                 .Select(ToPort)
                 .ToArray(),
             result.Gaps.Select(gap => new KundaliEngineGap(gap.Path, gap.Reason)).ToArray(),
-            result.AnnualAscendantSiderealLongitude, result.MunthaSign);
+            result.AnnualAscendantSiderealLongitude, result.MunthaSign,
+            result.YearLord is { } lord ? new KundaliEngineYearLord(lord.Graha, lord.Rule, lord.VishwaBala) : null);
+    }
+
+    /// <summary>The Yogini periods for the dasha section. They were once dropped here, so the Yogini system always
+    /// answered "engine-unavailable" even when the engine had built the sequence.</summary>
+    private static KundaliEngineYoginiPeriod[]? Yogini(KundaliCalculationResult result) =>
+        result.YoginiPeriods?
+            .Select(period => new KundaliEngineYoginiPeriod(period.Name, period.Ruler, period.StartUtc,
+                period.EndUtc, period.IsRemainder))
+            .ToArray();
+
+    /// <summary>The Chara mahadashas for the dasha section; null when the engine withheld them (its gap says why).</summary>
+    private static KundaliEngineCharaPeriod[]? Chara(KundaliCalculationResult result) =>
+        result.CharaSignPeriods?
+            .Select(period => new KundaliEngineCharaPeriod(period.Sign, period.StartUtc, period.EndUtc, period.Years))
+            .ToArray();
+
+    /// <summary>The Chara mahadasha and antardasha containing the instant, outermost first; empty outside the span.</summary>
+    private static KundaliEngineDashaLevel[] CharaPathAt(KundaliCalculationResult result, DateTimeOffset at)
+    {
+        var mahadasha = result.CharaSignPeriods?.FirstOrDefault(period => at >= period.StartUtc && at < period.EndUtc);
+        if (mahadasha is null) return [];
+
+        var antardasha = CharaDasha.BuildAntardashas(new CharaPeriod(mahadasha.Sign,
+                Instant.FromDateTimeOffset(mahadasha.StartUtc), Instant.FromDateTimeOffset(mahadasha.EndUtc),
+                mahadasha.Years))
+            .First(period => Instant.FromDateTimeOffset(at) >= period.StartUtc
+                             && Instant.FromDateTimeOffset(at) < period.EndUtc);
+        return
+        [
+            new KundaliEngineDashaLevel(mahadasha.Sign, LevelNames[0], mahadasha.StartUtc, mahadasha.EndUtc),
+            new KundaliEngineDashaLevel(antardasha.Sign, LevelNames[1], antardasha.StartUtc.ToDateTimeOffset(),
+                antardasha.EndUtc.ToDateTimeOffset())
+        ];
     }
 
     /// <summary>One mapping from the engine's graha row to the port's, shared by every path so the natal, dasha and

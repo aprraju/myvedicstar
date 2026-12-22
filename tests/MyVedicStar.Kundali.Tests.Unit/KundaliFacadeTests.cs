@@ -379,5 +379,6 @@ internal sealed class UnregisteredYogaRules : IKundaliYogaRules
     public string RulesVersion => "none";
     public IReadOnlyList<string> Statuses => [];
     public IReadOnlyList<string> Catalogue => [];
-    public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha) => new("none", [], []);
+    public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha,
+        IReadOnlyDictionary<string, double> longitudeByGraha) => new("none", [], []);
 }

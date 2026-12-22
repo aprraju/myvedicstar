@@ -211,8 +211,10 @@ public sealed class AscendantTests(ITestOutputHelper output)
 
         Assert.DoesNotContain(chart.Gaps, gap => gap.Path == KundaliAnnualChartPaths.Ascendant);
         Assert.DoesNotContain(chart.Gaps, gap => gap.Path == KundaliAnnualChartPaths.Muntha);
-        // The lord of the year needs Tajika aspects and Pancha-vargiya bala, which are not built.
-        Assert.Equal(KundaliCalculationReasons.NotImplemented,
+        // Without graha references loaded here the seven grahas at the return are withheld, so the lord of the year,
+        // which is chosen from their Pancha-vargiya bala, inherits that gate rather than being guessed.
+        Assert.Null(chart.YearLord);
+        Assert.Equal(KundaliCalculationReasons.UnvalidatedReference,
             Assert.Single(chart.Gaps, gap => gap.Path == KundaliAnnualChartPaths.YearLord).Reason);
     }
 

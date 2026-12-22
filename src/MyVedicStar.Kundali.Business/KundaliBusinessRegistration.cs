@@ -222,8 +222,10 @@ public interface IKundaliYogaRules
     /// <summary>Every code the catalogue can report, so a caller can enumerate what exists even when nothing is run.</summary>
     IReadOnlyList<string> Catalogue { get; }
 
-    /// <summary>Evaluates the catalogue against published sign placements.</summary>
-    KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha);
+    /// <summary>Evaluates the catalogue against published sign placements and, for the rules decided by degree (Kaal
+    /// Sarp), the published sidereal longitudes.</summary>
+    KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha,
+        IReadOnlyDictionary<string, double> longitudeByGraha);
 }
 
 /// <summary>Evaluated and unevaluated assessments, kept apart but delivered together.</summary>
@@ -397,7 +399,8 @@ internal sealed class UnconfiguredYogaRules : IKundaliYogaRules
 
     public IReadOnlyList<string> Catalogue => [];
 
-    public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha) =>
+    public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha,
+        IReadOnlyDictionary<string, double> longitudeByGraha) =>
         throw new InvalidOperationException("No yoga rules are registered.");
 }
 
