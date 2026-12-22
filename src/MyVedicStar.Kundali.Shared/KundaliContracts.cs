@@ -686,7 +686,11 @@ public sealed record KundaliAshtakavargaSection(
     IReadOnlyDictionary<string, IReadOnlyList<int>> Bhinna,
     IReadOnlyList<int> Sarva,
     KundaliAshtakavargaTotals Totals,
-    IReadOnlyList<KundaliUnsupportedField> Unsupported);
+    IReadOnlyList<KundaliUnsupportedField> Unsupported,
+    /// <summary>Prastharashtakavarga: planet to reference point to a 0/1 per sign. Null when not published.</summary>
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<int>>>? Prastara = null,
+    /// <summary>The rule set's Sarva strength threshold, when it states one.</summary>
+    int? StrongThreshold = null);
 
 /// <summary>Bindu totals: per planet, and the grand total across all seven scored planets.</summary>
 public sealed record KundaliAshtakavargaTotals(
