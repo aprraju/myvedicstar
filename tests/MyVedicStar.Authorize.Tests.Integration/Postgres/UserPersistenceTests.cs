@@ -244,6 +244,40 @@ public sealed class UserPersistenceTests : IClassFixture<PostgresDatabaseFixture
     }
 
     [SkippableFact]
+    public async Task FindUnchangedSessionSignIn_AnswersOnlyARecordedSessionWhoseTokenChangesNothing()
+    {
+        SkipIfUnavailable();
+        var profile = CreateProfile() with { DisplayName = "John S." };
+        Assert.Null(await FindUnchangedInNewScopeAsync(profile, "session-1"));
+
+        var id = await UpsertInNewScopeAsync(profile);
+        Assert.Null(await FindUnchangedInNewScopeAsync(profile, "session-1"));
+
+        await using (var scope = _database.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IUserLoginRepository>().AddAsync(new UserLoginData(id, null, "session-1"), default);
+            await scope.ServiceProvider.GetRequiredService<IUserLoginRepository>().AddAsync(new UserLoginData(id, null, "logged-out", 99), default);
+        }
+
+        Assert.Equal(new RegisteredUser(id, "John S.", "John", "Smith"), await FindUnchangedInNewScopeAsync(profile, "session-1"));
+        // A token without a display name never erases the stored one, so it changes nothing either.
+        Assert.NotNull(await FindUnchangedInNewScopeAsync(profile with { DisplayName = null }, "session-1"));
+        Assert.Null(await FindUnchangedInNewScopeAsync(profile with { FamilyName = "Smith-Jones" }, "session-1"));
+        Assert.Null(await FindUnchangedInNewScopeAsync(profile with { DisplayName = "Johnny" }, "session-1"));
+        Assert.Null(await FindUnchangedInNewScopeAsync(profile, "session-2"));
+        Assert.Null(await FindUnchangedInNewScopeAsync(profile, "logged-out"));
+        Assert.Null(await FindUnchangedInNewScopeAsync(profile with { Issuer = "https://appleid.apple.com" }, "session-1"));
+
+        await using (var scope = _database.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AuthorizeDbContext>();
+            (await db.Users.SingleAsync(user => user.Id == id)).IsActive = false;
+            await db.SaveChangesAsync();
+        }
+        await Assert.ThrowsAsync<AccountInactiveException>(() => FindUnchangedInNewScopeAsync(profile, "session-1"));
+    }
+
+    [SkippableFact]
     public async Task SameExternalId_DifferentIssuers_CreateDistinctAccounts()
     {
         SkipIfUnavailable();
@@ -339,6 +373,12 @@ public sealed class UserPersistenceTests : IClassFixture<PostgresDatabaseFixture
     {
         await using var scope = _database.Services.CreateAsyncScope();
         return (await scope.ServiceProvider.GetRequiredService<IUserRepository>().UpsertAsync(profile, CancellationToken.None)).Id;
+    }
+
+    private async Task<RegisteredUser?> FindUnchangedInNewScopeAsync(UserProfileData profile, string sessionKey)
+    {
+        await using var scope = _database.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IUserRepository>().FindUnchangedSessionSignInAsync(profile, sessionKey, CancellationToken.None);
     }
 
     private async Task<Guid> SignInInNewScopeAsync(UserProfileData profile, IPAddress ipAddress)

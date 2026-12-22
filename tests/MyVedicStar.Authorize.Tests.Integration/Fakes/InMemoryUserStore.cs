@@ -32,6 +32,7 @@ public sealed class InMemoryUserStore : IUserRepository, IUserLoginRepository, I
         _events.Clear();
         _inactive.Clear();
         TransactionCount = 0;
+        ReadOnlySignInCount = 0;
     }
 
     public Task<RegisteredUser> UpsertAsync(UserProfileData profile, CancellationToken cancellationToken)
@@ -44,6 +45,20 @@ public sealed class InMemoryUserStore : IUserRepository, IUserLoginRepository, I
                 : (existing.Id, profile with { DisplayName = profile.DisplayName ?? existing.Profile.DisplayName }));
 
         return Task.FromResult(new RegisteredUser(user.Id, user.Profile.DisplayName, user.Profile.GivenName, user.Profile.FamilyName));
+    }
+
+    /// <summary>Number of read-only sign-in checks that answered a repeated session login without writing.</summary>
+    public int ReadOnlySignInCount { get; private set; }
+
+    public Task<RegisteredUser?> FindUnchangedSessionSignInAsync(UserProfileData profile, string sessionKey, CancellationToken cancellationToken)
+    {
+        if (!_users.TryGetValue(profile.Issuer + "|" + profile.ExternalId, out var user)) return Task.FromResult<RegisteredUser?>(null);
+        if (_inactive.ContainsKey(user.Id)) throw new Shared.Exceptions.AccountInactiveException();
+        // Mirrors UpsertAsync: any token value that would be stored sends the caller down the full path.
+        var unchanged = user.Profile == profile with { DisplayName = profile.DisplayName ?? user.Profile.DisplayName };
+        if (!unchanged || !_events.ContainsKey((user.Id, sessionKey, 1))) return Task.FromResult<RegisteredUser?>(null);
+        ReadOnlySignInCount++;
+        return Task.FromResult<RegisteredUser?>(new RegisteredUser(user.Id, user.Profile.DisplayName, user.Profile.GivenName, user.Profile.FamilyName));
     }
 
     public Task AddAsync(UserLoginData login, CancellationToken cancellationToken)

@@ -70,6 +70,58 @@ public sealed class DatabaseUserSignInRecorderTests
         Assert.Empty(handler.ReceivedCalls());
     }
     [Fact]
+    public async Task RecordSignInAsync_RecordedSessionWithUnchangedProfile_ReturnsStoredNamesWithoutWriting()
+    {
+        var handler = Substitute.For<IAccountSignInHandler>();
+        _userRepository.FindUnchangedSessionSignInAsync(Arg.Any<UserProfileData>(), "session-key", Arg.Any<CancellationToken>())
+            .Returns(new RegisteredUser(InternalUserId, "Known Display", "Known First", "Known Last"));
+        var recorder = new DatabaseUserSignInRecorder(_userRepository, _userLoginRepository, _unitOfWork,
+            [handler], NullLogger<DatabaseUserSignInRecorder>.Instance, Options.Create(new AccountInitializationOptions()));
+
+        var names = await recorder.RecordSignInAsync(User, ClientIp, CancellationToken.None);
+
+        Assert.Equal(new SignedInUserNames("Known Display", "Known First", "Known Last"), names);
+        await _userRepository.Received(1).FindUnchangedSessionSignInAsync(
+            new UserProfileData("object-id", "john.smith@example.com", "John", "Smith", User.Issuer, "John S."), "session-key", Arg.Any<CancellationToken>());
+        Assert.Equal(0, _unitOfWork.TransactionCount);
+        await _userRepository.DidNotReceiveWithAnyArgs().UpsertAsync(default!, default);
+        await _userLoginRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        Assert.Empty(handler.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task RecordSignInAsync_UnrecordedOrChangedSession_UsesTheFullTransaction()
+    {
+        _userRepository.FindUnchangedSessionSignInAsync(Arg.Any<UserProfileData>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((RegisteredUser?)null);
+
+        await _recorder.RecordSignInAsync(User, ClientIp, CancellationToken.None);
+
+        Assert.Equal(1, _unitOfWork.TransactionCount);
+        await _userLoginRepository.Received(1).AddAsync(new UserLoginData(InternalUserId, ClientIp, User.SessionKey), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordSignInAsync_WithoutSessionKey_NeverUsesTheReadOnlyCheck()
+    {
+        await _recorder.RecordSignInAsync(User with { SessionKey = null }, ClientIp, CancellationToken.None);
+
+        await _userRepository.DidNotReceiveWithAnyArgs().FindUnchangedSessionSignInAsync(default!, default!, default);
+        Assert.Equal(1, _unitOfWork.TransactionCount);
+    }
+
+    [Fact]
+    public async Task RecordSignInAsync_InactiveAccountInRecordedSession_IsRejectedWithoutWriting()
+    {
+        _userRepository.FindUnchangedSessionSignInAsync(Arg.Any<UserProfileData>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new AccountInactiveException());
+
+        await Assert.ThrowsAsync<AccountInactiveException>(() => _recorder.RecordSignInAsync(User, ClientIp, CancellationToken.None));
+
+        Assert.Equal(0, _unitOfWork.TransactionCount);
+    }
+
+    [Fact]
     public async Task RecordSignInAsync_UpsertsTokenProfileKeyedByObjectId()
     {
         await _recorder.RecordSignInAsync(User, ClientIp, CancellationToken.None);

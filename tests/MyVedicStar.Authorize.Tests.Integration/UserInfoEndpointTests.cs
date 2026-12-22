@@ -113,6 +113,33 @@ public sealed class UserInfoEndpointTests : IClassFixture<AuthorizeApiFactory>
     }
 
     [Fact]
+    public async Task UserInfo_RepeatedInRecordedSessionWithUnchangedToken_AnswersWithoutAnotherTransaction()
+    {
+        var token = _factory.CreateToken([("oid", ObjectId), ("name", Name), ("given_name", "John"), ("family_name", "Smith"), ("email", Email), ("sid", "page-loads")]);
+        var first = await (await PostUserInfoAsync(token)).Content.ReadAsStringAsync();
+
+        var repeated = await PostUserInfoAsync(token);
+
+        Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
+        Assert.Equal(first, await repeated.Content.ReadAsStringAsync());
+        Assert.Equal(1, _factory.UserStore.TransactionCount);
+        Assert.Equal(1, _factory.UserStore.ReadOnlySignInCount);
+        Assert.Single(_factory.UserStore.Logins);
+    }
+
+    [Fact]
+    public async Task UserInfo_RepeatedInRecordedSessionAfterDeactivation_Returns403()
+    {
+        var token = _factory.CreateToken([("oid", ObjectId), ("name", Name), ("sid", "page-loads")]);
+        await PostUserInfoAsync(token);
+        _factory.UserStore.Deactivate(_factory.UserStore.FindUserId(ObjectId)!.Value);
+
+        var response = await PostUserInfoAsync(token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task UserInfo_RequestFromTrustedProxy_RecordsForwardedClientIp()
     {
         var response = await PostUserInfoAsync(ValidToken(), remoteIp: AuthorizeApiFactory.TrustedProxyIp, forwardedFor: "203.0.113.7");

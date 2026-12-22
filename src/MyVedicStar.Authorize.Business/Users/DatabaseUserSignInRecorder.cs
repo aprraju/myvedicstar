@@ -40,6 +40,15 @@ internal sealed partial class DatabaseUserSignInRecorder : IUserSignInRecorder
     {
         var profile = ToUserProfileData(user);
 
+        // The client calls login on every page load. When this session's login is already audited and the token would
+        // change nothing, the full path below would write nothing either (the audit insert is a no-op and the account
+        // defaults were ensured at the session's first login), so a single read answers the request.
+        if (user.SessionKey is not null
+            && await _userRepository.FindUnchangedSessionSignInAsync(profile, user.SessionKey, cancellationToken) is { } known)
+        {
+            return new SignedInUserNames(known.DisplayName, known.GivenName, known.FamilyName);
+        }
+
         var registered = await _unitOfWork.ExecuteInTransactionAsync(
             async token =>
             {

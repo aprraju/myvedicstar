@@ -9,8 +9,10 @@ builder.Services.AddMyVedicStarModule(builder.Configuration);
 builder.Services.AddOpenApi();
 builder.Services.AddApiInfrastructure<MyVedicPlatform.Api.Hosting.OpenApi.ApiDocumentTransformer>(builder.Configuration);
 builder.Services.AddExceptionHandler<MyVedicStar.API.Authorization.ErrorHandling.GlobalExceptionHandler>();
+builder.Services.AddApiResponseCompression(builder.Configuration);
 
 var app = builder.Build();
+app.UseApiResponseCompression();
 app.UseApiInfrastructure();
 app.Run();
 
