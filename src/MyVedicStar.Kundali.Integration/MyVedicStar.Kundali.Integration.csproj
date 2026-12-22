@@ -11,6 +11,11 @@
     <PackageReference Include="MyVedicStar.Ai.Shared" Version="1.12.0" />
     <PackageReference Include="MyVedicStar.Caching" Version="1.12.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.12" />
+    <!-- KUN-17 report documents: Azure Blob Storage over managed identity (MIT licence, Microsoft). The only place the
+         storage SDK is referenced; Business sees IKundaliReportDocumentStore. -->
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.27.0" />
+    <PackageReference Include="Azure.Identity" Version="1.21.0" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.12" />
   </ItemGroup>
 
   <!-- api#318: the planetary accuracy references. GrahaReferences reads AppContext.BaseDirectory first, so the file

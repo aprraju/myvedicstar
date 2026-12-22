@@ -37,7 +37,8 @@ public sealed class KundaliDetailedReportRenderer : IKundaliReportRenderer
 
     /// <inheritdoc />
     public async Task<KundaliReportRenderResult> RenderAsync(Guid accountId, Guid profileId,
-        KundaliReportRequest request, long sourceRevision, CancellationToken token)
+        KundaliReportRequest request, long sourceRevision, CancellationToken token,
+        KundaliReportRenderContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -48,7 +49,7 @@ public sealed class KundaliDetailedReportRenderer : IKundaliReportRenderer
         }
 
         var plan = KundaliShortReportPlan.ForVariant(KundaliReportVariants.Detailed, request, accountId, profileId,
-            sourceRevision, _clock.GetUtcNow());
+            sourceRevision, _clock.GetUtcNow(), context);
 
         if (plan.Sections.Count == 0)
         {
@@ -88,15 +89,15 @@ public sealed class KundaliVariantReportRenderer(KundaliShortReportRenderer shor
 
     /// <inheritdoc />
     public Task<KundaliReportRenderResult> RenderAsync(Guid accountId, Guid profileId, KundaliReportRequest request,
-        long sourceRevision, CancellationToken token)
+        long sourceRevision, CancellationToken token, KundaliReportRenderContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         return request.Variant switch
         {
-            KundaliReportVariants.Short => _short.RenderAsync(accountId, profileId, request, sourceRevision, token),
+            KundaliReportVariants.Short => _short.RenderAsync(accountId, profileId, request, sourceRevision, token, context),
             KundaliReportVariants.Detailed => _detailed.RenderAsync(accountId, profileId, request, sourceRevision,
-                token),
+                token, context),
             _ => Task.FromResult(new KundaliReportRenderResult(Succeeded: false, DocumentReference: null,
                 EmptySections: [], FailureCode: KundaliShortReportRenderer.SectionUnsupported))
         };

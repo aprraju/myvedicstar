@@ -49,8 +49,12 @@ public static class KundaliBusinessRegistration
         // one of them by variant instead would let a host omit the detailed renderer and fall through to the short one,
         // so a caller asking for detailed would receive a short document that looks complete (api#57).
         // The byte seam itself must be registered, or neither renderer can be constructed and the report route fails
-        // with a DI error instead of reporting renderer-unavailable. NoByteProducer inherits the refusal.
-        services.TryAddScoped<KundaliReportPdfBytes, NoByteProducer>();
+        // with a DI error instead of reporting renderer-unavailable. The composed producer is the dependency-free PDF
+        // writer over the document store port; with no store composed (UnconfiguredReportDocumentStore) it reports
+        // CanProduceBytes false, so the honest renderer-unavailable answer is unchanged on such a host. NoByteProducer
+        // stays available for a host that wants the refusal explicitly.
+        services.TryAddScoped<IKundaliReportDocumentStore, UnconfiguredReportDocumentStore>();
+        services.TryAddScoped<KundaliReportPdfBytes, KundaliStoredPdfReportBytes>();
         services.TryAddScoped<KundaliShortReportRenderer>();
         services.TryAddScoped<KundaliDetailedReportRenderer>();
         services.TryAddScoped<IKundaliReportRenderer, KundaliVariantReportRenderer>();
@@ -499,6 +503,10 @@ internal sealed class UnconfiguredReportStore : IKundaliReportStore
     public Task<KundaliReport> SettleAsync(Guid accountId, Guid profileId, Guid reportId, string status,
         string? downloadUrl, DateTimeOffset? downloadExpiresAtUtc, IReadOnlyList<KundaliReportFailure> failures,
         TimeProvider clock, CancellationToken token) => throw new NotSupportedException(Message);
+
+    // Profile deletion must not fail on a host with no report store: nothing was ever stored, so nothing is removed.
+    public Task<int> DeleteForProfileAsync(Guid accountId, Guid profileId, CancellationToken token) =>
+        Task.FromResult(0);
 }
 
 /// <summary>KUN-17 (api#57) fallback renderer. Reports itself unavailable rather than pretending to render: the facade
@@ -509,6 +517,6 @@ internal sealed class UnconfiguredReportRenderer : IKundaliReportRenderer
     public bool IsAvailable => false;
 
     public Task<KundaliReportRenderResult> RenderAsync(Guid accountId, Guid profileId, KundaliReportRequest request,
-        long sourceRevision, CancellationToken token) =>
+        long sourceRevision, CancellationToken token, KundaliReportRenderContext? context = null) =>
         throw new NotSupportedException("No Kundali report renderer is registered.");
 }

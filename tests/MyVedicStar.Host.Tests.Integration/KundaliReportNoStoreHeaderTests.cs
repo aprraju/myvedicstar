@@ -100,7 +100,11 @@ public sealed class KundaliReportNoStoreHeaderTests
         // Assert the name SET, not a count: a count tells the next reader that something changed, not which route
         // drifted. This test exists to be readable at the moment it fails.
         Assert.Equal(
-            new[] { nameof(KundaliController.GetReport), nameof(KundaliController.RequestReport) },
+            new[]
+            {
+                nameof(KundaliController.DownloadReport), nameof(KundaliController.GetReport),
+                nameof(KundaliController.RequestReport)
+            },
             ReportActions().Select(action => action.Name).Order().ToArray());
 
         // --- POST {profileId}/reports -----------------------------------------------------------------------------
@@ -127,8 +131,22 @@ public sealed class KundaliReportNoStoreHeaderTests
             ],
             getDeclared);
 
-        // 410 is deliberately absent from both: no download route and no expiry producer exist, so declaring it would
-        // be an unearned promise. Kept from the original guard, since that reasoning is independent of the store.
+        // --- GET {profileId}/reports/{reportId}/download --------------------------------------------------------
+        // Declared: 200 (the PDF), 400 (DownloadReportAsync throws ValidationException for a missing or unissuable
+        // lease), 404 (no row, not owned, not ready, or document gone - one answer) and 410 (the controller's Problem
+        // for an expired lease). 410 is earned HERE and only here: this is the route that enforces the lease.
+        var downloadDeclared = Declared(FindAction(nameof(KundaliController.DownloadReport)));
+        Assert.Equal(
+            [
+                StatusCodes.Status200OK,
+                StatusCodes.Status400BadRequest,
+                StatusCodes.Status404NotFound,
+                StatusCodes.Status410Gone,
+            ],
+            downloadDeclared);
+
+        // 410 stays absent from the POST and the read: they report the report, and a report with an expired link is
+        // still a readable report - reading it again is how a caller renews the link.
         Assert.DoesNotContain(StatusCodes.Status410Gone, postDeclared);
         Assert.DoesNotContain(StatusCodes.Status410Gone, getDeclared);
     }
@@ -178,7 +196,8 @@ public sealed class KundaliReportNoStoreHeaderTests
 
     private static MethodInfo[] ReportActions() => typeof(KundaliController)
         .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-        .Where(method => method.Name is nameof(KundaliController.RequestReport) or nameof(KundaliController.GetReport))
+        .Where(method => method.Name is nameof(KundaliController.RequestReport) or nameof(KundaliController.GetReport)
+            or nameof(KundaliController.DownloadReport))
         .ToArray();
 
     private static MethodInfo FindAction(string name) =>

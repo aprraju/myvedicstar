@@ -29,6 +29,15 @@ public static class KundaliErrors
     /// for all three so existence is not leaked to a caller who does not own the report.</summary>
     public const string ReportNotFound = "The report was not found.";
 
+    /// <summary>KUN-17: the report exists but has no document to download yet (still generating, or generation failed).
+    /// Answered as not-found: there is no document resource, and the report read says why.</summary>
+    public const string ReportDocumentNotFound = "The report has no downloadable document.";
+
+    /// <summary>KUN-17: the download link carries no lease, or one this server could not have issued (an expiry further
+    /// in the future than the issue window allows). Read the report again for a fresh link.</summary>
+    public const string InvalidReportDownloadLease =
+        "The report download link is malformed. Read the report again for a fresh download link.";
+
     /// <summary>The profile was edited while a result was being produced; the result was discarded rather than shown
     /// against inputs it no longer describes (KUN-22).</summary>
     public const string ProfileChanged = "The profile changed while the Kundali was being prepared. Reload to see current results.";

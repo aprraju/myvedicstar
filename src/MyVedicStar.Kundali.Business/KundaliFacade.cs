@@ -5,7 +5,7 @@ using MyVedicStar.Shared.Exceptions;
 
 namespace MyVedicStar.Kundali.Business;
 
-internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepository repository,
+internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepository repository,
     IKundaliAlertRepository alerts,
     KundaliValidator validator, KundaliEngineVersions versions, IKundaliAstronomyMetadataReader metadataReader,
     IKundaliCalculationEngine calculationEngine, IKundaliDivisionalMapper divisionalMapper,
@@ -18,11 +18,9 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
     IKundaliResultCache cache,
     IKundaliReportStore reportStore,
     IKundaliReportRenderer reportRenderer,
-    IKundaliVarshaphalStore varshaphalStore) : IKundaliFacade
+    IKundaliVarshaphalStore varshaphalStore,
+    IKundaliReportDocumentStore reportDocuments) : IKundaliFacade
 {
-    /// <summary>How long a finished report remains downloadable. MaxValue means "until the profile is deleted", the
-    /// approved default; the download lease still caps each URL at its issue window.</summary>
-    private static readonly DateTimeOffset ReportLifetime = DateTimeOffset.MaxValue;
 
     public async Task<KundaliView> GetAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token)
     {
@@ -1357,6 +1355,8 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
         // No ownership pre-read: the delete is account-scoped, so a foreign profile deletes nothing and reports zero -
         // which is the same answer as a profile that never existed. A pre-read would add a round trip and a timing
         // difference between "exists but not yours" and "does not exist".
+        // Reports first: their documents carry rendered birth details and must not outlive the profile (KUN-17).
+        await DeleteReportsAsync(accountId, profileId, token);
         return await repository.DeleteForProfileAsync(accountId, profileId, token);
     }
 
@@ -1490,100 +1490,6 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
         public const string AfterInterval = "not-yet-active";
     }
 
-    /// <summary>
-    /// KUN-17 (api#57) report request. The request is validated against both closed vocabularies before anything is
-    /// stored, the source revision is bound at request time, and generation runs inline so the caller never polls a
-    /// record that no one will ever settle.
-    /// </summary>
-    /// <remarks>
-    /// Validation precedes the store for a reason: a rejected section must cost nothing and must not leave a queued
-    /// record behind. The store de-duplicates on (profile, revision), so a re-request for the same revision is free
-    /// rather than a second render.
-    /// </remarks>
-    public async Task<KundaliReport> RequestReportAsync(
-        ClaimsPrincipal user, Guid profileId, KundaliReportRequest request, CancellationToken token)
-    {
-        var accountId = await profiles.GetRegisteredAccountIdAsync(user, token);
-        var snapshot = await ReadOwnedSnapshotAsync(user, profileId, token);
-
-        var validated = KundaliReportRequestValidator.Validate(request);
-        var queued = await reportStore.EnqueueAsync(accountId, profileId, validated, snapshot.ProfileRevision,
-            clock, token);
-
-        return await ProduceAsync(accountId, queued, token);
-    }
-
-    /// <summary>
-    /// KUN-17 report read. A report the caller does not own is reported as missing, not forbidden: distinguishing the
-    /// two would confirm that a report id exists for someone else's profile.
-    /// </summary>
-    /// <remarks>
-    /// The download URL is issued here, not at generation: its expiry is the minimum of the issue window and the
-    /// report's own lifetime, and an instant baked in at generation would already be wrong when a caller asked.
-    /// </remarks>
-    public async Task<KundaliReport> GetReportAsync(
-        ClaimsPrincipal user, Guid profileId, Guid reportId, CancellationToken token)
-    {
-        var accountId = await profiles.GetRegisteredAccountIdAsync(user, token);
-        var stored = await reportStore.FindAsync(accountId, profileId, reportId, token)
-            ?? throw new ResourceNotFoundException(KundaliErrors.ReportNotFound);
-
-        return stored is { Status: KundaliReportStatus.Ready, DownloadUrl: not null }
-            ? stored with
-            {
-                DownloadExpiresAtUtc = KundaliReportDownloadLease.EffectiveExpiry(clock.GetUtcNow(), ReportLifetime)
-            }
-            : stored;
-    }
-
-    /// <summary>
-    /// Runs the renderer and settles the record. Every failure is a value from the closed
-    /// <see cref="KundaliReportFailureCodes"/> set - never an exception message - so nothing a renderer says can reach
-    /// a user as server prose.
-    /// </summary>
-    private async Task<KundaliReport> ProduceAsync(Guid accountId, KundaliReport queued, CancellationToken token)
-    {
-        if (!reportRenderer.IsAvailable)
-            return await SettleFailedAsync(accountId, queued, KundaliReportFailureCodes.RendererUnavailable, token);
-
-        KundaliReportRenderResult rendered;
-        try
-        {
-            // Rebuilt from the stored record rather than a caller's request object: what renders must be what was
-            // admitted, so a store's own copy is the only safe input here.
-            var admitted = new KundaliReportRequest(queued.Variant, queued.Sections);
-            rendered = await reportRenderer.RenderAsync(accountId, queued.ProfileId, admitted, queued.Revision,
-                token);
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception)
-        {
-            // A renderer that throws is a generation failure, not a server error the caller can act on. The exception
-            // message is deliberately not propagated: it is free text, and this contract has no field for free text.
-            return await SettleFailedAsync(accountId, queued, KundaliReportFailureCodes.GenerationFailed, token);
-        }
-
-        if (!rendered.Succeeded)
-            return await SettleFailedAsync(accountId, queued,
-                rendered.FailureCode ?? KundaliReportFailureCodes.GenerationFailed, token);
-
-        // Empty sections are reported alongside a ready document, so a caller can tell a short report from a complete
-        // one. They do not fail the report: the sections that DID render are still worth reading.
-        var failures = rendered.EmptySections
-            .Select(section => new KundaliReportFailure(section, KundaliReportFailureCodes.SectionEmpty))
-            .ToArray();
-
-        return await reportStore.SettleAsync(accountId, queued.ProfileId, queued.ReportId,
-            KundaliReportStatus.Ready, rendered.DocumentReference, null, failures, clock, token);
-    }
-
-    private Task<KundaliReport> SettleFailedAsync(Guid accountId, KundaliReport queued, string code,
-        CancellationToken token) =>
-        reportStore.SettleAsync(accountId, queued.ProfileId, queued.ReportId, KundaliReportStatus.Failed, null, null,
-            [new KundaliReportFailure(string.Empty, code)], clock, token);
 
 
     /// <summary>

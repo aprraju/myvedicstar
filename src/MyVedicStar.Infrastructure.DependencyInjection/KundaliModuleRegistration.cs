@@ -14,6 +14,8 @@ public static class KundaliModuleRegistration
     public static IServiceCollection AddKundaliModule(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddKundaliBusiness(); services.AddKundaliData(); services.AddKundaliIntegration();
+        // KUN-17: report documents go to blob storage when the platform storage endpoint is configured.
+        services.AddKundaliReportDocuments(configuration);
 
         // Profile deletion is extended by registration, not by reference: VedicProfiles must not know Kundali, and
         // Kundali.Integration must not know VedicProfiles. This project references both, so it is the only place the

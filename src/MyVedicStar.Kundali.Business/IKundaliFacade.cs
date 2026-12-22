@@ -156,5 +156,12 @@ public interface IKundaliFacade
     /// minimum of the issue window and the report's lifetime.</summary>
     Task<KundaliReport> GetReportAsync(
         ClaimsPrincipal user, Guid profileId, Guid reportId, CancellationToken token);
+
+    /// <summary>KUN-17: the report document, streamed. Not-found for a missing, foreign or not-yet-ready report;
+    /// a validation failure for a malformed lease; an expired outcome when the lease has run out.</summary>
+    /// <param name="leaseExpiresAtUtc">The expiry carried by the download link, as issued by
+    /// <see cref="GetReportAsync"/> or <see cref="RequestReportAsync"/>.</param>
+    Task<KundaliReportDownload> DownloadReportAsync(ClaimsPrincipal user, Guid profileId, Guid reportId,
+        DateTimeOffset? leaseExpiresAtUtc, CancellationToken token);
 }
 

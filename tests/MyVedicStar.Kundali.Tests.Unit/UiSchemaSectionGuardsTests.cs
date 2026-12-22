@@ -108,7 +108,8 @@ public sealed class UiSchemaSectionGuardsTests
             [new KundaliEngineGap("varshaphal/annual/ascendant", "unvalidated-reference"),
              new KundaliEngineGap("varshaphal/annual/muntha", "unvalidated-reference"),
              new KundaliEngineGap("varshaphal/annual/year-lord", "unvalidated-reference"),
-             new KundaliEngineGap("varshaphal/annual/mars", "unvalidated-reference")]));
+             new KundaliEngineGap("varshaphal/annual/mars", "unvalidated-reference")],
+            AnnualAscendantSiderealLongitude: 358.2711));
 
         var section = await facade.GetVarshaphalAsync(user, profileId, 2026, Token);
         var json = JsonSerializer.Serialize(KundaliVarshaphalResponse.From(section), ApiJson);
@@ -146,5 +147,46 @@ public sealed class UiSchemaSectionGuardsTests
         var json = JsonSerializer.Serialize(KundaliReportResponse.From(fetched), ApiJson);
         UiContractConformanceTests.AssertUiSchemaAccepts(
             "kundali-reports.ts", "reportResponseSchema", json, "report");
+    }
+
+    /// <summary>
+    /// KUN-17: a READY report as the API publishes it - an API download link with its lease, and a section failure in
+    /// the server's <c>{ section, code, detail }</c> shape - through the real UI schema. Requires the UI contract that
+    /// binds that failure shape (myvedicstar-ui feat/kundali-reports-panel); this guard is why that PR merges first.
+    /// </summary>
+    [Fact]
+    public async Task A_ready_report_with_a_download_link_and_a_section_failure_serialises_to_the_UI_schema()
+    {
+        var reportId = Guid.NewGuid();
+        var requestedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+        reportStore.FindAsync(Arg.Any<Guid>(), profileId, reportId, Token).Returns(new KundaliReport(
+            reportId, profileId, "detailed", ["overview", "yogas"], KundaliReportStatus.Ready, 1, requestedAt,
+            requestedAt.AddSeconds(1), "kundali-reports/internal.pdf", null,
+            [new KundaliReportFailure("yogas", KundaliReportFailureCodes.SectionEmpty)]));
+
+        var fetched = await facade.GetReportAsync(user, profileId, reportId, Token);
+        var json = JsonSerializer.Serialize(KundaliReportResponse.From(fetched, ready =>
+            $"/api/v1/kundali/{ready.ProfileId}/reports/{ready.ReportId}/download?expires="
+            + ready.DownloadExpiresAtUtc!.Value.ToUnixTimeSeconds()), ApiJson);
+
+        Assert.DoesNotContain("internal.pdf", json, StringComparison.Ordinal);
+        UiContractConformanceTests.AssertUiSchemaAccepts(
+            "kundali-reports.ts", "reportResponseSchema", json, "report-ready-with-failure");
+    }
+
+    /// <summary>
+    /// KUN-14: the interpretations section with the narrator OFF (production today) through the UI schema the
+    /// Kundali page parses it with. Every domain must come back as a refusal with a reason, never as ready text.
+    /// </summary>
+    [Fact]
+    public async Task Interpretations_with_the_narrator_disabled_never_returns_ready_text()
+    {
+        var section = await facade.GetInterpretationsAsync(user, profileId, "career", Token);
+        Assert.DoesNotContain(section.Sections, entry => entry.Status == KundaliInterpretationStatuses.Ready);
+
+        var json = JsonSerializer.Serialize(KundaliInterpretationsResponse.From(section), ApiJson);
+        // The Kundali page parses this with kundali-interpretations.ts (added in ui#193).
+        UiContractConformanceTests.AssertUiSchemaAccepts(
+            "kundali-interpretations.ts", "kundaliInterpretationsSchema", json, "interpretations-disabled");
     }
 }

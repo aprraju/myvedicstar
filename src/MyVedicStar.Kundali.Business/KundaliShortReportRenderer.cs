@@ -46,7 +46,8 @@ public sealed class KundaliShortReportRenderer : IKundaliReportRenderer
 
     /// <inheritdoc />
     public async Task<KundaliReportRenderResult> RenderAsync(Guid accountId, Guid profileId,
-        KundaliReportRequest request, long sourceRevision, CancellationToken token)
+        KundaliReportRequest request, long sourceRevision, CancellationToken token,
+        KundaliReportRenderContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -58,7 +59,8 @@ public sealed class KundaliShortReportRenderer : IKundaliReportRenderer
 
         // The plan is computed and handed over as a value, so the section selection and the withheld statement are
         // asserted at the seam this class owns rather than inferred from a document nobody can read.
-        var plan = KundaliShortReportPlan.For(request, accountId, profileId, sourceRevision, _clock.GetUtcNow());
+        var plan = KundaliShortReportPlan.ForVariant(KundaliReportVariants.Short, request, accountId, profileId,
+            sourceRevision, _clock.GetUtcNow(), context);
 
         if (plan.Sections.Count == 0)
         {
@@ -107,6 +109,12 @@ public sealed record KundaliShortReportPlan(
     DateTimeOffset RequestedAtUtc)
 {
     /// <summary>
+    /// The report being produced and the content of its sections, or null when the caller supplied none (a direct
+    /// renderer call). With no context nothing is reported empty, because nothing was read.
+    /// </summary>
+    public KundaliReportRenderContext? Context { get; init; }
+
+    /// <summary>
     /// The short report over <paramref name="request"/>. Pure: no clock read, no store, no client.
     /// </summary>
     /// <remarks>
@@ -136,7 +144,8 @@ public sealed record KundaliShortReportPlan(
     /// </para>
     /// </remarks>
     public static KundaliShortReportPlan ForVariant(string variant, KundaliReportRequest request, Guid accountId,
-        Guid profileId, long sourceRevision, DateTimeOffset requestedAtUtc)
+        Guid profileId, long sourceRevision, DateTimeOffset requestedAtUtc,
+        KundaliReportRenderContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -164,7 +173,14 @@ public sealed record KundaliShortReportPlan(
             Variant: variant,
             Sections: rendered,
             WithheldSections: withheld,
-            EmptySections: [],
-            RequestedAtUtc: requestedAtUtc);
+            // A selected section the facade could not read, or that read as nothing, is named here so the report says
+            // so (section-empty) and the document prints an explicit "no content" sentence for it.
+            EmptySections: context is null
+                ? []
+                : rendered.Where(section => !context.HasContent(section)).ToArray(),
+            RequestedAtUtc: requestedAtUtc)
+        {
+            Context = context
+        };
     }
 }
