@@ -15,9 +15,10 @@ namespace MyVedicStar.Host.Tests.Integration;
 /// AstroSage and Horizons). This composes the provider exactly as the API host does under the production settings.</para>
 /// <para>Reference: JPL Horizons observer table, <c>CENTER='500@399'</c>, <c>QUANTITIES='31'</c> (apparent ecliptic of
 /// date), <c>TLIST='1973-02-06 17:00'</c> UT, COMMAND 10/301/199/299/499/599/699, fetched 2026-12-22. Horizons is
-/// referred to the true equinox; nutation in longitude at this instant is +17.8" (Meeus ch. 22), removed to give the expected mean-of-date
-/// values below. Tolerances are the analytical series' documented error (Jupiter/Saturn: 400"/600" Keplerian
-/// elements), each well under the 1358" frame defect.</para>
+/// referred to the true equinox; nutation in longitude at this instant is +17.8" (Meeus ch. 22), removed to give the
+/// expected mean-of-date values. Since astronomy 1.25.0 the planets come from an embedded DE440 subset and agree to
+/// under 0.2", so 0.1' (6") is the tolerance for the Sun and planets; the Moon's 1' covers the deliberate 28" Drik
+/// offset. Astronomy 1.24.0 failed this at Jupiter (-4.4') and Saturn (+8.1'), 1.23.0 at every planet (~22').</para>
 /// </remarks>
 public sealed class ProductionPlanetPositionsTests
 {
@@ -26,13 +27,13 @@ public sealed class ProductionPlanetPositionsTests
     public static TheoryData<Graha, double, double> Rows() => new()
     {
         // graha, Horizons apparent ecliptic-of-date longitude (deg), tolerance (arcmin)
-        { Graha.Sun, 317.7854730, 0.5 },
-        { Graha.Moon, 358.0386404, 2 },
-        { Graha.Mercury, 324.3944582, 3 },
-        { Graha.Venus, 302.4130328, 3 },
-        { Graha.Mars, 266.1482686, 3 },
-        { Graha.Jupiter, 296.3285991, 10 },
-        { Graha.Saturn, 73.6774876, 12 },
+        { Graha.Sun, 317.7854730, 0.1 },
+        { Graha.Moon, 358.0386404, 1 },
+        { Graha.Mercury, 324.3944582, 0.1 },
+        { Graha.Venus, 302.4130328, 0.1 },
+        { Graha.Mars, 266.1482686, 0.1 },
+        { Graha.Jupiter, 296.3285991, 0.1 },
+        { Graha.Saturn, 73.6774876, 0.1 },
     };
 
     [Theory]
