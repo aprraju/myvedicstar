@@ -813,13 +813,35 @@ public sealed record KundaliShadbalaPlanet(
     double? RatioToThreshold,
     IReadOnlyList<string> ComponentsWithheld,
     IReadOnlyList<string> ComponentsInTotal,
-    IReadOnlyList<string> ComponentsExcludedFromTotal);
+    IReadOnlyList<string> ComponentsExcludedFromTotal)
+{
+    /// <summary>Sub-parts per component name, in virupas (e.g. Sthana: Uchcha, Saptavargaja, Ojayugma, Kendradi,
+    /// Drekkana; Kala: Natonnata ... Yuddha). Disclosure of how each component was built; never summed as strength.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<KundaliShadbalaSubPart>> ComponentParts { get; init; } =
+        new Dictionary<string, IReadOnlyList<KundaliShadbalaSubPart>>(StringComparer.Ordinal);
+
+    /// <summary>Ishta Phala (virupas, 0-60). Null when Chesta Bala is withheld.</summary>
+    public double? IshtaPhala { get; init; }
+
+    /// <summary>Kashta Phala (virupas, 0-60). Null when Chesta Bala is withheld.</summary>
+    public double? KashtaPhala { get; init; }
+
+    /// <summary>Relative rank by ratio to required rupas, 1 = strongest. Null unless every total is complete.</summary>
+    public int? Rank { get; init; }
+}
+
+/// <summary>One named Shadbala sub-part in virupas.</summary>
+public sealed record KundaliShadbalaSubPart(string Name, double Virupas);
 
 /// <summary>One house's Bhava Bala, with its own component breakdown.</summary>
 public sealed record KundaliBhavaBalaHouse(
     int House,
     IReadOnlyDictionary<string, double> Components,
-    double Total);
+    double Total)
+{
+    /// <summary>1 = strongest house. Null unless all twelve are computed.</summary>
+    public int? Rank { get; init; }
+}
 
 /// <summary>One component's value, its basis, and its machine-readable state, so a number is never bare and a
 /// placeholder is never mistaken for a measurement.</summary>

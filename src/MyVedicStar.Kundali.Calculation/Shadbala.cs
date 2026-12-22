@@ -187,9 +187,17 @@ public static class Shadbala
     /// <summary>One component's contribution, in rupas, with its own provenance and machine-readable state.</summary>
     public sealed record ComponentScore(string Component, double Rupas, string Basis, string State)
     {
+        /// <summary>The named sub-parts the component was summed from, in virupas, in the classical order (e.g.
+        /// Sthana: Uchcha, Saptavargaja, Ojayugma, Kendradi, Drekkana). Disclosure only: <see cref="Rupas"/> is the
+        /// component's value. Drik lists one entry per aspecting planet (signed).</summary>
+        public IReadOnlyList<SubPart> Parts { get; init; } = [];
+
         /// <summary>True only for a genuinely measured component. Placeholders and withheld entries are not strength.</summary>
         public bool CountsTowardTotal => string.Equals(State, ComponentStates.Computed, StringComparison.Ordinal);
     }
+
+    /// <summary>One named sub-part of a component, in virupas.</summary>
+    public sealed record SubPart(string Name, double Virupas);
 
     /// <summary>The strength of one planet, partial by construction until every component exists.</summary>
     public sealed record PlanetStrength(
@@ -208,6 +216,23 @@ public static class Shadbala
         /// <see cref="RatioToThreshold"/> as comparable to the classical table.
         /// </summary>
         public bool IsComplete => ComponentsWithheld.Count == 0;
+
+        /// <summary>
+        /// Ishta Phala in virupas (0-60): the square root of Uchcha Bala times Chesta Bala (BPHS ch. 28 "Ishta and
+        /// Kashta", Santhanam; B.V. Raman, "Graha and Bhava Balas"). Null when Chesta Bala is withheld for this chart.
+        /// </summary>
+        public double? IshtaPhala { get; init; }
+
+        /// <summary>Kashta Phala in virupas (0-60): the square root of (60 - Uchcha) times (60 - Chesta). Null when
+        /// Chesta Bala is withheld.</summary>
+        public double? KashtaPhala { get; init; }
+
+        /// <summary>
+        /// Relative rank, 1 = strongest, by <see cref="RatioToThreshold"/> (total over required rupas - the comparison
+        /// Raman tabulates as relative strength, so a planet with a high requirement is not flattered by a high total).
+        /// Null unless every planet's total is complete: ranking partial totals would order unknown quantities.
+        /// </summary>
+        public int? Rank { get; init; }
 
         /// <summary>
         /// Components occupying a slot in the breakdown without being a measurement (e.g. Dig). Empty on a planet whose
@@ -365,14 +390,29 @@ public static class Shadbala
         if (warring.Count > 0 && day is not null)
             gaps.Add(new Gap(SubParts.Yuddha, KundaliCalculationReasons.RequiresPlanetaryLatitude));
 
-        var planets = ScoredPlanets
+        var planets = Ranked(ScoredPlanets
             .Select(planet => Score(planet, longitudes, chart.AscendantLongitude, madhyas, moment, day,
                 warring.Contains(planet)))
-            .ToArray();
+            .ToArray());
 
         return new Result(RulesVersion, "rupas", planets,
             planets.SelectMany(planet => planet.ComponentsWithheld).Distinct(StringComparer.Ordinal).ToArray(),
             planets.All(planet => planet.IsComplete), gaps);
+    }
+
+    /// <summary>Assigns <see cref="PlanetStrength.Rank"/> by ratio when every total is complete; equal ratios share a
+    /// rank (competition ranking).</summary>
+    private static PlanetStrength[] Ranked(PlanetStrength[] planets)
+    {
+        if (!planets.All(planet => planet.IsComplete && planet.RatioToThreshold is not null))
+            return planets;
+
+        return planets
+            .Select(planet => planet with
+            {
+                Rank = 1 + planets.Count(other => other.RatioToThreshold > planet.RatioToThreshold)
+            })
+            .ToArray();
     }
 
     /// <summary>Scores one planet from whatever inputs are present.</summary>
@@ -399,16 +439,20 @@ public static class Shadbala
 
         if (moment is not null && day is not null)
         {
-            components.Add(Computed("Kala", ShadbalaKala.Parts(planet, longitudes, moment, day)));
+            var kala = ShadbalaKala.Parts(planet, longitudes, moment, day);
             if (atWar)
                 withheld.Add(SubParts.Yuddha);
+            else if (StarPlanets.Contains(planet))
+                kala = [.. kala, new ShadbalaPart(SubParts.Yuddha, 0.0)]; // no war: Yuddha Bala is nil (BPHS 27.20)
+            components.Add(Computed("Kala", kala));
         }
         else
         {
             withheld.Add("Kala");
         }
 
-        if (Chesta(planet, longitudes, moment) is { } chesta)
+        var chesta = Chesta(planet, longitudes, moment);
+        if (chesta is not null)
             components.Add(Computed("Chesta", chesta));
         else
             withheld.Add("Chesta");
@@ -421,6 +465,8 @@ public static class Shadbala
         var total = components.Where(component => component.CountsTowardTotal).Sum(component => component.Rupas);
         var required = RequiredRupas[planet];
 
+        var uchcha = sthana.First(part => part.Name == "Uchcha").Virupas;
+        var chestaVirupas = chesta?.Sum(part => part.Virupas);
         return new PlanetStrength(
             planet,
             components,
@@ -432,7 +478,11 @@ public static class Shadbala
             components.Where(component => component.CountsTowardTotal).Select(component => component.Component)
                 .ToArray(),
             components.Where(component => !component.CountsTowardTotal).Select(component => component.Component)
-                .ToArray());
+                .ToArray())
+        {
+            IshtaPhala = chestaVirupas is { } c ? IshtaKashta.Ishta(uchcha, c) : null,
+            KashtaPhala = chestaVirupas is { } k ? IshtaKashta.Kashta(uchcha, k) : null,
+        };
     }
 
     /// <summary>
@@ -500,5 +550,29 @@ public static class Shadbala
     private static ComponentScore Computed(string component, IReadOnlyList<ShadbalaPart> parts) =>
         new(component, parts.Sum(part => part.Virupas) / VirupasPerRupa,
             parts.Count == 0 ? "no contributions (virupas 0)" : $"virupas: {ShadbalaFormat.Of(parts)}",
-            ComponentStates.Computed);
+            ComponentStates.Computed)
+        {
+            Parts = parts.Select(part => new SubPart(part.Name, part.Virupas)).ToArray()
+        };
+}
+
+/// <summary>
+/// Ishta and Kashta Phala (BPHS ch. 28, Santhanam; B.V. Raman, "Graha and Bhava Balas"): the auspicious and
+/// inauspicious potential of a planet, from its Uchcha and Chesta Bala in virupas.
+/// </summary>
+/// <remarks>
+/// Ishta = sqrt(Uchcha x Chesta); Kashta = sqrt((60 - Uchcha) x (60 - Chesta)). Each input is clamped to 0-60 (the
+/// range both Balas are defined over) so a rounding excursion cannot take a square root of a negative number. For the
+/// luminaries the Chesta used is the one this engine reports under BPHS 27.18 (the Sun's Ayana Bala, the Moon's Paksha
+/// Bala), which is Raman's convention.
+/// </remarks>
+public static class IshtaKashta
+{
+    public static double Ishta(double uchchaVirupas, double chestaVirupas) =>
+        Math.Sqrt(Clamp(uchchaVirupas) * Clamp(chestaVirupas));
+
+    public static double Kashta(double uchchaVirupas, double chestaVirupas) =>
+        Math.Sqrt((60.0 - Clamp(uchchaVirupas)) * (60.0 - Clamp(chestaVirupas)));
+
+    private static double Clamp(double virupas) => Math.Clamp(virupas, 0.0, 60.0);
 }

@@ -23,11 +23,23 @@ internal static class KundaliBalaSectionMapper
                 planet.RatioToThreshold,
                 planet.ComponentsWithheld,
                 planet.ComponentsInTotal,
-                planet.ComponentsExcludedFromTotal))
+                planet.ComponentsExcludedFromTotal)
+            {
+                ComponentParts = planet.Components.ToDictionary(component => component.Component,
+                    component => (IReadOnlyList<KundaliShadbalaSubPart>)component.Parts
+                        .Select(part => new KundaliShadbalaSubPart(part.Name, part.Virupas)).ToArray(),
+                    StringComparer.Ordinal),
+                IshtaPhala = planet.IshtaPhala,
+                KashtaPhala = planet.KashtaPhala,
+                Rank = planet.Rank,
+            })
             .ToArray();
 
         var houses = computed.Houses
-            .Select(house => new KundaliBhavaBalaHouse(house.House, house.Components, house.TotalRupas))
+            .Select(house => new KundaliBhavaBalaHouse(house.House, house.Components, house.TotalRupas)
+            {
+                Rank = house.Rank
+            })
             .ToArray();
 
         // Every withheld component, sub-part or house is named once at section level, so a consumer reading only the

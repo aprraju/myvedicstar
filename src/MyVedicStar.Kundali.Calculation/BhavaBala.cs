@@ -30,7 +30,11 @@ public static class BhavaBala
     public static readonly IReadOnlyList<string> Components = ["Adhipati", "Dig", "Drishti"];
 
     /// <summary>One house's strength. Component values and the total are in rupas.</summary>
-    public sealed record House(int Number, int Sign, IReadOnlyDictionary<string, double> Components, double TotalRupas);
+    public sealed record House(int Number, int Sign, IReadOnlyDictionary<string, double> Components, double TotalRupas)
+    {
+        /// <summary>1 = strongest house by total. Null unless all twelve houses are computed.</summary>
+        public int? Rank { get; init; }
+    }
 
     /// <summary>The Bhava Bala section: computed houses and the reason for each one that is not.</summary>
     public sealed record Result(IReadOnlyList<House> Houses, IReadOnlyList<Shadbala.Gap> Gaps);
@@ -77,6 +81,16 @@ public static class BhavaBala
                 ["Drishti"] = drishti / Shadbala.VirupasPerRupa,
             };
             houses.Add(new House(index + 1, sign, components, (adhipati + dig + drishti) / Shadbala.VirupasPerRupa));
+        }
+
+        if (houses.Count == 12)
+        {
+            houses = houses
+                .Select(house => house with
+                {
+                    Rank = 1 + houses.Count(other => other.TotalRupas > house.TotalRupas)
+                })
+                .ToList();
         }
 
         return new Result(houses, gaps);

@@ -870,7 +870,34 @@ public sealed record KundaliShadbalaPlanetResponse(
         value.RatioToThreshold,
         WireNames(value.ComponentsWithheld),
         WireNames(value.ComponentsInTotal),
-        WireNames(value.ComponentsExcludedFromTotal));
+        WireNames(value.ComponentsExcludedFromTotal))
+    {
+        ComponentParts = value.ComponentParts.ToDictionary(pair => WireName(pair.Key),
+            pair => (IReadOnlyList<KundaliShadbalaSubPartResponse>)pair.Value
+                .Select(part => new KundaliShadbalaSubPartResponse(WireName(part.Name), part.Virupas)).ToArray(),
+            StringComparer.Ordinal),
+        IshtaPhala = value.IshtaPhala,
+        KashtaPhala = value.KashtaPhala,
+        Rank = value.Rank,
+    };
+
+    /// <summary>Sub-parts per component (wire names, lower case), in virupas: how each component was built. Never
+    /// summed as strength. Kala includes <c>yuddha</c> (0 when the planet is not at war); Drik lists each aspecting
+    /// planet with a signed value.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<KundaliShadbalaSubPartResponse>> ComponentParts { get; init; } =
+        new Dictionary<string, IReadOnlyList<KundaliShadbalaSubPartResponse>>(StringComparer.Ordinal);
+
+    /// <summary>Ishta Phala, virupas 0-60 (BPHS ch. 28: sqrt(Uchcha x Chesta)). Absent when Chesta is withheld.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? IshtaPhala { get; init; }
+
+    /// <summary>Kashta Phala, virupas 0-60 (sqrt((60 - Uchcha) x (60 - Chesta))). Absent when Chesta is withheld.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? KashtaPhala { get; init; }
+
+    /// <summary>Relative rank by ratio to required rupas, 1 = strongest. Absent unless every total is complete.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? Rank { get; init; }
 
     /// <summary>The wire spelling of a component name.</summary>
     internal static string WireName(string component) => component.ToLowerInvariant();
@@ -891,8 +918,18 @@ public sealed record KundaliBhavaBalaHouseResponse(
         MyVedicStar.Kundali.Shared.KundaliBhavaBalaHouse value) => new(
         value.House,
         KundaliShadbalaPlanetResponse.WireKeys(value.Components),
-        value.Total);
+        value.Total)
+    {
+        Rank = value.Rank
+    };
+
+    /// <summary>1 = strongest house by total. Absent unless all twelve houses are computed.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? Rank { get; init; }
 }
+
+/// <summary>One Shadbala sub-part: wire name (lower case) and value in virupas.</summary>
+public sealed record KundaliShadbalaSubPartResponse(string Name, double Virupas);
 
 /// <summary>
 /// KUN-13 transit response. Every number is accompanied by the instant it describes, the instant it was computed and
