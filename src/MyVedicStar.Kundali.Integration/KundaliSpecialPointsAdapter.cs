@@ -11,19 +11,20 @@ namespace MyVedicStar.Kundali.Integration;
 internal sealed class KundaliSpecialPointsAdapter(IAyanamsa ayanamsa, ISunEventCalculator sunEvents)
     : IKundaliSpecialPointsRules
 {
-    private SpecialPointsSectionBuilder Builder => new(ayanamsa, sunEvents, KundaliAscendantGate.Value);
+    private SpecialPointsSectionBuilder Builder(string? setting = null) =>
+        new(KundaliAyanamsas.Resolve(ayanamsa, setting), sunEvents, KundaliAscendantGate.Value);
 
     public IReadOnlyList<string> KarakaSchemes => SpecialPointsSectionBuilder.KarakaSchemes;
 
     public KundaliJaiminiSection Jaimini(IReadOnlyList<KundaliEngineGrahaPosition> grahas, double ascendant,
         string karakaScheme) =>
-        Builder.Jaimini(Longitudes(grahas), ascendant, karakaScheme);
+        Builder().Jaimini(Longitudes(grahas), ascendant, karakaScheme);
 
     public KundaliUpagrahasSection Upagrahas(KundaliEngineInput birth,
         IReadOnlyList<KundaliEngineGrahaPosition> grahas, double? ascendant)
     {
         ArgumentNullException.ThrowIfNull(birth);
-        return Builder.Upagrahas(new KundaliCalculationRequest(birth.BirthDate, birth.BirthTimeMode, birth.BirthTime,
+        return Builder(birth.Ayanamsa).Upagrahas(new KundaliCalculationRequest(birth.BirthDate, birth.BirthTimeMode, birth.BirthTime,
             birth.Latitude, birth.Longitude, birth.TimezoneId, birth.Ayanamsa), Longitudes(grahas), ascendant);
     }
 
