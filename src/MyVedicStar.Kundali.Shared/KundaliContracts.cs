@@ -516,6 +516,10 @@ public static class KundaliUnsupportedReasons
     /// the classical rule, but its cut is narrower than the position accuracy budget, so it is never presented as a
     /// definitive chart.</summary>
     public const string ProvisionalDivisional = "provisional-divisional";
+
+    /// <summary>The cited rule set has no rule for this item (e.g. BPHS 26 gives Rahu and Ketu no sphuta drishti), so
+    /// no value is published rather than a zero.</summary>
+    public const string RuleNotImplemented = "rule-not-implemented";
 }
 
 /// <summary>One field that could not be computed, with a reason code. The path is the response property name so a
@@ -688,6 +692,26 @@ public sealed record KundaliPlanetAspect(string To, string Type);
 /// </summary>
 /// <param name="Divisional">The division actually used, echoed so a caller never infers it from the request.</param>
 /// <param name="Precision">Whether the chart's placements are validated; a chart is never published without saying so.</param>
+/// <summary>Bhava Chalit section. <c>Bhavas</c> is empty and <c>Unsupported</c> names the cause when the ascendant is
+/// withheld; <c>Aspects</c> is null when a planet the drishti rule needs is withheld.</summary>
+public sealed record KundaliBhavasSection(
+    string HouseSystem,
+    string RulesVersion,
+    IReadOnlyList<KundaliBhava> Bhavas,
+    KundaliBhavaAspects? Aspects,
+    IReadOnlyList<KundaliUnsupportedField> Unsupported);
+
+/// <summary>One bhava: start (sandhi), madhya and end longitudes and their signs, and the grahas inside it.</summary>
+public sealed record KundaliBhava(int Number, double StartLongitude, string StartSign, double MidLongitude,
+    string MidSign, double EndLongitude, string EndSign, IReadOnlyList<string> Planets);
+
+/// <summary>Drishti on bhava madhya. <c>Unsupported</c> lists grahas with no rule or no position.</summary>
+public sealed record KundaliBhavaAspects(string RulesVersion, IReadOnlyList<KundaliBhavaAspectRow> Rows,
+    IReadOnlyList<KundaliUnsupportedField> Unsupported);
+
+/// <summary>One planet's drishti in virupas on madhyas 1-12, with its nature in this chart.</summary>
+public sealed record KundaliBhavaAspectRow(string Planet, string Nature, IReadOnlyList<double> Virupas);
+
 /// <summary>Shodashvarga: every varga, in BPHS ch. 6 order, each a complete chart section.</summary>
 public sealed record KundaliVargasSection(IReadOnlyList<KundaliChartsSection> Vargas);
 
