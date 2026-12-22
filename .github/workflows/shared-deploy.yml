@@ -65,6 +65,8 @@ jobs:
           ./tests/deployment/MigratorStartupPreflight.Tests.ps1
           # Api#214: the migrator must name WHICH step failed, and must never print a secret doing it.
           ./tests/deployment/MigratorStepProgress.Tests.ps1
+          # Every module with EF migrations must be in the migrator list (Kundali was missing: 42P01 in production).
+          ./tests/deployment/MigratorDomainCoverage.Tests.ps1
       - name: Build Star deployment solution
         run: dotnet build MyVedicStar.Deployment.slnx --configuration Release
       - name: Verify Star publish
