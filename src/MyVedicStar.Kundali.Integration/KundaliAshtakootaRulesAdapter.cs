@@ -13,12 +13,12 @@ internal sealed class KundaliAshtakootaRulesAdapter : IKundaliAshtakootaRules
 {
     public string RulesVersion => Ashtakoota.RulesVersion;
 
-    public AshtakootaAssessment Assess(AshtakootaSide sideA, AshtakootaSide sideB)
+    public AshtakootaAssessment Assess(AshtakootaSide sideA, AshtakootaSide sideB, string? bride)
     {
         ArgumentNullException.ThrowIfNull(sideA);
         ArgumentNullException.ThrowIfNull(sideB);
 
-        var result = Ashtakoota.Assess(ToCalculation(sideA), ToCalculation(sideB));
+        var result = Ashtakoota.Assess(ToCalculation(sideA), ToCalculation(sideB), bride);
 
         var categories = result.Categories
             .Select(category => new AshtakootaCategoryResult(category.Code, category.Maximum, category.Score,

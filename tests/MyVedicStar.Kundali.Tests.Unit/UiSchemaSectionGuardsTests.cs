@@ -126,7 +126,7 @@ public sealed class UiSchemaSectionGuardsTests
         profiles.GetSnapshotAsync(user, profileB, Token).Returns(
             new KundaliInputSnapshot(new DateOnly(1990, 4, 12), BirthTimeMode.Known, new TimeOnly(6, 15, 0),
                 new TimeOnly(6, 15, 0), new TimeOnly(6, 15, 0), 13.0827m, 80.2707m, "Asia/Kolkata", 1));
-        var comparison = await facade.CompareAsync(user, profileId, profileB, Token);
+        var comparison = await facade.CompareAsync(user, profileId, profileB, null, Token);
         var json = JsonSerializer.Serialize(KundaliAshtakootaComparisonResponse.From(comparison), ApiJson);
         UiContractConformanceTests.AssertUiSchemaAccepts(
             "kundali-comparison.ts", "kundaliAshtakootaComparisonSchema", json, "comparison");

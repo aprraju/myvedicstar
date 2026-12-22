@@ -85,10 +85,12 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
     /// this endpoint cannot be used to probe for another account's profiles.</para>
     /// </remarks>
     [HttpGet("comparisons/{profileA:guid}/{profileB:guid}"), ProducesResponseType<KundaliAshtakootaComparisonResponse>(200)]
+    /// <param name="bride">Which of the two profiles is the bride; Varna and Vashya are scored bride-to-groom and are
+    /// reported unscored without it. A value naming neither profile is a 400.</param>
     public async Task<ActionResult<KundaliAshtakootaComparisonResponse>> Compare(Guid profileA, Guid profileB,
-        CancellationToken token) =>
+        [FromQuery] Guid? bride, CancellationToken token) =>
         Ok(KundaliAshtakootaComparisonResponse.From(
-            await facade.CompareAsync(User, profileA, profileB, token)));
+            await facade.CompareAsync(User, profileA, profileB, bride, token)));
 
     /// <summary>KUN-07 divisional chart. Only the divisions whose mapping rule is implemented are served; an unknown
     /// one is a 400 rather than a nearest-approximation. Placements cover the bodies the engine can produce - sun and

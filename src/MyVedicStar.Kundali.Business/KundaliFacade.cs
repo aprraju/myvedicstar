@@ -961,12 +961,14 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
     /// stronger guarantee than an unwritten convention.</para>
     /// </remarks>
     public async Task<KundaliAshtakootaComparison> CompareAsync(ClaimsPrincipal user, Guid profileIdA,
-        Guid profileIdB, CancellationToken token)
+        Guid profileIdB, Guid? bride, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(user);
 
         if (profileIdA == profileIdB)
             throw new ValidationException(KundaliComparisonErrorCodes.SameProfile);
+        if (bride is { } named && named != profileIdA && named != profileIdB)
+            throw new ValidationException(KundaliComparisonErrorCodes.BrideNotInPair);
 
         var accountId = await profiles.GetRegisteredAccountIdAsync(user, token);
 
@@ -982,14 +984,20 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
 
         var pairKey = PairKey(firstId, secondId);
 
+        // Roles are part of the result, so they are part of the stored identity: the bride side ("A" is the lower id)
+        // is appended to the rules version the row is keyed by. The pair key itself stays order-independent.
+        var brideSide = bride is not { } b ? null : b == firstId ? "A" : "B";
+        var roles = bride is { } r ? new KundaliComparisonRoles(r, r == firstId ? secondId : firstId) : null;
+        var storedVersion = $"{AshtakootaRulesVersion}/bride-{brideSide ?? "none"}";
+
         var cached = await repository.GetComparisonAsync(accountId, pairKey, first.ProfileRevision,
-            second.ProfileRevision, AshtakootaRulesVersion, token);
+            second.ProfileRevision, storedVersion, token);
         if (cached is not null)
             return Deserialize(cached.PayloadJson);
 
         var sideA = MoonSideOf(first, metadata.Ayanamsa);
         var sideB = MoonSideOf(second, metadata.Ayanamsa);
-        var assessment = ashtakootaRules.Assess(sideA, sideB);
+        var assessment = ashtakootaRules.Assess(sideA, sideB, brideSide);
 
         var categories = assessment.Categories
             .Select(category => new KundaliAshtakootaCategory(category.Code, DisplayName(category.Code),
@@ -1011,10 +1019,11 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
             AshtakootaShape.MaximumTotal,
             assessment.Certainty,
             ManglikFor(first, second, metadata.Ayanamsa),
-            AshtakootaRulesVersion);
+            AshtakootaRulesVersion,
+            roles);
 
         await repository.StoreComparisonAsync(accountId, new KundaliStoredComparison(pairKey, firstId, secondId,
-            first.ProfileRevision, second.ProfileRevision, AshtakootaRulesVersion, Serialize(comparison)), token);
+            first.ProfileRevision, second.ProfileRevision, storedVersion, Serialize(comparison)), token);
 
         return comparison;
     }

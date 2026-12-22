@@ -905,12 +905,13 @@ public sealed record KundaliAshtakootaComparisonResponse(
     KundaliComparisonSideResponse ProfileA,
     KundaliComparisonSideResponse ProfileB,
     IReadOnlyList<KundaliAshtakootaCategoryResponse> Categories,
-    int Total,
+    double Total,
     int ScoredMaximum,
     int Maximum,
     string Certainty,
     KundaliManglikComparisonResponse Manglik,
-    string RulesVersion)
+    string RulesVersion,
+    KundaliComparisonRolesResponse? Roles)
 {
     public static KundaliAshtakootaComparisonResponse From(
         MyVedicStar.Kundali.Shared.KundaliAshtakootaComparison value) => new(
@@ -923,8 +924,12 @@ public sealed record KundaliAshtakootaComparisonResponse(
         value.Maximum,
         value.Certainty,
         KundaliManglikComparisonResponse.From(value.Manglik),
-        value.RulesVersion);
+        value.RulesVersion,
+        value.Roles is { } roles ? new KundaliComparisonRolesResponse(roles.Bride, roles.Groom) : null);
 }
+
+/// <summary>The roles the directional kootas were scored with.</summary>
+public sealed record KundaliComparisonRolesResponse(Guid Bride, Guid Groom);
 
 public sealed record KundaliComparisonSideResponse(Guid ProfileId, long Revision)
 {
@@ -937,7 +942,7 @@ public sealed record KundaliAshtakootaCategoryResponse(
     string Code,
     string Name,
     int Maximum,
-    int? Score,
+    double? Score,
     string? Reason,
     string? Side,
     string Note)

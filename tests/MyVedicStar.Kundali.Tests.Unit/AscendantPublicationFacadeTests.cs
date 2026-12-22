@@ -181,7 +181,7 @@ public sealed class AscendantPublicationFacadeTests : IDisposable
     [Fact]
     public async Task The_comparison_reports_each_sides_manglik_verdict_from_the_same_rule()
     {
-        var comparison = await facade.CompareAsync(user, profileId, otherProfileId, Token);
+        var comparison = await facade.CompareAsync(user, profileId, otherProfileId, null, Token);
 
         Assert.Equal(Yogas.Statuses.NotSatisfied, comparison.Manglik.StatusA);
         Assert.Equal(Yogas.Statuses.NotSatisfied, comparison.Manglik.StatusB);
@@ -309,7 +309,7 @@ public sealed class AscendantPublicationFacadeTests : IDisposable
     {
         public string RulesVersion => Ashtakoota.RulesVersion;
 
-        public AshtakootaAssessment Assess(AshtakootaSide sideA, AshtakootaSide sideB)
+        public AshtakootaAssessment Assess(AshtakootaSide sideA, AshtakootaSide sideB, string? bride)
         {
             var result = Ashtakoota.Assess(ToCalculation(sideA), ToCalculation(sideB));
             return new AshtakootaAssessment(result.RulesVersion,
