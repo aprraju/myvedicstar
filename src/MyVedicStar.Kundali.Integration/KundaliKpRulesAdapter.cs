@@ -12,12 +12,7 @@ namespace MyVedicStar.Kundali.Integration;
 internal sealed class KundaliKpRulesAdapter(IEphemeris ephemeris, IAyanamsa ayanamsa, ISunEventCalculator sunEvents)
     : IKundaliKpRules
 {
-    /// <summary>The same reference set the natal ascendant is gated on, so KP never publishes a rising degree the
-    /// engine itself would withhold.</summary>
-    private static readonly Lazy<AscendantValidation> Gate =
-        new(() => AscendantCalculator.Validate(AscendantReferenceSet.Load()));
-
-    private KpEngine Engine => new(ephemeris, ayanamsa, sunEvents, Gate.Value);
+    private KpEngine Engine => new(ephemeris, ayanamsa, sunEvents, KundaliAscendantGate.Value);
 
     public KundaliKpSection Cast(KundaliEngineInput birth, IReadOnlyList<KundaliEngineGrahaPosition> lahiriGrahas)
     {

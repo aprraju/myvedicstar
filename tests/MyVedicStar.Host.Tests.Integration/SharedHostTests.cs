@@ -113,6 +113,8 @@ public sealed partial class SharedHostTests
             "GET api/v1/kundali/comparisons/{profileA:guid}/{profileB:guid}",
             "GET api/v1/kundali/{profileId:guid}/sections/kp",
             "GET api/v1/kundali/kp/ruling-planets",
+            "GET api/v1/kundali/{profileId:guid}/sections/jaimini",
+            "GET api/v1/kundali/{profileId:guid}/sections/upagrahas",
         ];
         var actual = endpoints.SelectMany(endpoint => endpoint.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods
             .Select(method => $"{method} {endpoint.RoutePattern.RawText}"));
