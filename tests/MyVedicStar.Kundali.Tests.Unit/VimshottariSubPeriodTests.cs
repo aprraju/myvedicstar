@@ -66,17 +66,19 @@ public sealed class VimshottariSubPeriodTests
     }
 
     [Fact]
-    public void The_path_has_three_levels_and_each_nests_inside_its_parent()
+    public void The_path_has_four_levels_and_each_nests_inside_its_parent()
     {
         var mahadashas = VimshottariDasha.BuildMahadashas(87.3, Instant.FromUtc(1990, 4, 12, 6, 45));
         var probe = mahadashas[1].StartUtc.Plus(Duration.FromDays(365));
 
         var path = VimshottariSubPeriods.PathAt(mahadashas, probe);
 
-        Assert.Equal(3, path.Count);
+        Assert.Equal(4, path.Count);
         // Outermost first, and each level lies within the one before it.
         Assert.True(path[1].StartUtc >= path[0].StartUtc && path[1].EndUtc <= path[0].EndUtc);
         Assert.True(path[2].StartUtc >= path[1].StartUtc && path[2].EndUtc <= path[1].EndUtc);
+        Assert.True(path[3].StartUtc >= path[2].StartUtc && path[3].EndUtc <= path[2].EndUtc);
+        Assert.True(probe >= path[3].StartUtc && probe < path[3].EndUtc);
         Assert.Equal(mahadashas[1].Lord, path[0].Lord);
     }
 

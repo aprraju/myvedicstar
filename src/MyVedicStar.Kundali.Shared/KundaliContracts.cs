@@ -624,6 +624,22 @@ public sealed record KundaliAscendant(string Sign, decimal DegreeWithinSign, str
 public sealed record KundaliDasha(string Lord, string Level, DateTimeOffset StartUtc, DateTimeOffset EndUtc);
 
 /// <summary>
+/// One step of a dasha drill-down: the periods selected by <paramref name="Path"/> (outermost first) and the children
+/// of the last of them.
+/// </summary>
+/// <param name="Path">The zero-based indices requested, echoed.</param>
+/// <param name="Chain">The periods the path selects, one per index.</param>
+/// <param name="Periods">The sub-periods of the last period in the chain (or the top level for an empty path).
+/// Empty when the system is withheld for this chart; <paramref name="Unsupported"/> says why.</param>
+public sealed record KundaliDashaPeriods(
+    string System,
+    string DisplayTimezone,
+    IReadOnlyList<int> Path,
+    IReadOnlyList<KundaliDasha> Chain,
+    IReadOnlyList<KundaliDasha> Periods,
+    IReadOnlyList<KundaliUnsupportedField> Unsupported);
+
+/// <summary>
 /// KUN-11 ashtakavarga section. <c>RulesVersion</c> identifies the exact contribution tables used, so a later table
 /// change is visible rather than silent. <c>Sarva</c> is derived from <c>Bhinna</c>, so the two always reconcile.
 /// </summary>

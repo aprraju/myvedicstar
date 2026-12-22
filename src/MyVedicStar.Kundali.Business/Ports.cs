@@ -276,7 +276,17 @@ public sealed record KundaliEngineInput(
 /// Dasha section input. Carries an explicit query instant when one was supplied, plus the profile timezone so the
 /// response can state which zone the display times belong to.
 /// </summary>
-public sealed record KundaliDashaQuery(KundaliEngineInput Input, DateTimeOffset? At);
+/// <param name="ExpandSystem">With <paramref name="ExpandPath"/>: the system whose sub-periods to list.</param>
+/// <param name="ExpandPath">Zero-based indices, one per level, of the period whose children to list (empty = the
+/// top-level periods). Null when no drill-down is wanted.</param>
+public sealed record KundaliDashaQuery(KundaliEngineInput Input, DateTimeOffset? At, string? ExpandSystem = null,
+    IReadOnlyList<int>? ExpandPath = null);
+
+/// <summary>The drill-down answer: the chain of periods selected by the path and the children of the last one.
+/// <paramref name="Found"/> is false when the path does not name a period (an index out of range, or deeper than the
+/// system's levels).</summary>
+public sealed record KundaliEngineDashaChildren(bool Found, IReadOnlyList<KundaliEngineDashaLevel> Chain,
+    IReadOnlyList<KundaliEngineDashaLevel> Children);
 
 /// <summary>
 /// Dasha section output: the mahadasha chain, the three-level path at the query instant, and the sidereal moon
@@ -291,7 +301,9 @@ public sealed record KundaliEngineDashaTimeline(
     IReadOnlyList<KundaliEngineCharaPeriod>? CharaSignPeriods,
     IReadOnlyList<KundaliEngineGap> Gaps,
     IReadOnlyList<KundaliEngineGrahaPosition>? GrahaPositions = null,
-    IReadOnlyList<KundaliEngineDashaLevel>? CharaPeriodPath = null);
+    IReadOnlyList<KundaliEngineDashaLevel>? CharaPeriodPath = null,
+    IReadOnlyList<KundaliEngineDashaLevel>? YoginiPeriodPath = null,
+    KundaliEngineDashaChildren? Children = null);
 
 /// <summary>One graha's placement as the engine produced it. <c>Sign</c> is null when no longitude is available.</summary>
 /// <param name="Retrograde">True when the graha's longitude is decreasing at the instant, as the graha provider derived
