@@ -37,6 +37,14 @@ public static class PlanetaryDignity
         ["Ketu"] = (8, 20.0)      // Sagittarius 20
     };
 
+    /// <summary>
+    /// The sidereal longitude of a planet's deep-exaltation point (e.g. Sun 10°, Saturn 200°), or null for a body with
+    /// no exaltation entry. Read from the same table <see cref="Of"/> uses, so a strength rule built on it cannot
+    /// disagree with the dignity rule.
+    /// </summary>
+    public static double? DeepExaltationLongitude(string planet) =>
+        Exaltation.TryGetValue(planet, out var exalted) ? (exalted.Sign * DegreesPerSign) + exalted.Degree : null;
+
     /// <summary>Own signs. A planet in one of these is in its own sign regardless of degree.</summary>
     private static readonly Dictionary<string, int[]> OwnSigns = new(StringComparer.Ordinal)
     {

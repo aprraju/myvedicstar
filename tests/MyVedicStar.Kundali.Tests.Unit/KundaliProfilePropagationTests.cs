@@ -291,6 +291,7 @@ internal sealed class NoYogaRulesPropagation : IKundaliYogaRules
 
     public IReadOnlyList<string> Catalogue => [];
 
-    public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha) =>
+    public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha,
+        IReadOnlyDictionary<string, double> longitudeByGraha) =>
         new("none", [], []);
 }

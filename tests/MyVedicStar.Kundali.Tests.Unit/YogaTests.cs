@@ -15,6 +15,10 @@ public sealed class YogaTests
             ["Rahu"] = rahu, ["Ketu"] = ketu
         };
 
+    /// <summary>Longitudes at the middle of each sign in <paramref name="chart"/>, for the rules decided by degree.</summary>
+    private static Dictionary<string, double> MidSign(Dictionary<string, int> chart) =>
+        chart.ToDictionary(pair => pair.Key, pair => (pair.Value * 30.0) + 15.0, StringComparer.Ordinal);
+
     private static Yogas.Assessment Get(Yogas.Result result, string code) =>
         result.Assessments.Concat(result.Indeterminate).Single(a => a.Code == code);
 
@@ -161,8 +165,8 @@ public sealed class YogaTests
     public void Kaal_Sarp_holds_when_all_grahas_lie_on_one_side_of_the_nodal_axis()
     {
         // Rahu 0, Ketu 6. Grahas in 0..5 are one side.
-        var result = Yogas.Evaluate(Chart(sun: 1, moon: 2, mars: 0, mercury: 3, jupiter: 4, venus: 5, saturn: 9,
-            rahu: 0, ketu: 6));
+        var chart = Chart(sun: 1, moon: 2, mars: 0, mercury: 3, jupiter: 4, venus: 5, saturn: 9, rahu: 0, ketu: 6);
+        var result = Yogas.Evaluate(chart, MidSign(chart));
         var assessment = Get(result, "kaal-sarp");
 
         Assert.Equal(Yogas.Statuses.NotSatisfied, assessment.Status);
@@ -175,7 +179,7 @@ public sealed class YogaTests
         var chart = Chart(1, 2, 0, 3, 4, 5, 9);
         chart.Remove("Rahu");
 
-        Assert.Equal(Yogas.Statuses.Indeterminate, Get(Yogas.Evaluate(chart), "kaal-sarp").Status);
+        Assert.Equal(Yogas.Statuses.Indeterminate, Get(Yogas.Evaluate(chart, MidSign(chart)), "kaal-sarp").Status);
     }
 
     // ---- contract shape -------------------------------------------------------------------------------------

@@ -88,9 +88,10 @@ public sealed class VarshaphalCalculationTests
         Assert.Null(chart.AnnualAscendantSiderealLongitude);
         Assert.Null(chart.MunthaSign);
 
-        // The lord of the year is not "unproven" - its Tajika selection rule is not built at all, and says so.
+        // The lord of the year is chosen from the natal and annual ascendants, so it inherits their gate and its reason.
         Assert.Contains(chart.Gaps, gap => gap.Path == KundaliAnnualChartPaths.YearLord
-            && gap.Reason == KundaliCalculationReasons.NotImplemented);
+            && gap.Reason == KundaliCalculationReasons.UnvalidatedReference);
+        Assert.Null(chart.YearLord);
     }
 
     [Fact]

@@ -104,9 +104,10 @@ public sealed class KundaliOverviewTests
 
         public IReadOnlyList<string> Catalogue => MyVedicStar.Kundali.Calculation.Yogas.CatalogueCodes;
 
-        public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha)
+        public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha,
+        IReadOnlyDictionary<string, double> longitudeByGraha)
         {
-            var result = MyVedicStar.Kundali.Calculation.Yogas.Evaluate(signByGraha);
+            var result = MyVedicStar.Kundali.Calculation.Yogas.Evaluate(signByGraha, longitudeByGraha);
             return new KundaliYogaEvaluation(result.RulesVersion,
                 result.Assessments.Select(Map).ToArray(), result.Indeterminate.Select(Map).ToArray());
         }
@@ -495,8 +496,8 @@ public sealed class KundaliOverviewTests
         engine.CalculateDashaTimeline(Arg.Any<KundaliDashaQuery>())
             .Returns(new KundaliEngineDashaTimeline(87.3, [], [], null, null, Array.Empty<KundaliEngineGap>()));
 
-        // "chara" exists as a concept, so it is not an unknown-system error. It is withheld because its period
-        // lengths need an ascendant we have not validated.
+        // "chara" exists, so it is not an unknown-system error. Here the engine returned no Chara periods (as it does
+        // when the ascendant or a graha it counts to is withheld), so it is answered with a reason, not a rejection.
         var timeline = await facade.GetDashasAsync(user, profileId, "chara", null, Token);
 
         Assert.Equal("chara", timeline.System);

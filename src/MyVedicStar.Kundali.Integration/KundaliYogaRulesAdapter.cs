@@ -16,9 +16,10 @@ internal sealed class KundaliYogaRulesAdapter : IKundaliYogaRules
 
     public IReadOnlyList<string> Catalogue => Yogas.CatalogueCodes;
 
-    public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha)
+    public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha,
+        IReadOnlyDictionary<string, double> longitudeByGraha)
     {
-        var result = Yogas.Evaluate(signByGraha);
+        var result = Yogas.Evaluate(signByGraha, longitudeByGraha);
 
         return new KundaliYogaEvaluation(
             result.RulesVersion,

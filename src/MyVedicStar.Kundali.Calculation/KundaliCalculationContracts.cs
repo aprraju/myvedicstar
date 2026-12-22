@@ -76,8 +76,8 @@ public sealed record KundaliCalculationResult(
 public sealed record KundaliYoginiPeriod(string Name, string Ruler, DateTimeOffset StartUtc,
     DateTimeOffset EndUtc, bool IsRemainder);
 
-/// <summary>One equal-duration sign period from the Chara progression. Not a validated Chara dasha period.</summary>
-public sealed record KundaliCharaPeriod(string Sign, DateTimeOffset StartUtc, DateTimeOffset EndUtc);
+/// <summary>One K. N. Rao Chara mahadasha (see <see cref="CharaDasha"/>): the sign, its bounds and its length in years.</summary>
+public sealed record KundaliCharaPeriod(string Sign, DateTimeOffset StartUtc, DateTimeOffset EndUtc, int Years);
 public sealed record KundaliVimshottariPeriod(string Lord, DateTimeOffset StartUtc, DateTimeOffset EndUtc,
     bool IsRemainder);
 
@@ -134,7 +134,8 @@ public sealed record KundaliGrahaPositions(
 /// Every nullable is explained by an entry in <see cref="Gaps"/>, exactly as for <see cref="KundaliCalculationResult"/>.
 /// The annual ascendant and Muntha depend on the ascendant and are published only under the same reference gate as the
 /// natal one; when it is closed they appear in <see cref="Gaps"/> rather than as values, so the chart never carries one
-/// the natal chart refuses to publish. The lord of the year is not implemented and is always a gap.
+/// the natal chart refuses to publish. The lord of the year needs both ascendants and the seven grahas, and is a gap
+/// whenever one of them is.
 /// </remarks>
 /// <param name="Year">The Gregorian year whose birthday the return falls on or beside.</param>
 /// <param name="CompletedYears">Whole years completed at the return; the Varsha number.</param>
@@ -145,6 +146,7 @@ public sealed record KundaliGrahaPositions(
 /// <param name="Gaps">Why each absent value is absent.</param>
 /// <param name="AnnualAscendantSiderealLongitude">The sidereal ascendant at the return, for the birth place.</param>
 /// <param name="MunthaSign">Zero-based sign (0 = Aries) of the Muntha: natal ascendant sign plus completed years.</param>
+/// <param name="YearLord">The lord of the year (Varsheshwara), when every input it needs is published.</param>
 public sealed record KundaliAnnualChartResult(
     int Year,
     int CompletedYears,
@@ -154,7 +156,15 @@ public sealed record KundaliAnnualChartResult(
     KundaliGrahaPositions? Grahas,
     IReadOnlyList<KundaliCalculationGap> Gaps,
     double? AnnualAscendantSiderealLongitude = null,
-    int? MunthaSign = null);
+    int? MunthaSign = null,
+    KundaliYearLord? YearLord = null);
+
+/// <summary>The lord of the year as <see cref="Varsheshwara"/> chose it.</summary>
+/// <param name="Graha">The year lord.</param>
+/// <param name="Rule">The <see cref="Varsheshwara.Rules"/> code that decided it.</param>
+/// <param name="DayReturn">Whether the return fell by day.</param>
+/// <param name="VishwaBala">The year lord's Pancha-vargiya bala, in units.</param>
+public sealed record KundaliYearLord(string Graha, string Rule, bool DayReturn, double VishwaBala);
 
 /// <summary>The Varshaphal paths the engine reports gaps under. Stable: the UI labels them.</summary>
 public static class KundaliAnnualChartPaths

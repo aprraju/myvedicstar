@@ -18,7 +18,9 @@ namespace MyVedicStar.Kundali.Calculation;
 public static class Yogas
 {
     /// <summary>Identifies the exact rule catalogue. Persisted with every result so a catalogue change is visible.</summary>
-    public const string RulesVersion = "yogas-classical-2";
+    /// <remarks><c>yogas-classical-3</c>: Kaal Sarp is judged by longitude, not by sign, so a graha sharing a sign with a
+    /// node is placed on the side its degree puts it on.</remarks>
+    public const string RulesVersion = "yogas-classical-3";
 
     /// <summary>
     /// Verdict for one combination. <c>indeterminate</c> means the rule was not evaluated at all - never "probably not",
@@ -78,13 +80,18 @@ public static class Yogas
     /// Evaluates every rule in the catalogue. <paramref name="signByGraha"/> carries the grahas the engine actually
     /// published; a rule whose inputs are missing comes back <c>indeterminate</c> rather than being skipped.
     /// </summary>
-    public static Result Evaluate(IReadOnlyDictionary<string, int> signByGraha)
+    /// <param name="signByGraha">Published sign (0 = Aries) per graha, plus the ascendant under <see cref="AscendantKey"/>.</param>
+    /// <param name="longitudeByGraha">Published sidereal longitude per graha. Rules that are decided by degree (Kaal
+    /// Sarp) read it; a graha absent from it leaves such a rule indeterminate, never decided by sign instead.</param>
+    public static Result Evaluate(IReadOnlyDictionary<string, int> signByGraha,
+        IReadOnlyDictionary<string, double>? longitudeByGraha = null)
     {
         ArgumentNullException.ThrowIfNull(signByGraha);
+        var longitudes = longitudeByGraha ?? new Dictionary<string, double>(StringComparer.Ordinal);
 
         var all = new List<Assessment>();
         foreach (var rule in Catalogue)
-            all.Add(rule(signByGraha));
+            all.Add(rule(signByGraha, longitudes));
 
         return new Result(RulesVersion, all.Where(a => a.Status != Statuses.Indeterminate).ToArray(),
             all.Where(a => a.Status == Statuses.Indeterminate).ToArray());
@@ -94,7 +101,7 @@ public static class Yogas
     /// The catalogue. Each entry is a rule that either produces a verdict or reports exactly which inputs it lacked.
     /// </summary>
     /// <remarks>
-    /// Every rule here is <b>position-only</b>: it needs sign placements, which the engine can supply for all nine
+    /// Every rule here is <b>position-only</b>: it needs sign placements (Kaal Sarp, longitudes), which the engine can supply for all nine
     /// grahas. Rules needing houses, cusps or a validated ascendant are deliberately absent rather than approximated,
     /// because a house-dependent yoga evaluated from whole signs alone would be a different quantity.
     /// </remarks>
@@ -102,14 +109,15 @@ public static class Yogas
     public static IReadOnlyList<string> CatalogueCodes { get; } =
         ["gaja-kesari", "kemadruma", "chandra-mangala", "budha-aditya", "manglik", "kaal-sarp"];
 
-    private static readonly IReadOnlyList<Func<IReadOnlyDictionary<string, int>, Assessment>> Catalogue =
+    private static readonly IReadOnlyList<Func<IReadOnlyDictionary<string, int>, IReadOnlyDictionary<string, double>,
+        Assessment>> Catalogue =
     [
-        GajaKesari,
-        Kemadruma,
-        ChandraMangala,
-        BudhaAditya,
-        Manglik,
-        KaalSarp
+        (signs, _) => GajaKesari(signs),
+        (signs, _) => Kemadruma(signs),
+        (signs, _) => ChandraMangala(signs),
+        (signs, _) => BudhaAditya(signs),
+        (signs, _) => Manglik(signs),
+        (_, longitudes) => KaalSarp(longitudes)
     ];
 
     /// <summary>
@@ -267,37 +275,58 @@ public static class Yogas
     public const string AscendantKey = "Ascendant";
 
     /// <summary>
-    /// Kaal Sarp: all seven classical grahas on one side of the Rahu-Ketu axis.
+    /// Kaal Sarp: all seven classical grahas strictly on one side of the Rahu-Ketu axis, judged by longitude.
     /// </summary>
     /// <remarks>
-    /// Position-only in principle, and it needs all nine grahas including both nodes. Reported indeterminate while any of
-    /// them is unpublished, because a single graha on the other side of the axis falsifies the yoga and we cannot see it.
+    /// <para>Needs all nine longitudes including both nodes, and is indeterminate while any is unpublished, because a
+    /// single graha on the other side of the axis falsifies the yoga and we cannot see it.</para>
+    /// <para><b>By degree, not by sign.</b> The axis runs through the nodes' degrees, so a graha in Rahu's or Ketu's sign
+    /// can lie on either side of it. Each graha's arc forward from Rahu decides: strictly between Rahu and Ketu is one
+    /// hemisphere, strictly between Ketu and Rahu the other. A graha exactly on a node is on neither side and so breaks
+    /// the hemming. Both hemispheres are reported as Kaal Sarp, as before; which one is named in the supporting text.</para>
     /// </remarks>
-    private static Assessment KaalSarp(IReadOnlyDictionary<string, int> signByGraha)
+    private static Assessment KaalSarp(IReadOnlyDictionary<string, double> longitudeByGraha)
     {
         const string Code = "kaal-sarp";
         const string Name = "Kaal Sarp Yoga";
 
         string[] required = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"];
-        if (!TrySigns(signByGraha, required, out var signs, out var missing))
-            return Indeterminate(Code, Name, missing, "all nine grahas including both nodes");
+        var missing = required.Where(graha => !longitudeByGraha.ContainsKey(graha)).ToArray();
+        if (missing.Length > 0)
+            return Indeterminate(Code, Name, missing, "all nine graha longitudes including both nodes");
 
-        // The axis divides the zodiac into two arcs. Every graha must fall in the same one.
-        var rahu = signs["Rahu"];
-        var satu = required.Where(graha => graha != "Rahu" && graha != "Ketu")
-            .Select(graha => ((signs[graha] - rahu + 12) % 12))
+        var rahu = longitudeByGraha["Rahu"];
+        var ketuArc = ArcFrom(rahu, longitudeByGraha["Ketu"]);
+        var arcs = required.Where(graha => graha != "Rahu" && graha != "Ketu")
+            .Select(graha => (Graha: graha, Arc: ArcFrom(rahu, longitudeByGraha[graha])))
             .ToArray();
-        var inFirstHalf = satu.All(offset => offset < 6);
-        var inSecondHalf = satu.All(offset => offset >= 6);
-        var allOneSide = inFirstHalf || inSecondHalf;
+
+        var rahuToKetu = arcs.All(entry => entry.Arc > 0 && entry.Arc < ketuArc);
+        var ketuToRahu = arcs.All(entry => entry.Arc > ketuArc);
+        var allOneSide = rahuToKetu || ketuToRahu;
+        var stragglers = arcs.Where(entry => entry.Arc == 0 || entry.Arc == ketuArc).Select(entry => entry.Graha);
 
         return new Assessment(Code, Name, Scopes.Natal,
             allOneSide ? Statuses.Satisfied : Statuses.NotSatisfied,
-            [new Condition("All seven classical grahas lie on one side of the Rahu-Ketu axis", allOneSide)],
-            allOneSide ? ["All grahas on one side of the nodal axis"] : [],
-            allOneSide ? [] : ["Grahas fall on both sides of the nodal axis"],
+            [new Condition("All seven classical grahas lie strictly on one side of the Rahu-Ketu axis, by longitude",
+                allOneSide)],
+            allOneSide
+                ? [rahuToKetu ? "All grahas between Rahu and Ketu (zodiacally from Rahu)"
+                    : "All grahas between Ketu and Rahu (zodiacally from Ketu)"]
+                : [],
+            allOneSide
+                ? []
+                : ["Grahas fall on both sides of the nodal axis"
+                   + (stragglers.Any() ? "; on the axis: " + string.Join(", ", stragglers) : "")],
             [], [],
             Complete: true, Reason: null, UntestedComponents: []);
+    }
+
+    /// <summary>The arc forward (zodiacally) from <paramref name="from"/> to <paramref name="to"/>, in [0, 360).</summary>
+    private static double ArcFrom(double from, double to)
+    {
+        var arc = (to - from) % 360.0;
+        return arc < 0 ? arc + 360.0 : arc;
     }
 
     /// <summary>Pulls the signs a rule needs, reporting exactly which were missing rather than a boolean.</summary>

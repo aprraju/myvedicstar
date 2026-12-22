@@ -225,7 +225,7 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
 
         // Only grahas with a published longitude reach the catalogue. A graha that is withheld simply does not appear, so
         // each rule reports it by name as an untested component rather than the whole section being disabled.
-        var evaluation = yogaRules.Evaluate(BuildSignByGraha(engine));
+        var evaluation = yogaRules.Evaluate(BuildSignByGraha(engine), BuildLongitudeByGraha(engine));
 
         // A withheld graha is surfaced once at the section level too, so a consumer that renders only NotEvaluated still
         // sees why. The per-assessment reasons remain the authoritative explanation.
@@ -377,7 +377,7 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
         return KundaliVarshaphalSection.Computed(new KundaliAnnualChart(resolvedYear, chart.CompletedYears,
             snapshot.ProfileRevision, returnInstant, natalSun, metadata.Ayanamsa, chart.AyanamsaDegrees ?? 0d, grahas,
             withheld, chart.AnnualAscendantSiderealLongitude,
-            chart.MunthaSign is { } muntha ? KundaliSigns.NameOf(muntha) : null));
+            chart.MunthaSign is { } muntha ? KundaliSigns.NameOf(muntha) : null, chart.YearLord?.Graha));
     }
 
     /// <summary>
@@ -619,15 +619,15 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
     }
 
 
-    /// <summary>Only Vimshottari is implemented. Yogini and Chara are named in the capability list and rejected here,
-    /// rather than silently falling back to Vimshottari - returning the wrong system's dates would be far worse than
-    /// an explicit refusal.</summary>
+    /// <summary>The dasha systems answered: Vimshottari (the default), Yogini and K. N. Rao's Chara. An unknown system is
+    /// rejected rather than silently falling back to Vimshottari - the wrong system's dates would be far worse than an
+    /// explicit refusal.</summary>
     private const string VimshottariSystem = "vimshottari";
     private const string YoginiSystem = "yogini";
     private const string CharaSystem = "chara";
 
-    /// <summary>The systems this module will answer for. Chara is listed so a caller gets a capability-specific
-    /// reason rather than a rejection, but its timeline is never published unvalidated.</summary>
+    /// <summary>The systems this module will answer for. Chara is published only when the engine published the ascendant
+    /// and every graha it counts to; otherwise it is answered with the engine's reason rather than a rejection.</summary>
     private static readonly string[] KnownSystems = [VimshottariSystem, YoginiSystem, CharaSystem];
 
     public async Task<KundaliDashaTimeline> GetDashasAsync(ClaimsPrincipal user, Guid profileId, string system,
@@ -686,6 +686,7 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
         internal const string Mahadashas = "Mahadashas";
         internal const string PeriodPath = "PeriodPath";
         internal const string Yogini = "YoginiPeriods";
+        internal const string Chara = "CharaSignPeriods";
     }
 
 
@@ -723,18 +724,27 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             : [new KundaliDasha(current.Name, "Yogini", current.StartUtc, current.EndUtc)]);
     }
 
-    /// <summary>Chara is withheld: only an equal-sign progression exists, not a validated Chara dasha.</summary>
+    /// <summary>K. N. Rao's Chara mahadashas, with the mahadasha and antardasha containing the instant as the path.
+    /// When the engine withheld them (no published ascendant or a withheld graha) its own gap explains why.</summary>
     private static (IReadOnlyList<KundaliDasha> Periods, IReadOnlyList<KundaliDasha> Path) BuildChara(
         KundaliEngineDashaTimeline timeline, List<KundaliUnsupportedField> gaps)
     {
-        // The engine supplies the sign progression, but publishing it as Chara dasha would present an equal-duration
-        // simplification as the classical result. Withheld, with the reason naming the real dependency.
-        _ = timeline;
-        gaps.Add(new KundaliUnsupportedField(DashaPath.Mahadashas, KundaliUnsupportedReasons.UnvalidatedReference));
-        gaps.Add(new KundaliUnsupportedField(DashaPath.PeriodPath, KundaliUnsupportedReasons.UnvalidatedReference));
-        return ([], []);
-    }
+        if (timeline.CharaSignPeriods is not { Count: > 0 } chara)
+        {
+            if (!gaps.Any(gap => gap.Path == DashaPath.Chara))
+                gaps.Add(new KundaliUnsupportedField(DashaPath.Chara, KundaliUnsupportedReasons.UnvalidatedReference));
+            gaps.Add(new KundaliUnsupportedField(DashaPath.Mahadashas, KundaliUnsupportedReasons.UnvalidatedReference));
+            gaps.Add(new KundaliUnsupportedField(DashaPath.PeriodPath, KundaliUnsupportedReasons.UnvalidatedReference));
+            return ([], []);
+        }
 
+        var periods = chara
+            .Select(period => new KundaliDasha(period.Sign, "Mahadasha", period.StartUtc, period.EndUtc))
+            .ToArray();
+        return (periods, (timeline.CharaPeriodPath ?? [])
+            .Select(level => new KundaliDasha(level.Lord, level.Level, level.StartUtc, level.EndUtc))
+            .ToArray());
+    }
 
     public async Task<KundaliChartsSection> GetChartsAsync(ClaimsPrincipal user, Guid profileId, int divisional,
         CancellationToken token)
@@ -1019,7 +1029,7 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
                 snapshot.TimezoneId, ayanamsa));
             // The side's status is the yoga catalogue's own Manglik verdict (satisfied, not-satisfied or
             // indeterminate), so the comparison and the yogas section can never disagree about one chart.
-            var evaluation = yogaRules.Evaluate(BuildSignByGraha(calculation));
+            var evaluation = yogaRules.Evaluate(BuildSignByGraha(calculation), BuildLongitudeByGraha(calculation));
             return evaluation.Evaluated.Concat(evaluation.NotEvaluated)
                 .FirstOrDefault(result => result.Code == ManglikCode)?.Status ?? "indeterminate";
         }
@@ -1621,7 +1631,7 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
 
         // Every finding the yoga/dosha evaluation knows about, with its state as of this run. A finding absent from the
         // evaluated set but present in the not-evaluated set is NotEvaluated; one in neither is simply not offered.
-        var evaluation = yogaRules.Evaluate(BuildSignByGraha(engine));
+        var evaluation = yogaRules.Evaluate(BuildSignByGraha(engine), BuildLongitudeByGraha(engine));
         var stateByCode = new Dictionary<string, RemedyFindingState>(StringComparer.Ordinal);
         foreach (var assessed in evaluation.Evaluated)
             stateByCode[assessed.Code] = RemedyFindingState.Evaluated;
@@ -1687,6 +1697,14 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
 
         return signByGraha;
     }
+
+    /// <summary>Published sidereal longitude per graha, for the rules decided by degree. Withheld grahas are omitted under
+    /// the same test as <see cref="BuildSignByGraha"/>, so a rule never sees a degree for a graha it has no sign for.</summary>
+    private static Dictionary<string, double> BuildLongitudeByGraha(KundaliEngineResult engine) =>
+        (engine.GrahaPositions ?? [])
+            .Where(position => position.SiderealLongitude is not null && position.Sign is not null)
+            .ToDictionary(position => position.Graha, position => position.SiderealLongitude!.Value,
+                StringComparer.Ordinal);
 
     /// <summary>The reference-point name of the ascendant, shared by the yoga and Ashtakavarga rule sets.</summary>
     private const string AscendantKey = "Ascendant";

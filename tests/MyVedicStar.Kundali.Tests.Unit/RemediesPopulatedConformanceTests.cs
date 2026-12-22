@@ -69,7 +69,7 @@ public sealed class RemediesPopulatedConformanceTests
     public async Task A_populated_remedies_section_serialises_to_what_the_UI_schema_accepts()
     {
         // The state the empty-bucket guard cannot see: one Evaluated finding whose code the catalogue carries.
-        yoga.Evaluate(Arg.Any<IReadOnlyDictionary<string, int>>()).Returns(
+        yoga.Evaluate(Arg.Any<IReadOnlyDictionary<string, int>>(), Arg.Any<IReadOnlyDictionary<string, double>>()).Returns(
             new KundaliYogaEvaluation("test-rules-1", [Finding(CataloguedCode)], []));
 
         var section = await facade.GetRemediesAsync(user, profileId, Token);
@@ -86,7 +86,7 @@ public sealed class RemediesPopulatedConformanceTests
     {
         // Field-level, so a missing/renamed field fails here with a readable message rather than as an opaque zod
         // issue string. The six fields are the schema's required set (kundaliRemedySchema, .strict()).
-        yoga.Evaluate(Arg.Any<IReadOnlyDictionary<string, int>>()).Returns(
+        yoga.Evaluate(Arg.Any<IReadOnlyDictionary<string, int>>(), Arg.Any<IReadOnlyDictionary<string, double>>()).Returns(
             new KundaliYogaEvaluation("test-rules-1", [Finding(CataloguedCode)], []));
 
         var section = await facade.GetRemediesAsync(user, profileId, Token);

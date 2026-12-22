@@ -211,7 +211,14 @@ public sealed record KundaliEngineAnnualChart(
     IReadOnlyList<KundaliEngineGrahaPosition>? GrahaPositions,
     IReadOnlyList<KundaliEngineGap> Gaps,
     double? AnnualAscendantSiderealLongitude = null,
-    int? MunthaSign = null);
+    int? MunthaSign = null,
+    KundaliEngineYearLord? YearLord = null);
+
+/// <summary>The lord of the year (Varsheshwara) and the rule that chose it.</summary>
+/// <param name="Graha">The year lord.</param>
+/// <param name="Rule">The selection rule code, e.g. <c>strongest-aspecting</c>.</param>
+/// <param name="VishwaBala">The year lord's Pancha-vargiya bala, in units (0..20).</param>
+public sealed record KundaliEngineYearLord(string Graha, string Rule, double VishwaBala);
 
 /// <summary>
 /// Account-scoped cache for Kundali results (KUN-21). An optimisation only: the persisted result is the source of
@@ -273,7 +280,8 @@ public sealed record KundaliDashaQuery(KundaliEngineInput Input, DateTimeOffset?
 
 /// <summary>
 /// Dasha section output: the mahadasha chain, the three-level path at the query instant, and the sidereal moon
-/// longitude the starting point was derived from.
+/// longitude the starting point was derived from. <c>CharaPeriodPath</c> is the Chara mahadasha and antardasha at the
+/// query instant (empty when it lies outside the 144-year span).
 /// </summary>
 public sealed record KundaliEngineDashaTimeline(
     double? MoonSiderealLongitude,
@@ -282,7 +290,8 @@ public sealed record KundaliEngineDashaTimeline(
     IReadOnlyList<KundaliEngineYoginiPeriod>? YoginiPeriods,
     IReadOnlyList<KundaliEngineCharaPeriod>? CharaSignPeriods,
     IReadOnlyList<KundaliEngineGap> Gaps,
-    IReadOnlyList<KundaliEngineGrahaPosition>? GrahaPositions = null);
+    IReadOnlyList<KundaliEngineGrahaPosition>? GrahaPositions = null,
+    IReadOnlyList<KundaliEngineDashaLevel>? CharaPeriodPath = null);
 
 /// <summary>One graha's placement as the engine produced it. <c>Sign</c> is null when no longitude is available.</summary>
 /// <param name="Retrograde">True when the graha's longitude is decreasing at the instant, as the graha provider derived
@@ -301,8 +310,8 @@ public sealed record KundaliEngineDashaLevel(string Lord, string Level, DateTime
 public sealed record KundaliEngineYoginiPeriod(string Name, string Ruler, DateTimeOffset StartUtc,
     DateTimeOffset EndUtc, bool IsRemainder);
 
-/// <summary>One equal-duration sign period from the Chara progression. Not a validated Chara dasha period.</summary>
-public sealed record KundaliEngineCharaPeriod(string Sign, DateTimeOffset StartUtc, DateTimeOffset EndUtc);
+/// <summary>One K. N. Rao Chara mahadasha as the engine produced it; <paramref name="Years"/> is its length.</summary>
+public sealed record KundaliEngineCharaPeriod(string Sign, DateTimeOffset StartUtc, DateTimeOffset EndUtc, int Years = 0);
 
 public sealed record KundaliEngineResult(
     double? SiderealSunLongitude,

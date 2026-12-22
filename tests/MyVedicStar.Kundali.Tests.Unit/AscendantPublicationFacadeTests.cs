@@ -184,7 +184,7 @@ public sealed class AscendantPublicationFacadeTests : IDisposable
     }
 
     [Fact]
-    public async Task Varshaphal_publishes_the_annual_ascendant_and_muntha_and_withholds_only_the_year_lord()
+    public async Task Varshaphal_publishes_the_annual_ascendant_the_muntha_and_the_year_lord()
     {
         var section = await facade.GetVarshaphalAsync(user, profileId, 2026, Token);
 
@@ -195,15 +195,20 @@ public sealed class AscendantPublicationFacadeTests : IDisposable
         Assert.Equal("Taurus", chart.MunthaSign);
         Assert.DoesNotContain(chart.Withheld, field => field.Path == KundaliAnnualChartPaths.Ascendant);
         Assert.DoesNotContain(chart.Withheld, field => field.Path == KundaliAnnualChartPaths.Muntha);
-        Assert.Contains(chart.Withheld, field => field.Path == KundaliAnnualChartPaths.YearLord);
+        Assert.DoesNotContain(chart.Withheld, field => field.Path == KundaliAnnualChartPaths.YearLord);
+        // The return (14 May 2026 06:48 UT, by day) has Cancer rising. Office-bearers: Venus (Muntha Taurus, Janma lagna
+        // Taurus, Tri-rashi of Cancer by day), the Moon (Varsha lagna) and Mars (Dina-ratri: the Sun in Aries). Mars in
+        // Aries (10th) and Venus in Taurus (11th) both aspect the lagna; Mars is stronger (VB 17.29 to 15.13).
+        Assert.Equal("Mars", chart.YearLord);
 
         var response = KundaliVarshaphalResponse.From(section);
         Assert.NotNull(response.Chart!.AnnualAscendant);
         Assert.Contains(response.Chart.Values, value => value.Path == "varshaphal/annual/muntha" && value.Value == "Taurus");
         Assert.Contains(response.Chart.Values, value => value.Path == "varshaphal/annual/ascendant"
             && value.Value == response.Chart.AnnualAscendant);
-        Assert.Equal("engine-unavailable",
-            Assert.Single(response.Chart.Withheld, field => field.Path == KundaliAnnualChartPaths.YearLord).Reason);
+        Assert.Contains(response.Chart.Values, value => value.Path == "varshaphal/annual/year-lord"
+            && value.Value == chart.YearLord);
+        Assert.DoesNotContain(response.Chart.Withheld, field => field.Path == KundaliAnnualChartPaths.YearLord);
 
         UiContractConformanceTests.AssertUiSchemaAccepts("kundali-varshaphal.ts", "varshaphalResponseSchema",
             JsonSerializer.Serialize(response, ApiJson), "varshaphal-with-ascendant");
@@ -248,7 +253,8 @@ public sealed class AscendantPublicationFacadeTests : IDisposable
             return new KundaliEngineAnnualChart(result.Year, result.CompletedYears, result.ReturnInstantUtc,
                 result.NatalSunSiderealLongitude, result.AyanamsaDegrees, Grahas(result.Grahas),
                 result.Gaps.Select(gap => new KundaliEngineGap(gap.Path, gap.Reason)).ToArray(),
-                result.AnnualAscendantSiderealLongitude, result.MunthaSign);
+                result.AnnualAscendantSiderealLongitude, result.MunthaSign,
+                result.YearLord is { } lord ? new KundaliEngineYearLord(lord.Graha, lord.Rule, lord.VishwaBala) : null);
         }
 
         public KundaliEngineDashaTimeline CalculateDashaTimeline(KundaliDashaQuery query) =>
@@ -323,9 +329,10 @@ public sealed class AscendantPublicationFacadeTests : IDisposable
             [Yogas.Statuses.Satisfied, Yogas.Statuses.NotSatisfied, Yogas.Statuses.Indeterminate];
         public IReadOnlyList<string> Catalogue => Yogas.CatalogueCodes;
 
-        public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha)
+        public KundaliYogaEvaluation Evaluate(IReadOnlyDictionary<string, int> signByGraha,
+        IReadOnlyDictionary<string, double> longitudeByGraha)
         {
-            var result = Yogas.Evaluate(signByGraha);
+            var result = Yogas.Evaluate(signByGraha, longitudeByGraha);
             return new KundaliYogaEvaluation(result.RulesVersion, result.Assessments.Select(Map).ToArray(),
                 result.Indeterminate.Select(Map).ToArray());
         }
