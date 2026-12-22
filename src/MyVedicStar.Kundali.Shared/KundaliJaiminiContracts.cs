@@ -1,7 +1,7 @@
 namespace MyVedicStar.Kundali.Shared;
 
 /// <summary>One Chara karaka.</summary>
-public sealed record KundaliCharaKaraka(string Karaka, string Planet, double DegreesInSign);
+public sealed record KundaliJaiminiKaraka(string Karaka, string Planet, double DegreesInSign);
 
 /// <summary>One Arudha pada. <c>Pada</c> is <c>A1</c>..<c>A12</c>; A12 is the Upapada (UL).</summary>
 /// <param name="Exception">True when the pada fell in the house itself or the 7th from it and was moved.</param>
@@ -18,7 +18,7 @@ public sealed record KundaliSignChart(IReadOnlyList<KundaliChartHouse> Houses, s
 public sealed record KundaliJaiminiSection(
     string KarakaScheme,
     string PadaRules,
-    IReadOnlyList<KundaliCharaKaraka> Karakas,
+    IReadOnlyList<KundaliJaiminiKaraka> Karakas,
     string? KarakamsaSign,
     KundaliSignChart? KarakamsaChart,
     KundaliSignChart? SwamsaChart,

@@ -24,7 +24,7 @@ public sealed class SpecialPointsSectionBuilder(IAyanamsa ayanamsa, ISunEventCal
 
         return new KundaliJaiminiSection(KundaliSpecialPointsConventions.KarakaScheme,
             KundaliSpecialPointsConventions.PadaRules,
-            points.Karakas.Select(karaka => new KundaliCharaKaraka(karaka.Karaka, karaka.Graha,
+            points.Karakas.Select(karaka => new KundaliJaiminiKaraka(karaka.Karaka, karaka.Graha,
                 Math.Round(karaka.DegreesInSign, 6))).ToArray(),
             karakamsa,
             Chart(rashi, karakamsa),

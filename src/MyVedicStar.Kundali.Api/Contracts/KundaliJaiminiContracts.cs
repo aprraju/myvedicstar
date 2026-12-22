@@ -21,7 +21,7 @@ public sealed record KundaliJaiminiResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason,
     string KarakaScheme,
     string PadaRules,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<KundaliCharaKarakaResponse>? Karakas,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<KundaliJaiminiKarakaResponse>? Karakas,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? KarakamsaSign,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] KundaliSignChartResponse? KarakamsaChart,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] KundaliSignChartResponse? SwamsaChart,
@@ -37,7 +37,7 @@ public sealed record KundaliJaiminiResponse(
                 value.PadaRules, null, null, null, null, null, null);
 
         return new KundaliJaiminiResponse("computed", null, value.KarakaScheme, value.PadaRules,
-            value.Karakas.Select(karaka => new KundaliCharaKarakaResponse(karaka.Karaka.ToLowerInvariant(),
+            value.Karakas.Select(karaka => new KundaliJaiminiKarakaResponse(karaka.Karaka.ToLowerInvariant(),
                 karaka.Planet.ToLowerInvariant(), karaka.DegreesInSign)).ToArray(),
             value.KarakamsaSign,
             KundaliSignChartResponse.From(value.KarakamsaChart),
@@ -48,7 +48,7 @@ public sealed record KundaliJaiminiResponse(
     }
 }
 
-public sealed record KundaliCharaKarakaResponse(string Karaka, string Planet, double DegreesInSign);
+public sealed record KundaliJaiminiKarakaResponse(string Karaka, string Planet, double DegreesInSign);
 
 /// <summary>One Arudha pada; <c>A12</c> is the Upapada. <c>exception</c> is true when a BPHS exception moved it.</summary>
 public sealed record KundaliArudhaPadaResponse(string Pada, int House, string Sign, string Lord, bool Exception);

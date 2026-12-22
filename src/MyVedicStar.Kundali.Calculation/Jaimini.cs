@@ -1,7 +1,7 @@
 namespace MyVedicStar.Kundali.Calculation;
 
 /// <summary>One Chara karaka: its name, the graha holding it and that graha's degrees within its sign.</summary>
-public sealed record CharaKaraka(string Karaka, string Graha, double DegreesInSign);
+public sealed record JaiminiKaraka(string Karaka, string Graha, double DegreesInSign);
 
 /// <summary>One Arudha pada: the house it is the pada of (1..12), the sign it falls in (0 = Aries), the lord counted
 /// to, and whether one of the two exception rules moved it.</summary>
@@ -9,7 +9,7 @@ public sealed record ArudhaPada(int House, int Sign, string Lord, bool Exception
 
 /// <summary>The Jaimini points of one chart.</summary>
 /// <param name="KarakamsaSign">The navamsa sign of the Atmakaraka (0 = Aries).</param>
-public sealed record JaiminiPoints(IReadOnlyList<CharaKaraka> Karakas, int KarakamsaSign,
+public sealed record JaiminiPoints(IReadOnlyList<JaiminiKaraka> Karakas, int KarakamsaSign,
     IReadOnlyList<ArudhaPada> Padas);
 
 /// <summary>
@@ -48,7 +48,7 @@ public static class Jaimini
             .Select((graha, order) => (graha, order, degrees: KundaliEngine.Normalize(longitudeByGraha[graha]) % 30.0))
             .OrderByDescending(entry => entry.degrees)
             .ThenBy(entry => entry.order)
-            .Select((entry, rank) => new CharaKaraka(KarakaNames[rank], entry.graha, entry.degrees))
+            .Select((entry, rank) => new JaiminiKaraka(KarakaNames[rank], entry.graha, entry.degrees))
             .ToArray();
 
         var karakamsa = DivisionalCharts.SignIn(9, longitudeByGraha[karakas[0].Graha]);
