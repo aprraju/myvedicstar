@@ -30,21 +30,37 @@ public sealed class RashiClassesTests
         // Moon 2 deg Cancer (Punarvasu) against Moon 2 deg Gemini (Mrigashira): Brahmin vs Shudra.
         var cancer = Ashtakoota.Side.FromMoon(92.0);
         var gemini = Ashtakoota.Side.FromMoon(62.0);
-        var result = Ashtakoota.Assess(cancer, gemini);
-        Assert.Equal("ashtakoota-parashari-2", result.RulesVersion);
+        // Groom Cancer (Brahmin), bride Gemini (Shudra): the groom is not below the bride. Version 1 scored this 0.
+        var result = Ashtakoota.Assess(cancer, gemini, Ashtakoota.BrideIsB);
+        Assert.Equal("ashtakoota-parashari-3", result.RulesVersion);
 
         var varna = result.Categories.Single(category => category.Code == "Varna");
-        Assert.Equal(1, varna.Score); // Brahmin (3) is not below Shudra (0). Version 1 scored this 0.
+        Assert.Equal(1, varna.Score);
         Assert.Equal("Brahmin", Avakhada.Compute(92.0, 0, 0, null).Varna);
 
         // Leo against Leo: the same vashya class, 2 of 2.
         var leo = Ashtakoota.Side.FromMoon(125.0);
-        Assert.Equal(2, Ashtakoota.Assess(leo, leo).Categories.Single(category => category.Code == "Vashya").Score);
+        Assert.Equal(2, Ashtakoota.Assess(leo, leo, Ashtakoota.BrideIsA).Categories.Single(category => category.Code == "Vashya").Score);
 
         // Sagittarius second half is Chatushpada: against Aries (Chatushpada) that is the same class.
         var sagittariusLate = Ashtakoota.Side.FromMoon(262.0);
         var aries = Ashtakoota.Side.FromMoon(5.0);
-        Assert.Equal(2, Ashtakoota.Assess(sagittariusLate, aries).Categories.Single(c => c.Code == "Vashya").Score);
+        Assert.Equal(2, Ashtakoota.Assess(sagittariusLate, aries, Ashtakoota.BrideIsA).Categories.Single(c => c.Code == "Vashya").Score);
         Assert.Equal("Chatushpada", Avakhada.Compute(262.0, 0, 0, null).Vashya);
+    }
+
+    [Theory]
+    // Bride class, groom class, points: the standard Vashya grading (Muhurta Chintamani, Vivaha 23, as tabulated).
+    [InlineData(65.0, 95.0, 0.5)]    // bride Gemini (Manava), groom Cancer (Jalachara): 1/2
+    [InlineData(95.0, 65.0, 0.5)]    // bride Cancer (Jalachara), groom Gemini (Manava): 1/2
+    [InlineData(65.0, 215.0, 1.0)]   // bride Gemini (Manava), groom Scorpio (Keeta): 1
+    [InlineData(215.0, 65.0, 0.0)]   // bride Scorpio (Keeta), groom Gemini (Manava): 0 - the table is directional
+    [InlineData(125.0, 95.0, 1.0)]   // bride Leo (Vanachara), groom Cancer (Jalachara): 1
+    [InlineData(5.0, 125.0, 0.0)]    // bride Aries (Chatushpada), groom Leo (Vanachara): 0
+    public void Vashya_is_graded_bride_to_groom(double brideMoon, double groomMoon, double points)
+    {
+        var result = Ashtakoota.Assess(Ashtakoota.Side.FromMoon(brideMoon), Ashtakoota.Side.FromMoon(groomMoon),
+            Ashtakoota.BrideIsA);
+        Assert.Equal(points, result.Categories.Single(category => category.Code == "Vashya").Score);
     }
 }

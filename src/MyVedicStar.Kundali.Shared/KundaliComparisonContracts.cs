@@ -23,7 +23,7 @@ public sealed record KundaliAshtakootaCategory(
     string Code,
     string Name,
     int Maximum,
-    int? Score,
+    double? Score,
     string? Reason,
     string? Side,
     string Note)
@@ -81,12 +81,17 @@ public sealed record KundaliAshtakootaComparison(
     KundaliComparisonSide ProfileA,
     KundaliComparisonSide ProfileB,
     IReadOnlyList<KundaliAshtakootaCategory> Categories,
-    int Total,
+    double Total,
     int ScoredMaximum,
     int Maximum,
     string Certainty,
     KundaliManglikComparison Manglik,
-    string RulesVersion);
+    string RulesVersion,
+    KundaliComparisonRoles? Roles = null);
+
+/// <summary>Who is the bride and who the groom. Varna and Vashya are scored bride-to-groom, and only when these are
+/// given; profile order never decides direction.</summary>
+public sealed record KundaliComparisonRoles(Guid Bride, Guid Groom);
 
 /// <summary>Error codes specific to comparisons, beyond the module-wide <see cref="KundaliErrorCodes"/>.</summary>
 public static class KundaliComparisonErrorCodes
@@ -96,4 +101,7 @@ public static class KundaliComparisonErrorCodes
 
     /// <summary>Either profile's stored comparison state is behind its current revision (409).</summary>
     public const string StaleRevision = "stale-revision";
+
+    /// <summary>The <c>bride</c> query names neither of the two compared profiles (400).</summary>
+    public const string BrideNotInPair = "bride-not-in-pair";
 }

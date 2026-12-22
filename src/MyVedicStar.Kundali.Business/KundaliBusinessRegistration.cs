@@ -180,7 +180,9 @@ public interface IKundaliAshtakootaRules
     string RulesVersion { get; }
 
     /// <summary>Assesses two lunar sides. Returns scores and reasons; never a pass/fail judgement.</summary>
-    AshtakootaAssessment Assess(AshtakootaSide sideA, AshtakootaSide sideB);
+    /// <param name="bride">"A" or "B" names the bride side (the other is the groom); null leaves the directional
+    /// kootas unscored.</param>
+    AshtakootaAssessment Assess(AshtakootaSide sideA, AshtakootaSide sideB, string? bride);
 }
 
 /// <summary>One side's Moon inputs, as the engine consumes them.</summary>
@@ -199,7 +201,7 @@ public sealed record AshtakootaSide(int SignIndex, int NakshatraIndex, bool Avai
 }
 
 /// <summary>One category result across the port boundary.</summary>
-public sealed record AshtakootaCategoryResult(string Code, int Maximum, int? Score, string? Reason, string? Side,
+public sealed record AshtakootaCategoryResult(string Code, int Maximum, double? Score, string? Reason, string? Side,
     string Note)
 {
     public bool IsScored => Score.HasValue;
@@ -209,7 +211,7 @@ public sealed record AshtakootaCategoryResult(string Code, int Maximum, int? Sco
 public sealed record AshtakootaAssessment(
     string RulesVersion,
     IReadOnlyList<AshtakootaCategoryResult> Categories,
-    int ScoredTotal,
+    double ScoredTotal,
     string Certainty);
 
 /// <summary>Reason codes a koota category can carry. Mirrored from the calculation project so Business can name them.</summary>
@@ -217,6 +219,7 @@ public static class AshtakootaReasons
 {
     public const string BirthTimeUnknown = "BirthTimeUnknown";
     public const string MoonPositionUnavailable = "MoonPositionUnavailable";
+    public const string RolesNotGiven = "RolesNotGiven";
 }
 
 /// <summary>Certainty values, closed set.</summary>
@@ -444,7 +447,7 @@ internal sealed class UnconfiguredAshtakootaRules : IKundaliAshtakootaRules
     /// placeholder string here would create a stored comparison under rules that do not exist.</summary>
     public string RulesVersion => throw new InvalidOperationException("No Ashtakoota rules are registered.");
 
-    public AshtakootaAssessment Assess(AshtakootaSide sideA, AshtakootaSide sideB) =>
+    public AshtakootaAssessment Assess(AshtakootaSide sideA, AshtakootaSide sideB, string? bride) =>
         throw new InvalidOperationException("No Ashtakoota rules are registered.");
 }
 

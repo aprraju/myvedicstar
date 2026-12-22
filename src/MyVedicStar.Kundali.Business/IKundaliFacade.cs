@@ -164,8 +164,10 @@ public interface IKundaliFacade
     /// open. The response reports scores, a scored maximum and a certainty; it contains no field that could express
     /// "good match", and no threshold is invented here to fill one.</para>
     /// </remarks>
+    /// <param name="bride">Which of the two profiles is the bride (the other is the groom). Null leaves Varna and Vashya
+    /// unscored with the reason RolesNotGiven; any other id is a 400.</param>
     Task<KundaliAshtakootaComparison> CompareAsync(ClaimsPrincipal user, Guid profileIdA, Guid profileIdB,
-        CancellationToken token);
+        Guid? bride, CancellationToken token);
 
     /// <summary>KUN-17: request a report for the named sections. Returns the created report in `queued` state; the
     /// caller polls <see cref="GetReportAsync"/>. A report binds the source revision at request time.</summary>

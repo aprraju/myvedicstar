@@ -19,7 +19,7 @@ namespace MyVedicStar.Kundali.Calculation;
 public static class Ashtakoota
 {
     /// <summary>Identifies the exact rule tables used. Stored with every comparison result.</summary>
-    public const string RulesVersion = "ashtakoota-parashari-2";
+    public const string RulesVersion = "ashtakoota-parashari-3";
 
     /// <summary>Total points available across all eight kootas. Stated once; categories sum to it.</summary>
     public const int MaximumTotal = 36;
@@ -52,7 +52,16 @@ public static class Ashtakoota
 
         /// <summary>The Moon's position could not be computed for this profile, for a reason other than birth time.</summary>
         public const string MoonPositionUnavailable = "MoonPositionUnavailable";
+
+        /// <summary>Varna and Vashya are scored bride-to-groom; the request did not say which side is the bride.</summary>
+        public const string RolesNotGiven = "RolesNotGiven";
     }
+
+    /// <summary>Which side is the bride: <see cref="BrideIsA"/>, <see cref="BrideIsB"/>, or null when not given.</summary>
+    public const string BrideIsA = "A";
+
+    /// <inheritdoc cref="BrideIsA"/>
+    public const string BrideIsB = "B";
 
     /// <summary>The sign and nakshatra an Ashtakoota category needs, as consumed from the engine.</summary>
     /// <param name="SignIndex">Zero-based Moon sign, 0 = Aries.</param>
@@ -92,7 +101,7 @@ public static class Ashtakoota
     public sealed record Category(
         string Code,
         int Maximum,
-        int? Score,
+        double? Score,
         string? Reason,
         string? Side,
         string Note)
@@ -108,7 +117,7 @@ public static class Ashtakoota
     public sealed record Result(
         string RulesVersion,
         IReadOnlyList<Category> Categories,
-        int ScoredTotal,
+        double ScoredTotal,
         string Certainty);
 
     /// <summary>Certainty values. Closed set: a comparison is never partly-labelled.</summary>
@@ -119,12 +128,23 @@ public static class Ashtakoota
     }
 
     /// <summary>Assesses two sides. Categories are always all eight; unscored ones carry a reason.</summary>
-    public static Result Assess(Side sideA, Side sideB)
+    /// <param name="bride"><see cref="BrideIsA"/> or <see cref="BrideIsB"/>; the other side is the groom. Null leaves
+    /// the directional kootas (Varna, Vashya) unscored with <see cref="Reasons.RolesNotGiven"/>.</param>
+    public static Result Assess(Side sideA, Side sideB, string? bride = null)
     {
+        if (bride is not (null or BrideIsA or BrideIsB))
+            throw new ArgumentOutOfRangeException(nameof(bride), bride, "Bride must be A, B or null.");
+        var roles = bride switch
+        {
+            BrideIsA => ((Side Bride, Side Groom)?)(sideA, sideB),
+            BrideIsB => (sideB, sideA),
+            _ => null,
+        };
+
         var categories = new List<Category>(KootaCodes.Count)
         {
-            Varna(sideA, sideB),
-            Vashya(sideA, sideB),
+            Varna(sideA, sideB, roles),
+            Vashya(sideA, sideB, roles),
             Tara(sideA, sideB),
             Yoni(sideA, sideB),
             GrahaMaitri(sideA, sideB),
@@ -143,34 +163,33 @@ public static class Ashtakoota
 
     // --- Individual kootas ------------------------------------------------------------------------------------------
 
-    /// <summary>Varna: one of four birth-order classes; full point when A's varna is at least B's.</summary>
-    /// <remarks>
-    /// Control: the higher varna must not be lower than the partner's. A grader to B's 0 of 1 when A's class is lower.
-    /// </remarks>
-    private static Category Varna(Side a, Side b)
+    /// <summary>Varna: 1 point when the groom's varna is not below the bride's, else 0 (bride-to-groom).</summary>
+    private static Category Varna(Side a, Side b, (Side Bride, Side Groom)? roles)
     {
         if (Indeterminate(a, b) is { } gap) return gap("Varna");
+        if (roles is not { } r) return RolesMissing("Varna");
 
-        var varnaA = RashiClasses.VarnaRank(a.SignIndex);
-        var varnaB = RashiClasses.VarnaRank(b.SignIndex);
-        var score = varnaA >= varnaB ? 1 : 0;
+        var bride = RashiClasses.VarnaOf(r.Bride.SignIndex);
+        var groom = RashiClasses.VarnaOf(r.Groom.SignIndex);
+        var score = RashiClasses.VarnaRank(r.Groom.SignIndex) >= RashiClasses.VarnaRank(r.Bride.SignIndex) ? 1 : 0;
         return new Category("Varna", 1, score, null, null,
-            $"A varna {varnaA} vs B varna {varnaB}: {(score == 1 ? "A not below B" : "A below B")}.");
+            $"Bride {bride}, groom {groom}: {(score == 1 ? "groom not below bride" : "groom below bride")}.");
     }
 
-    /// <summary>Vashya: mutual attraction class; graded 0, 1 or 2 from the pair.</summary>
-    private static Category Vashya(Side a, Side b)
+    /// <summary>Vashya: the bride's class against the groom's in the standard grading table (0, 1/2, 1 or 2).</summary>
+    private static Category Vashya(Side a, Side b, (Side Bride, Side Groom)? roles)
     {
         if (Indeterminate(a, b) is { } gap) return gap("Vashya");
+        if (roles is not { } r) return RolesMissing("Vashya");
 
-        var vashyaA = RashiClasses.VashyaOf(a.SignIndex, a.DegreeInSign ?? 0.0);
-        var vashyaB = RashiClasses.VashyaOf(b.SignIndex, b.DegreeInSign ?? 0.0);
-
-        // Full marks for the same class; one for the two "middle" classes pairing; zero otherwise.
-        var score = vashyaA == vashyaB ? 2 : (IsAdjacentClass(vashyaA, vashyaB) ? 1 : 0);
-        return new Category("Vashya", 2, score, null, null,
-            $"A vashya {vashyaA} vs B vashya {vashyaB}: {score} of 2.");
+        var bride = RashiClasses.VashyaOf(r.Bride.SignIndex, r.Bride.DegreeInSign ?? 0.0);
+        var groom = RashiClasses.VashyaOf(r.Groom.SignIndex, r.Groom.DegreeInSign ?? 0.0);
+        var score = VashyaPoints[VashyaClasses.IndexOf(bride)][VashyaClasses.IndexOf(groom)];
+        return new Category("Vashya", 2, score, null, null, $"Bride {bride}, groom {groom}: {score.ToString(System.Globalization.CultureInfo.InvariantCulture)} of 2.");
     }
+
+    private static Category RolesMissing(string code) => new(code, MaximumByKoota[code], null, Reasons.RolesNotGiven,
+        null, "Not evaluated: this koota is scored bride-to-groom and the roles were not given.");
 
     /// <summary>Tara: the nakshatra count between the two Moons, scored in both directions.</summary>
     private static Category Tara(Side a, Side b)
@@ -297,14 +316,25 @@ public static class Ashtakoota
     // --- Classical tables -------------------------------------------------------------------------------------------
 
     // Varna and vashya classes come from RashiClasses (shared with the Avakhada table). Version 1 carried its own sign
-    // tables, which put the varnas on the wrong signs and misclassed Cancer, Leo, Capricorn, Aquarius, Scorpio and the
-    // half-signs; version 2 replaced them.
+    // tables, which put the varnas on the wrong signs and misclassed several vashyas; version 2 replaced them, and
+    // version 3 scores both kootas bride-to-groom with the grading table below.
 
-    /// <summary>The partial-credit pairs of the Vashya grading. This 2/1/0 grading predates version 2 and is not
-    /// itself taken from a cited table; only the classes it is applied to are.</summary>
-    private static bool IsAdjacentClass(string a, string b) =>
-        (a == "Manava" && b == "Chatushpada") || (a == "Chatushpada" && b == "Manava")
-        || (a == "Jalachara" && b == "Manava") || (a == "Manava" && b == "Jalachara");
+    private static readonly List<string> VashyaClasses = ["Chatushpada", "Manava", "Jalachara", "Vanachara", "Keeta"];
+
+    /// <summary>
+    /// Vashya points, bride's class (row) against groom's class (column), in the order of <see cref="VashyaClasses"/>.
+    /// Muhurta Chintamani, Vivaha Prakarana sl. 23 ("hitva mrigendram nararashi-vashyah sarve tathaisham jalajashca
+    /// bhakshyah, sarve 'pi simhasya vashe vinalim ..."), as tabulated in the standard koota table (onlinejyotish.com,
+    /// "Vashya Kootam").
+    /// </summary>
+    private static readonly double[][] VashyaPoints =
+    [
+        [2, 1, 1, 0, 1],      // bride Chatushpada
+        [1, 2, 0.5, 0, 1],    // bride Manava
+        [1, 0.5, 2, 1, 1],    // bride Jalachara
+        [0, 0, 1, 2, 0],      // bride Vanachara
+        [1, 0, 1, 0, 2],      // bride Keeta
+    ];
 
     /// <summary>Favourable tara: the 3rd, 5th, 7th and 9th are adverse; the rest are counted as favourable here.</summary>
     private static bool IsFavourableTara(int oneBasedTara)

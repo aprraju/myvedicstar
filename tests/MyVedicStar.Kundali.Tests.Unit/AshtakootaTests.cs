@@ -113,7 +113,7 @@ public sealed class AshtakootaTests
     [Fact]
     public void A_fully_known_pair_is_complete_and_its_categories_are_all_scored()
     {
-        var result = Ashtakoota.Assess(Side(0, 0), Side(4, 10));
+        var result = Ashtakoota.Assess(Side(0, 0), Side(4, 10), Ashtakoota.BrideIsB);
 
         Assert.Equal(Ashtakoota.CertaintyValues.Complete, result.Certainty);
         Assert.All(result.Categories, category => Assert.True(category.IsScored));

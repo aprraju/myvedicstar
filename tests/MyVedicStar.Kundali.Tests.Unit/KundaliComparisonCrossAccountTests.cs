@@ -103,11 +103,11 @@ public sealed class KundaliComparisonCrossAccountTests : IDisposable
 
         // Four ways to ask about a profile this caller does not own. A response that differs between them - in type,
         // code, message or payload - tells the caller that some id exists under another account.
-        var foreignAsSecond = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileA1, ProfileB1, Token));
-        var missingAsSecond = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileA1, random, Token));
-        var foreignAsFirst = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileB1, ProfileA1, Token));
-        var missingAsFirst = await Capture(() => facade.CompareAsync(accountAPrincipal, random, ProfileA1, Token));
-        var bothForeign = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileB1, ProfileB2, Token));
+        var foreignAsSecond = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileA1, ProfileB1, null, Token));
+        var missingAsSecond = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileA1, random, null, Token));
+        var foreignAsFirst = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileB1, ProfileA1, null, Token));
+        var missingAsFirst = await Capture(() => facade.CompareAsync(accountAPrincipal, random, ProfileA1, null, Token));
+        var bothForeign = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileB1, ProfileB2, null, Token));
 
         Assert.True(missingAsSecond.NotFounded, "a genuinely missing profile must be a not-found, or the baseline is wrong");
 
@@ -116,7 +116,7 @@ public sealed class KundaliComparisonCrossAccountTests : IDisposable
         AssertIndistinguishable(missingAsSecond, bothForeign);
 
         // And the same in the other direction: account B asking about account A's profiles.
-        var reverse = await Capture(() => facade.CompareAsync(accountBPrincipal, ProfileA1, ProfileB1, Token));
+        var reverse = await Capture(() => facade.CompareAsync(accountBPrincipal, ProfileA1, ProfileB1, null, Token));
         AssertIndistinguishable(missingAsSecond, reverse);
     }
 
@@ -126,15 +126,15 @@ public sealed class KundaliComparisonCrossAccountTests : IDisposable
         // A subtle leak: sort first, then read. If the implementation reported which SIDE failed - or failed in a
         // different order depending on canonical position - a caller could binary-search another account's profile ids
         // by which argument produced the not-found.
-        var aFirst = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileA1, ProfileB1, Token));
-        var bFirst = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileB1, ProfileA1, Token));
+        var aFirst = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileA1, ProfileB1, null, Token));
+        var bFirst = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileB1, ProfileA1, null, Token));
 
         AssertIndistinguishable(aFirst, bFirst);
 
         // B1 sorts before A2, so this pair swaps canonical position relative to the pair above; the refusal must not
         // move with it.
-        var lowerFirst = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileB1, ProfileA2, Token));
-        var higherFirst = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileA2, ProfileB1, Token));
+        var lowerFirst = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileB1, ProfileA2, null, Token));
+        var higherFirst = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileA2, ProfileB1, null, Token));
         AssertIndistinguishable(lowerFirst, higherFirst);
     }
 
@@ -143,7 +143,7 @@ public sealed class KundaliComparisonCrossAccountTests : IDisposable
     {
         // The strongest form of "per side": the request must stop before it can produce numbers from the profile the
         // caller DOES own, which would otherwise make the error message's timing a side channel.
-        var foreign = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileA1, ProfileB1, Token));
+        var foreign = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileA1, ProfileB1, null, Token));
         Assert.True(foreign.NotFounded);
 
         await repository.DidNotReceiveWithAnyArgs()
@@ -160,7 +160,7 @@ public sealed class KundaliComparisonCrossAccountTests : IDisposable
     [Fact]
     public async Task Comparing_a_profile_with_itself_is_a_validation_failure_not_a_not_found()
     {
-        var self = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileA1, ProfileA1, Token));
+        var self = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileA1, ProfileA1, null, Token));
 
         Assert.False(self.NotFounded);
         Assert.True(self.Failed);
@@ -172,7 +172,7 @@ public sealed class KundaliComparisonCrossAccountTests : IDisposable
     {
         // Ordering matters: if ownership were checked first, an id the caller does not own would report 404 for a
         // malformed request, and the difference between "not yours" and "invalid" would be observable.
-        var foreignSelf = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileB1, ProfileB1, Token));
+        var foreignSelf = await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileB1, ProfileB1, null, Token));
 
         Assert.True(foreignSelf.Failed);
         Assert.Equal(KundaliComparisonErrorCodes.SameProfile, foreignSelf.Error!.Message);
@@ -181,7 +181,7 @@ public sealed class KundaliComparisonCrossAccountTests : IDisposable
     [Fact]
     public async Task A_self_comparison_never_reaches_the_store()
     {
-        await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileA1, ProfileA1, Token));
+        await Capture(() => facade.CompareAsync(accountAPrincipal, ProfileA1, ProfileA1, null, Token));
         await repository.DidNotReceiveWithAnyArgs().StoreComparisonAsync(default, default!, default);
     }
 
@@ -196,7 +196,7 @@ public sealed class KundaliComparisonCrossAccountTests : IDisposable
         // against it. The engine is told to withhold the Moon for this profile BEFORE the request, because the facade
         // reads the engine for a Known-time side first - a snapshot alone would not stop the scored path.
         MakeBirthTimeUnknown(ProfileA2);
-        var comparison = await facade.CompareAsync(accountAPrincipal, ProfileA1, ProfileA2, Token);
+        var comparison = await facade.CompareAsync(accountAPrincipal, ProfileA1, ProfileA2, null, Token);
 
         Assert.Equal(8, comparison.Categories.Count);
         Assert.All(comparison.Categories, category =>
@@ -232,7 +232,7 @@ public sealed class KundaliComparisonCrossAccountTests : IDisposable
     {
         // Both sides unknown: whichever order they are requested in, neither side may contribute a 0.
         MakeBirthTimeUnknown(ProfileB2);
-        var comparison = await facade.CompareAsync(accountBPrincipal, ProfileB1, ProfileB2, Token);
+        var comparison = await facade.CompareAsync(accountBPrincipal, ProfileB1, ProfileB2, null, Token);
 
         Assert.All(comparison.Categories, category => Assert.Null(category.Score));
         Assert.All(comparison.Categories, category =>
@@ -246,7 +246,7 @@ public sealed class KundaliComparisonCrossAccountTests : IDisposable
         // canonical ordering B1 is the lower id, so B2 is the SECOND side whether it was requested first or last: the
         // label must stay "B" in both requests. An implementation that labelled by request position would print "A"
         // here and fail; one that labels by canonical position passes, which is what the pair rule requires.
-        var b2First = await facade.CompareAsync(accountBPrincipal, ProfileB2, ProfileB1, Token);
+        var b2First = await facade.CompareAsync(accountBPrincipal, ProfileB2, ProfileB1, null, Token);
         Assert.All(b2First.Categories, category => Assert.Equal("B", category.Side));
         Assert.All(b2First.Categories, category => Assert.Null(category.Score));
     }
@@ -256,7 +256,7 @@ public sealed class KundaliComparisonCrossAccountTests : IDisposable
     {
         // The guard against a test that "proves" indeterminate-by-never-scoring-anything: with two complete profiles
         // the same facade, real rules and engine must produce eight scored categories and a complete certainty.
-        var comparison = await facade.CompareAsync(accountBPrincipal, ProfileB1, ProfileB2, Token);
+        var comparison = await facade.CompareAsync(accountBPrincipal, ProfileB1, ProfileB2, ProfileB2, Token);
 
         Assert.Equal(8, comparison.Categories.Count);
         Assert.All(comparison.Categories, category =>
@@ -279,8 +279,8 @@ public sealed class KundaliComparisonCrossAccountTests : IDisposable
     {
         // Both profiles belong to account B: the pair must be one acCOUNT's pair, since a cross-account pair is
         // (correctly) refused before ordering is even observable.
-        var forward = await facade.CompareAsync(accountBPrincipal, ProfileB1, ProfileB2, Token);
-        var reversed = await facade.CompareAsync(accountBPrincipal, ProfileB2, ProfileB1, Token);
+        var forward = await facade.CompareAsync(accountBPrincipal, ProfileB1, ProfileB2, null, Token);
+        var reversed = await facade.CompareAsync(accountBPrincipal, ProfileB2, ProfileB1, null, Token);
 
         Assert.Equal(forward.PairKey, reversed.PairKey);
         Assert.Equal(forward.ProfileA, reversed.ProfileA);
@@ -310,37 +310,34 @@ public sealed class KundaliComparisonCrossAccountTests : IDisposable
     }
 
     [Fact]
-    public async Task Varna_still_reflects_direction_even_though_the_pair_identity_does_not()
+    public async Task Direction_comes_from_the_named_bride_never_from_profile_order()
     {
-        // Varna is directional BY DESIGN: it is computed from a canonical order, not from request order. The pair key is
-        // order-independent; the SCORE is not allowed to be order-independent in the sense of being direction-free.
-        // This test pins that the two facts coexist - a canonical ordering that silently swapped the sides would make
-        // the pair key right and the Varna score wrong.
-        var forward = await facade.CompareAsync(accountBPrincipal, ProfileB1, ProfileB2, Token);
-        var reversed = await facade.CompareAsync(accountBPrincipal, ProfileB2, ProfileB1, Token);
-
-        var varnaForward = forward.Categories.Single(category => category.Code == "Varna");
-        var varnaReversed = reversed.Categories.Single(category => category.Code == "Varna");
+        // Same bride, either request order: identical scores. Varna and Vashya are bride-to-groom (standard guna milan),
+        // so the only thing allowed to change them is which profile is named bride.
+        var forward = await facade.CompareAsync(accountBPrincipal, ProfileB1, ProfileB2, ProfileB2, Token);
+        var reversed = await facade.CompareAsync(accountBPrincipal, ProfileB2, ProfileB1, ProfileB2, Token);
 
         Assert.Equal(forward.PairKey, reversed.PairKey);
-        Assert.Equal(varnaForward.Score, varnaReversed.Score);
-        Assert.Null(varnaForward.Reason);
+        Assert.Equal(forward.Total, reversed.Total);
+        Assert.Equal(new KundaliComparisonRoles(ProfileB2, ProfileB1), forward.Roles);
 
-        // And the table is genuinely directional, which is what makes the equality above meaningful rather than
-        // tautological: scoring the SAME two Moons in the other argument order must be allowed to differ. If Varna were
-        // direction-free, an implementation that had swapped the sides would be undetectable from the response.
-        var canonical = Ashtakoota.Assess(SideOf(47.2), SideOf(300.1));
-        var swapped = Ashtakoota.Assess(SideOf(300.1), SideOf(47.2));
+        // Without roles the directional kootas are not evaluated, and say why.
+        var unnamed = await facade.CompareAsync(accountBPrincipal, ProfileB1, ProfileB2, null, Token);
+        Assert.All(unnamed.Categories.Where(c => c.Code is "Varna" or "Vashya"), category =>
+        {
+            Assert.Null(category.Score);
+            Assert.Equal(AshtakootaReasons.RolesNotGiven, category.Reason);
+        });
+        Assert.Null(unnamed.Roles);
 
-        var canonicalVarna = canonical.Categories.Single(category => category.Code == "Varna");
-        var swappedVarna = swapped.Categories.Single(category => category.Code == "Varna");
-
-        Assert.Equal(canonicalVarna.Score, varnaForward.Score);
-        Assert.True(canonicalVarna.Score != swappedVarna.Score ||
-                    canonical.Categories.Single(c => c.Code == "Vashya").Score !=
-                    swapped.Categories.Single(c => c.Code == "Vashya").Score,
-            "At least one directional koota must score differently when the sides are swapped; otherwise direction is " +
-            "not observable at all and this pair proves nothing about orientation.");
+        // And swapping the bride can change the score: Moon in Taurus (Vaishya, Chatushpada) and in Aquarius (Shudra,
+        // Manava). Groom Aquarius below bride Taurus scores Varna 0; the reverse scores 1.
+        var taurus = SideOf(47.2);
+        var aquarius = SideOf(300.1);
+        var brideTaurus = Ashtakoota.Assess(taurus, aquarius, Ashtakoota.BrideIsA);
+        var brideAquarius = Ashtakoota.Assess(taurus, aquarius, Ashtakoota.BrideIsB);
+        Assert.Equal(0, brideTaurus.Categories.Single(c => c.Code == "Varna").Score);
+        Assert.Equal(1, brideAquarius.Categories.Single(c => c.Code == "Varna").Score);
     }
 
     // ------------------------------------------------------------------------------------------------------------------
@@ -362,7 +359,7 @@ public sealed class KundaliComparisonCrossAccountTests : IDisposable
         Assert.Single(declared);
         Assert.Equal(typeof(Task<KundaliAshtakootaComparison>), declared[0].ReturnType);
 
-        var reached = await facade.CompareAsync(accountBPrincipal, ProfileB1, ProfileB2, Token);
+        var reached = await facade.CompareAsync(accountBPrincipal, ProfileB1, ProfileB2, null, Token);
         Assert.NotNull(reached);
     }
 
