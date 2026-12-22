@@ -1,3 +1,5 @@
+using MyVedicStar.Astronomy.Coordinates;
+using MyVedicStar.Astronomy.Core;
 namespace MyVedicStar.Kundali.Calculation;
 
 /// <summary>
@@ -12,25 +14,14 @@ namespace MyVedicStar.Kundali.Calculation;
 /// </remarks>
 public static class KpAyanamsa
 {
-    /// <summary>J1900.0 (1899-12-31 12:00 TT).</summary>
-    public const double EpochJulianDay = 2415020.0;
-
-    /// <summary>The KP ayanamsa at the epoch: 360° − 337.636111° (sweph.h).</summary>
-    public const double EpochDegrees = 360.0 - 337.636111;
-
     /// <summary>Name the section publishes, so a reader knows which definition was used.</summary>
     public const string Name = "Krishnamurti (KP Reader I; Swiss Ephemeris SE_SIDM_KRISHNAMURTI)";
 
+    /// <summary>The astronomy package's Krishnamurti ayanamsa (360° − 337.636111° at J1900.0, IAU 1976 precession -
+    /// the same definition and polynomial as the engine's Lahiri). The package takes TT; at UT the difference is
+    /// ΔT × 50″/yr, far below a milli-arcsecond.</summary>
     public static double Degrees(double julianDayUt) =>
-        EpochDegrees + ((GeneralPrecessionArcSeconds(Centuries(julianDayUt))
-                         - GeneralPrecessionArcSeconds(Centuries(EpochJulianDay))) / 3600.0);
-
-    private static double Centuries(double julianDay) => (julianDay - 2451545.0) / 36525.0;
-
-    /// <summary>General precession in longitude (Lieske et al. 1977, IAU 1976), the polynomial the engine's Lahiri
-    /// ayanamsa uses, so the two differ by their epoch values and nothing else.</summary>
-    private static double GeneralPrecessionArcSeconds(double t) =>
-        (5029.0966 * t) + (1.11113 * t * t) - (0.000006 * t * t * t);
+        Ayanamsa.For(AyanamsaKind.Krishnamurti, julianDayUt);
 }
 
 /// <summary>The KP lords of a longitude: sign, star (nakshatra), sub and sub-sub.</summary>
