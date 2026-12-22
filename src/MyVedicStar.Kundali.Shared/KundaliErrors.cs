@@ -51,6 +51,9 @@ public static class KundaliErrors
     /// <summary>KUN-13: the requested timezone is not a resolvable IANA zone.</summary>
     public const string InvalidTimezone = "The timezone is invalid or unsupported.";
 
+    /// <summary>KP ruling planets: the latitude or longitude is outside the valid range.</summary>
+    public const string InvalidCoordinates = "The latitude or longitude is out of range.";
+
     /// <summary>KUN-14: the requested interpretation domain is not one of the closed set.</summary>
     public const string InvalidInterpretationDomain =
         "The interpretation domain is not one this service produces.";

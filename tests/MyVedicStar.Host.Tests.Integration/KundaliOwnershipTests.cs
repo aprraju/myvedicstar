@@ -29,7 +29,7 @@ public sealed partial class KundaliOwnershipTests
             .OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.Metadata.GetMetadata<ControllerActionDescriptor>() is not null)
             .Where(endpoint => endpoint.Metadata.GetRequiredMetadata<ControllerActionDescriptor>()
-                .ControllerTypeInfo.Name == "KundaliController")
+                .ControllerTypeInfo.Name is "KundaliController" or "KundaliSystemsController")
             .ToArray();
 
     [Fact]

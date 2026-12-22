@@ -15,6 +15,7 @@ public static class KundaliBusinessRegistration
         services.TryAddSingleton(KundaliEngineVersions.Foundation);
         services.AddScoped<KundaliValidator>();
         services.AddScoped<IKundaliFacade, KundaliFacade>();
+        services.AddScoped<IKundaliSystemsFacade, KundaliSystemsFacade>();
 
         // Composition supplies the real reader; this default keeps the facade constructible in isolation so a test
         // or host that does not wire astronomy still resolves. It reports the analytical provider's identity, which
@@ -30,6 +31,7 @@ public static class KundaliBusinessRegistration
         services.TryAddScoped<IKundaliAshtakootaRules, UnconfiguredAshtakootaRules>();
         services.TryAddScoped<IKundaliShadbalaRules, UnconfiguredShadbalaRules>();
         services.TryAddScoped<IKundaliYogaRules, UnconfiguredYogaRules>();
+        services.TryAddScoped<IKundaliKpRules, UnconfiguredKpRules>();
 
         // api#54 (KUN-14): the provider-backed narrator is supplied by composition. The default narrates nothing and
         // reports ai-disabled, rather than returning invented prose: a host without a model must still serve every other
