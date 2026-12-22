@@ -14,7 +14,8 @@ public static class KundaliCapabilities
 
     /// <summary>Divisionals returned only provisional (with a boundary distance), never as definitive facts. D60
     /// (Shashtiamsa) is a half-degree cut and additionally needs an arc-second Lagna, which this provider set does
-    /// not reach.</summary>
+    /// not reach. Its graha placements are computed by the BPHS 6.33 rule and served with precision "provisional"
+    /// (wire: "approximate", reason "provisional-divisional"); its Lagna sign is not published.</summary>
     public static readonly IReadOnlyList<int> ProvisionalDivisionalCharts = [60];
 
     /// <summary>Shadbala components that are computed. Chesta Bala is deliberately absent; see
@@ -86,7 +87,7 @@ public static class KundaliCapabilities
         PublishesAshtakootaComparison,
         AshtakootaComparisonIndeterminateReasons,
         [
-            "D60 and divisionals finer than D9 are returned provisional only, with a boundary distance; they are never asserted as definitive.",
+            "D60 is placed by the BPHS Shashtiamsa rule but returned provisional only (approximate, without a Lagna marker); divisionals finer than D9 are never asserted as definitive.",
             "Shadbala Chesta Bala is not computed; any Shadbala total is partial and is not a classical required-rupas verdict.",
             "Tight Nakshatra and pada boundaries are not asserted; a placement inside the accuracy budget is marked provisional.",
             "Rahu/Ketu use the mean lunar node; true-node positions are not produced.",

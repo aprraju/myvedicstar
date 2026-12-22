@@ -511,6 +511,11 @@ public static class KundaliUnsupportedReasons
     /// <summary>The dasha sequence exists, but the queried instant falls outside its span. Neither a birth-time problem
     /// nor an unvalidated value: the chain is the engine's own output and simply does not cover this moment.</summary>
     public const string OutsideDashaSpan = "outside-dasha-span";
+
+    /// <summary>The divisional is in the capability boundary's provisional list (D60): its placements are computed by
+    /// the classical rule, but its cut is narrower than the position accuracy budget, so it is never presented as a
+    /// definitive chart.</summary>
+    public const string ProvisionalDivisional = "provisional-divisional";
 }
 
 /// <summary>One field that could not be computed, with a reason code. The path is the response property name so a
@@ -687,7 +692,10 @@ public sealed record KundaliChartsSection(
     int Divisional,
     string Method,
     IReadOnlyList<KundaliChartHouse> Houses,
-    KundaliChartPrecision Precision);
+    KundaliChartPrecision Precision,
+    /// <summary>The ascendant's sign in this divisional, when the engine published the ascendant and the division's
+    /// cut absorbs its accuracy budget. Null otherwise; a chart without it has no Lagna marker.</summary>
+    string? AscendantSign = null);
 
 /// <summary>One house of the chart: a sign, and the planets placed in it with the exact degree within that sign.</summary>
 public sealed record KundaliChartHouse(string Sign, IReadOnlyList<KundaliChartPlacement> Placements);
@@ -695,7 +703,8 @@ public sealed record KundaliChartHouse(string Sign, IReadOnlyList<KundaliChartPl
 public sealed record KundaliChartPlacement(string Planet, string Sign, decimal DegreeWithinSign);
 
 /// <summary>
-/// Why a chart's placements are or are not trustworthy. <c>Status</c> is <c>validated</c> or <c>unvalidated-reference</c>;
+/// Why a chart's placements are or are not trustworthy. <c>Status</c> is <c>validated</c>, <c>provisional</c> (placed by
+/// the classical rule for a division the capability boundary lists as provisional) or <c>unvalidated-reference</c>;
 /// the reason is a capability code, never free prose.
 /// </summary>
 public sealed record KundaliChartPrecision(string Status, string? Reason);

@@ -218,19 +218,63 @@ public sealed class NatalGrahaSectionsTests
     }
 
     [Fact]
-    public async Task The_provisional_d60_is_an_explained_unplaced_chart_not_a_server_error()
+    public async Task The_provisional_d60_places_all_nine_but_is_never_presented_as_definitive()
     {
-        // D60 passes the facade's capability check (provisional) but has no mapping rule; the mapper refuses it. That
-        // refusal used to escape as an ArgumentOutOfRangeException - a 500 - as soon as any graha was published.
+        // D60 used to be an unplaced chart because no Shashtiamsa rule existed. The BPHS rule is now implemented, so the
+        // grahas are placed - but the capability boundary keeps D60 provisional, and the precision says so.
         var section = await facade.GetChartsAsync(user, profileId, 60, Token);
 
-        Assert.Empty(section.Houses);
-        Assert.Equal("unvalidated-reference", section.Precision.Status);
-        Assert.Equal(KundaliUnsupportedReasons.EngineUnavailable, section.Precision.Reason);
+        var placed = section.Houses.SelectMany(house => house.Placements).ToArray();
+        Assert.Equal(NatalGrahaPlacements.All.OrderBy(name => name), placed.Select(p => p.Planet).OrderBy(name => name));
+        Assert.Equal("provisional", section.Precision.Status);
+        Assert.Equal(KundaliUnsupportedReasons.ProvisionalDivisional, section.Precision.Reason);
+
+        // Mars at Libra 21 deg: 42 half-degree parts, 42 mod 12 = 6, the 7th sign from Libra: Aries.
+        Assert.Equal("Aries", placed.Single(p => p.Planet == "Mars").Sign);
 
         var json = JsonSerializer.Serialize(KundaliChartsSectionResponse.From(section), ApiJson);
         UiContractConformanceTests.AssertUiSchemaAccepts(
-            "kundali-charts.ts", "divisionalChartResponseSchema", json, "charts-d60-unplaced");
+            "kundali-charts.ts", "divisionalChartResponseSchema", json, "charts-d60-provisional");
+        using var document = JsonDocument.Parse(json);
+        var precision = document.RootElement.GetProperty("precision");
+        Assert.Equal("approximate", precision.GetProperty("status").GetString());
+        Assert.Equal("provisional-divisional", precision.GetProperty("reason").GetString());
+        // No Lagna marker on D60: a half-degree cut needs an arc-second Lagna the provider set does not reach.
+        Assert.False(document.RootElement.TryGetProperty("ascendantSign", out _));
+    }
+
+    [Theory]
+    [InlineData(1, "Aries")]    // Lagna at Aries 15 deg
+    [InlineData(9, "Leo")]      // Aries is movable: navamsas from Aries; 15 / 3.333 -> the 5th -> Leo
+    [InlineData(3, "Leo")]      // second drekkana: the 5th from Aries
+    [InlineData(12, "Libra")]   // 15 / 2.5 -> the 7th dwadasamsa from Aries
+    public async Task The_published_ascendant_marks_the_lagna_sign_of_each_divisional(int divisional, string expected)
+    {
+        engine.Calculate(Arg.Any<KundaliEngineInput>()).Returns(AllNine() with { SiderealAscendantLongitude = 15.0 });
+
+        var section = await facade.GetChartsAsync(user, profileId, divisional, Token);
+        Assert.Equal(expected, section.AscendantSign);
+
+        var json = JsonSerializer.Serialize(KundaliChartsSectionResponse.From(section), ApiJson);
+        UiContractConformanceTests.AssertUiSchemaAccepts(
+            "kundali-charts.ts", "divisionalChartResponseSchema", json, $"charts-d{divisional}-with-lagna");
+        using var document = JsonDocument.Parse(json);
+        Assert.Equal(expected, document.RootElement.GetProperty("ascendantSign").GetString());
+        // The Lagna names one of the houses the chart publishes, so a client can always find it.
+        Assert.Contains(document.RootElement.GetProperty("houses").EnumerateArray(),
+            house => house.GetProperty("sign").GetString() == expected);
+    }
+
+    [Fact]
+    public async Task A_withheld_ascendant_leaves_the_chart_without_a_lagna_marker()
+    {
+        // AllNine() carries no ascendant: the engine withheld it. Nothing is guessed in its place.
+        var section = await facade.GetChartsAsync(user, profileId, 1, Token);
+
+        Assert.Null(section.AscendantSign);
+        var json = JsonSerializer.Serialize(KundaliChartsSectionResponse.From(section), ApiJson);
+        using var document = JsonDocument.Parse(json);
+        Assert.False(document.RootElement.TryGetProperty("ascendantSign", out _));
     }
 
     [Fact]

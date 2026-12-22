@@ -775,19 +775,34 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
             : new KundaliChartPrecision(UnvalidatedReferenceStatus,
                 KundaliUnsupportedReasons.UnvalidatedReference);
 
-        // A division the capability boundary accepts only provisionally (D60) has no mapping rule in the calculation
-        // project, which refuses rather than approximates. Asking it anyway threw and surfaced as a 500; the honest
-        // answer is an unplaced chart that says the engine cannot produce this division's signs.
+        // A division with no mapping rule in the calculation project is refused there rather than approximated, so the
+        // honest answer is an unplaced chart that says the engine cannot produce this division's signs (never a 500).
         if (!divisionalMapper.IsImplemented(divisional))
             precision = new KundaliChartPrecision(UnvalidatedReferenceStatus,
                 KundaliUnsupportedReasons.EngineUnavailable);
+        // A division the capability boundary lists as provisional (D60) is placed by its classical rule but never
+        // presented as definitive: its cut is narrower than the position accuracy budget (ADR-0016 section 3).
+        else if (precision.Status == ValidatedStatus && KundaliCapabilities.IsProvisionalDivisional(divisional))
+            precision = new KundaliChartPrecision(ProvisionalStatus, KundaliUnsupportedReasons.ProvisionalDivisional);
 
+        var placed = precision.Status is ValidatedStatus or ProvisionalStatus;
         return new KundaliChartsSection(
             divisional,
             DivisionalMethodName(divisional),
-            precision.Status == ValidatedStatus ? BuildHouses(divisional, engine) : [],
-            precision);
+            placed ? BuildHouses(divisional, engine) : [],
+            precision,
+            placed ? AscendantSignIn(divisional, engine) : null);
     }
+
+    /// <summary>
+    /// The Lagna's sign in this divisional, so a chart can mark the first house and count the others from it. Absent
+    /// when the engine withheld the ascendant, and for a provisional division: D60 needs an arc-second Lagna that this
+    /// provider set does not reach, so a D60 Lagna would be a guess (ADR-0016 section 3).
+    /// </summary>
+    private string? AscendantSignIn(int divisional, KundaliEngineResult engine) =>
+        engine.SiderealAscendantLongitude is { } ascendant && !KundaliCapabilities.IsProvisionalDivisional(divisional)
+            ? KundaliSigns.NameOf(divisionalMapper.SignIn(divisional, ascendant))
+            : null;
 
     /// <summary>Builds the twelve sign houses and places every graha the engine published.</summary>
     private IReadOnlyList<KundaliChartHouse> BuildHouses(int divisional, KundaliEngineResult engine)
@@ -808,6 +823,7 @@ internal sealed class KundaliFacade(IKundaliProfileReader profiles, IKundaliRepo
 
     private const string ValidatedStatus = "validated";
     private const string UnvalidatedReferenceStatus = "unvalidated-reference";
+    private const string ProvisionalStatus = "provisional";
 
     private static string DivisionalMethodName(int divisional) => divisional switch
     {

@@ -331,13 +331,18 @@ public sealed record KundaliChartsSectionResponse(
     string Divisional,
     string Method,
     IReadOnlyList<KundaliChartHouseResponse> Houses,
-    KundaliChartPrecisionResponse Precision)
+    KundaliChartPrecisionResponse Precision,
+    /// <summary>The Lagna's sign in this divisional (UI contract <c>ascendantSign</c>, optional). Omitted, never null,
+    /// when unknown: the schema rejects null and a missing Lagna draws no marker.</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? AscendantSign = null)
 {
     public static KundaliChartsSectionResponse From(MyVedicStar.Kundali.Shared.KundaliChartsSection value) => new(
         DivisionalName(value.Divisional),
         value.Method,
         value.Houses.Select(KundaliChartHouseResponse.From).ToArray(),
-        KundaliChartPrecisionResponse.From(value.Precision));
+        KundaliChartPrecisionResponse.From(value.Precision),
+        value.AscendantSign);
 
     /// <summary>
     /// Maps the divisional NUMBER the engine uses onto the UI schema's closed string enum (api#323).
@@ -389,7 +394,7 @@ public sealed record KundaliChartPlacementResponse(
 }
 
 /// <summary>Chart precision in the UI's vocabulary: the business layer's <c>validated</c> is the UI's <c>computed</c>
-/// (every published placement passed the reference gate). A null reason is omitted, because the schema rejects null.
+/// (every published placement passed the reference gate) and <c>provisional</c> (D60) is the UI's <c>approximate</c>. A null reason is omitted, because the schema rejects null.
 /// </summary>
 public sealed record KundaliChartPrecisionResponse(
     string Status,
@@ -397,7 +402,12 @@ public sealed record KundaliChartPrecisionResponse(
     string? Reason)
 {
     public static KundaliChartPrecisionResponse From(MyVedicStar.Kundali.Shared.KundaliChartPrecision value) =>
-        new(value.Status == "validated" ? "computed" : value.Status, value.Reason);
+        new(value.Status switch
+        {
+            "validated" => "computed",
+            "provisional" => "approximate",
+            _ => value.Status
+        }, value.Reason);
 }
 
 
