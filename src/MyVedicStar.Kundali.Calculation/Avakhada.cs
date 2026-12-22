@@ -6,13 +6,9 @@ namespace MyVedicStar.Kundali.Calculation;
 /// <remarks>
 /// <para><b>Sources, per attribute.</b></para>
 /// <list type="bullet">
-/// <item><b>Varna</b> and <b>Tatva</b>: BPHS ch. 4 slokas 6-24 (Santhanam), which names the element of every sign and
-/// the caste of nine of them (Aries and Leo and Sagittarius royal, Taurus and Virgo business, Cancer and Scorpio
-/// Brahmin, Libra and Aquarius Sudra). The three it leaves unstated (Gemini, Capricorn, Pisces) follow the same
-/// triplicity cycle (water Brahmin, fire Kshatriya, earth Vaishya, air Shudra) that the stated nine obey.</item>
-/// <item><b>Vashya</b>: the sign's form as BPHS ch. 4 gives it - quadruped (Chatushpada), biped (Manava), centipede
-/// (Keeta) or footless/aquatic (Jalachara) - with Sagittarius biped in its first half and quadruped in its second, and
-/// Capricorn quadruped in its first half and aquatic in its second (BPHS 4.17-20).</item>
+/// <item><b>Tatva</b>: BPHS ch. 4 slokas 6-24 (Santhanam), which names the element of every sign.</item>
+/// <item><b>Varna</b> and <b>Vashya</b>: <see cref="RashiClasses"/>, the same table Ashtakoota scores with (BPHS 4 for
+/// varna; the koota classes of Muhurta Chintamani, Vivaha 23, with the half-sign rule, for vashya).</item>
 /// <item><b>Yoni, Gana, Nadi</b>: the nakshatra tables the Ashtakoota section scores with (one table, never two).</item>
 /// <item><b>Nakshatra lord</b>: the Vimshottari order (BPHS 46), Ketu from Ashwini.</item>
 /// </list>
@@ -23,7 +19,7 @@ namespace MyVedicStar.Kundali.Calculation;
 public static class Avakhada
 {
     /// <summary>Identifies these tables. A table edit is a version bump.</summary>
-    public const string RulesVersion = "avakhada-bphs-1";
+    public const string RulesVersion = "avakhada-bphs-2";
 
     /// <summary>Reason code for an attribute this module has no cited table for.</summary>
     public const string NoCitedSource = "no-cited-source";
@@ -48,7 +44,6 @@ public static class Avakhada
 
     private static readonly string[] Tatvas = ["Fire", "Earth", "Air", "Water"];
 
-    private static readonly string[] Varnas = ["Kshatriya", "Vaishya", "Shudra", "Brahmin"];
 
     /// <summary>One nakshatra position: name, 1-based pada and Vimshottari lord.</summary>
     public sealed record NakshatraPosition(int Number, string Name, int Pada, string Lord);
@@ -106,23 +101,9 @@ public static class Avakhada
     /// <summary>Element by sign: Aries fire, Taurus earth, Gemini air, Cancer water, and so on (BPHS 4).</summary>
     public static string TatvaOf(int sign) => Tatvas[((sign % 12) + 12) % 12 % 4];
 
-    /// <summary>Varna by sign (BPHS 4): the fire signs Kshatriya, earth Vaishya, air Shudra, water Brahmin.</summary>
-    public static string VarnaOf(int sign) => Varnas[((sign % 12) + 12) % 12 % 4];
+    /// <summary>Varna by sign; see <see cref="RashiClasses.VarnaOf"/>.</summary>
+    public static string VarnaOf(int sign) => RashiClasses.VarnaOf(sign);
 
-    /// <summary>Vashya class by the sign's form (BPHS 4), with the half-sign rule for Sagittarius and Capricorn.</summary>
-    public static string VashyaOf(double siderealLongitude)
-    {
-        var longitude = KundaliEngine.Normalize(siderealLongitude);
-        var sign = KundaliEngine.SignOf(longitude);
-        var firstHalf = longitude - (sign * 30.0) < 15.0;
-        return sign switch
-        {
-            0 or 1 or 4 => "Chatushpada",
-            2 or 5 or 6 or 10 => "Manava",
-            3 or 7 => "Keeta",
-            8 => firstHalf ? "Manava" : "Chatushpada",
-            9 => firstHalf ? "Chatushpada" : "Jalachara",
-            _ => "Jalachara",
-        };
-    }
+    /// <summary>Vashya class; see <see cref="RashiClasses.VashyaOf(double)"/>.</summary>
+    public static string VashyaOf(double siderealLongitude) => RashiClasses.VashyaOf(siderealLongitude);
 }

@@ -19,7 +19,7 @@ namespace MyVedicStar.Kundali.Calculation;
 public static class Ashtakoota
 {
     /// <summary>Identifies the exact rule tables used. Stored with every comparison result.</summary>
-    public const string RulesVersion = "ashtakoota-parashari-1";
+    public const string RulesVersion = "ashtakoota-parashari-2";
 
     /// <summary>Total points available across all eight kootas. Stated once; categories sum to it.</summary>
     public const int MaximumTotal = 36;
@@ -59,15 +59,27 @@ public static class Ashtakoota
     /// <param name="NakshatraIndex">Zero-based nakshatra, 0 = Ashwini.</param>
     /// <param name="Available">False when either is undefined; every field is then meaningless.</param>
     /// <param name="UnavailableReason">A <see cref="Reasons"/> value when <paramref name="Available"/> is false.</param>
+    /// <param name="DegreeInSign">Degrees the Moon has travelled in its sign. Vashya needs it for the half-sign rule of
+    /// Sagittarius and Capricorn; when absent those two signs are classed by their first half.</param>
     public readonly record struct Side(
         int SignIndex,
         int NakshatraIndex,
         bool Available,
-        string? UnavailableReason)
+        string? UnavailableReason,
+        double? DegreeInSign = null)
     {
         public static Side Unavailable(string reason) => new(0, 0, false, reason);
 
-        public static Side Of(int signIndex, int nakshatraIndex) => new(signIndex, nakshatraIndex, true, null);
+        public static Side Of(int signIndex, int nakshatraIndex, double? degreeInSign = null) =>
+            new(signIndex, nakshatraIndex, true, null, degreeInSign);
+
+        /// <summary>A side read from a sidereal Moon longitude: sign, nakshatra and degree in sign together.</summary>
+        public static Side FromMoon(double siderealLongitude)
+        {
+            var longitude = ((siderealLongitude % 360.0) + 360.0) % 360.0;
+            var sign = (int)(longitude / 30.0) % 12;
+            return Of(sign, (int)(longitude / (360.0 / 27.0)) % 27, longitude - (sign * 30.0));
+        }
     }
 
     /// <summary>One category's outcome: either a score, or a reason, never both.</summary>
@@ -139,8 +151,8 @@ public static class Ashtakoota
     {
         if (Indeterminate(a, b) is { } gap) return gap("Varna");
 
-        var varnaA = SignVarna[a.SignIndex];
-        var varnaB = SignVarna[b.SignIndex];
+        var varnaA = RashiClasses.VarnaRank(a.SignIndex);
+        var varnaB = RashiClasses.VarnaRank(b.SignIndex);
         var score = varnaA >= varnaB ? 1 : 0;
         return new Category("Varna", 1, score, null, null,
             $"A varna {varnaA} vs B varna {varnaB}: {(score == 1 ? "A not below B" : "A below B")}.");
@@ -151,8 +163,8 @@ public static class Ashtakoota
     {
         if (Indeterminate(a, b) is { } gap) return gap("Vashya");
 
-        var vashyaA = SignVashya[a.SignIndex];
-        var vashyaB = SignVashya[b.SignIndex];
+        var vashyaA = RashiClasses.VashyaOf(a.SignIndex, a.DegreeInSign ?? 0.0);
+        var vashyaB = RashiClasses.VashyaOf(b.SignIndex, b.DegreeInSign ?? 0.0);
 
         // Full marks for the same class; one for the two "middle" classes pairing; zero otherwise.
         var score = vashyaA == vashyaB ? 2 : (IsAdjacentClass(vashyaA, vashyaB) ? 1 : 0);
@@ -284,19 +296,12 @@ public static class Ashtakoota
 
     // --- Classical tables -------------------------------------------------------------------------------------------
 
-    /// <summary>Sign varna, one of 4 (lowest) to 0 (highest): Brahmin 3, Kshatriya 2, Vaishya 1, Shudra 0.</summary>
-    private static readonly int[] SignVarna =
-    [
-        2, 1, 3, 0, 1, 3, 0, 2, 1, 3, 0, 2  // Aries..Pisces: Kshatriya, Vaishya, Brahmin, Shudra, ...
-    ];
+    // Varna and vashya classes come from RashiClasses (shared with the Avakhada table). Version 1 carried its own sign
+    // tables, which put the varnas on the wrong signs and misclassed Cancer, Leo, Capricorn, Aquarius, Scorpio and the
+    // half-signs; version 2 replaced them.
 
-    /// <summary>Sign vashya class, used only for the equality/adjacency comparison above.</summary>
-    private static readonly string[] SignVashya =
-    [
-        "Chatushpada", "Chatushpada", "Manava", "Jalachara", "Vanachara", "Manava",
-        "Manava", "Keeta", "Chatushpada", "Manava", "Jalachara", "Jalachara"
-    ];
-
+    /// <summary>The partial-credit pairs of the Vashya grading. This 2/1/0 grading predates version 2 and is not
+    /// itself taken from a cited table; only the classes it is applied to are.</summary>
     private static bool IsAdjacentClass(string a, string b) =>
         (a == "Manava" && b == "Chatushpada") || (a == "Chatushpada" && b == "Manava")
         || (a == "Jalachara" && b == "Manava") || (a == "Manava" && b == "Jalachara");

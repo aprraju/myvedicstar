@@ -29,7 +29,7 @@ internal sealed class KundaliAshtakootaRulesAdapter : IKundaliAshtakootaRules
     }
 
     private static Ashtakoota.Side ToCalculation(AshtakootaSide side) => side.Available
-        ? Ashtakoota.Side.Of(side.SignIndex, side.NakshatraIndex)
+        ? Ashtakoota.Side.Of(side.SignIndex, side.NakshatraIndex, side.DegreeInSign)
         : Ashtakoota.Side.Unavailable(side.UnavailableReason ?? AshtakootaReasons.MoonPositionUnavailable);
 }
 

@@ -187,11 +187,14 @@ public interface IKundaliAshtakootaRules
 /// <param name="NakshatraIndex">Zero-based nakshatra, 0 = Ashwini.</param>
 /// <param name="Available">False when the Moon is undefined; every other field is then meaningless.</param>
 /// <param name="UnavailableReason">A reason code when <paramref name="Available"/> is false.</param>
-public sealed record AshtakootaSide(int SignIndex, int NakshatraIndex, bool Available, string? UnavailableReason)
+/// <param name="DegreeInSign">Degrees travelled in the sign; Vashya needs it for the Sagittarius/Capricorn halves.</param>
+public sealed record AshtakootaSide(int SignIndex, int NakshatraIndex, bool Available, string? UnavailableReason,
+    double? DegreeInSign = null)
 {
     public static AshtakootaSide Unavailable(string reason) => new(0, 0, false, reason);
 
-    public static AshtakootaSide Of(int signIndex, int nakshatraIndex) => new(signIndex, nakshatraIndex, true, null);
+    public static AshtakootaSide Of(int signIndex, int nakshatraIndex, double? degreeInSign = null) =>
+        new(signIndex, nakshatraIndex, true, null, degreeInSign);
 }
 
 /// <summary>One category result across the port boundary.</summary>
