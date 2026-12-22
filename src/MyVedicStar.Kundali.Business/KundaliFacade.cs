@@ -9,6 +9,7 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
     IKundaliAlertRepository alerts,
     KundaliValidator validator, KundaliEngineVersions versions, IKundaliAstronomyMetadataReader metadataReader,
     IKundaliCalculationEngine calculationEngine, IKundaliDivisionalMapper divisionalMapper,
+    IKundaliBhavaRules bhavaRules,
     IKundaliDignityRules dignityRules, IKundaliAshtakavargaRules ashtakavargaRules,
     IKundaliAshtakootaRules ashtakootaRules,
     IKundaliShadbalaRules shadbalaRules,
@@ -629,7 +630,7 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
 
         var (mahadashas, path) = requested switch
         {
-            YoginiSystem => BuildYogini(timeline, queryAt, gaps),
+            YoginiSystem => BuildYogini(timeline, gaps),
             CharaSystem => BuildChara(timeline, gaps),
             _ => (timeline.Mahadashas.Select(ToDasha).ToArray(),
                 timeline.PeriodPath.Select(level => new KundaliDasha(level.Lord, level.Level, level.StartUtc,
@@ -646,6 +647,50 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
             gaps.ToArray());
     }
 
+    /// <summary>Levels each system can be drilled to: Vimshottari four, Yogini and Chara two.</summary>
+    private static int DashaLevelsOf(string system) => system == VimshottariSystem ? 4 : 2;
+
+    public async Task<KundaliDashaPeriods> GetDashaPeriodsAsync(ClaimsPrincipal user, Guid profileId, string system,
+        IReadOnlyList<int> path, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var requested = string.IsNullOrWhiteSpace(system) ? VimshottariSystem : system.Trim().ToLowerInvariant();
+        if (!KnownSystems.Contains(requested, StringComparer.Ordinal))
+        {
+            throw new ValidationException(
+                "Unknown dasha system. Supported values are vimshottari, yogini and chara.");
+        }
+
+        if (path.Count >= DashaLevelsOf(requested) || path.Any(index => index < 0))
+        {
+            throw new ValidationException(KundaliErrors.InvalidDashaPath);
+        }
+
+        var display = await ReadOwnedDisplayAsync(user, profileId, token);
+        var metadata = await metadataReader.GetAsync(user, token);
+        var timeline = calculationEngine.CalculateDashaTimeline(new KundaliDashaQuery(
+            new KundaliEngineInput(display.BirthDate, display.BirthTimeMode, display.BirthTime, display.Latitude,
+                display.Longitude, display.TimezoneId, metadata.Ayanamsa),
+            clock.GetUtcNow(), requested, path));
+
+        var gaps = timeline.Gaps.Select(gap => new KundaliUnsupportedField(gap.Path, gap.Reason)).ToList();
+        if (timeline.Children is not { } children)
+        {
+            // The system's timeline is withheld for this chart; the engine's gaps say why.
+            gaps.Add(new KundaliUnsupportedField(DashaPath.Periods, KundaliUnsupportedReasons.EngineUnavailable));
+            return new KundaliDashaPeriods(requested, display.TimezoneId, path, [], [], gaps.ToArray());
+        }
+
+        if (!children.Found)
+            throw new ValidationException(KundaliErrors.InvalidDashaPath);
+
+        return new KundaliDashaPeriods(requested, display.TimezoneId, path,
+            children.Chain.Select(ToDasha).ToArray(), children.Children.Select(ToDasha).ToArray(), gaps.ToArray());
+    }
+
+    private static KundaliDasha ToDasha(KundaliEngineDashaLevel level) =>
+        new(level.Lord, level.Level, level.StartUtc, level.EndUtc);
+
     /// <summary>Gap paths used by the dasha section. Constants rather than literals so the reason and the field it
     /// describes cannot drift apart.</summary>
     private static class DashaPath
@@ -654,13 +699,14 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
         internal const string PeriodPath = "PeriodPath";
         internal const string Yogini = "YoginiPeriods";
         internal const string Chara = "CharaSignPeriods";
+        internal const string Periods = "Periods";
     }
 
 
-    /// <summary>Yogini periods rendered as dasha entries; the path is the single period containing the instant, since
-    /// Yogini sub-periods are not implemented.</summary>
+    /// <summary>Yogini periods rendered as dasha entries; the path is the dasha and antardasha containing the
+    /// instant.</summary>
     private static (IReadOnlyList<KundaliDasha> Periods, IReadOnlyList<KundaliDasha> Path) BuildYogini(
-        KundaliEngineDashaTimeline timeline, DateTimeOffset queryAt, List<KundaliUnsupportedField> gaps)
+        KundaliEngineDashaTimeline timeline, List<KundaliUnsupportedField> gaps)
     {
         if (timeline.YoginiPeriods is not { Count: > 0 } yogini)
         {
@@ -680,15 +726,10 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
             .Select(period => new KundaliDasha(period.Name, "Yogini", period.StartUtc, period.EndUtc))
             .ToArray();
 
-        var current = yogini.FirstOrDefault(period => queryAt >= period.StartUtc && queryAt < period.EndUtc);
-
-        // Yogini antara periods are a further level we have not built; say so rather than implying the mahadasha is
-        // the whole answer.
-        gaps.Add(new KundaliUnsupportedField(DashaPath.PeriodPath, KundaliUnsupportedReasons.EngineUnavailable));
-
-        return (periods, current is null
-            ? []
-            : [new KundaliDasha(current.Name, "Yogini", current.StartUtc, current.EndUtc)]);
+        // The Yogini dasha and antardasha containing the instant; empty (never partial) outside the span.
+        return (periods, (timeline.YoginiPeriodPath ?? [])
+            .Select(level => new KundaliDasha(level.Lord, level.Level, level.StartUtc, level.EndUtc))
+            .ToArray());
     }
 
     /// <summary>K. N. Rao's Chara mahadashas, with the mahadasha and antardasha containing the instant as the path.

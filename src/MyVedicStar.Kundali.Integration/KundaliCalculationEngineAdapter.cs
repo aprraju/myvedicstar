@@ -50,41 +50,90 @@ internal sealed class KundaliCalculationEngineAdapter : IKundaliCalculationEngin
         ArgumentNullException.ThrowIfNull(query);
 
         var result = _engine.Calculate(ToRequest(query.Input));
-
-        if (result.VimshottariMahadashas is not { Count: > 0 } periods)
-        {
-            // The engine withheld the sequence and already explained why; carry its reasons through unchanged.
-            return new KundaliEngineDashaTimeline(result.SiderealMoonLongitude, [], [], Yogini(result), Chara(result),
-                result.Gaps.Select(gap => new KundaliEngineGap(gap.Path, gap.Reason)).ToArray(),
-            result.GrahaPositions?.Grahas
-                .Select(ToPort)
-                .ToArray());
-        }
-
-        var mahadashas = periods
-            .Select(period => new KundaliEngineDasha(period.Lord, period.StartUtc, period.EndUtc, period.IsRemainder))
-            .ToArray();
-
         var at = query.At ?? throw new ArgumentNullException(nameof(query),
             "The caller must supply the query instant; the adapter never reads a clock.");
+        var instant = Instant.FromDateTimeOffset(at);
+        var gaps = result.Gaps.Select(gap => new KundaliEngineGap(gap.Path, gap.Reason)).ToArray();
+        var grahas = result.GrahaPositions?.Grahas.Select(ToPort).ToArray();
 
-        var path = VimshottariSubPeriods.PathAt(
-                periods.Select(period => new VimshottariPeriod(period.Lord,
-                    Instant.FromDateTimeOffset(period.StartUtc), Instant.FromDateTimeOffset(period.EndUtc),
-                    period.IsRemainder)).ToArray(),
-                Instant.FromDateTimeOffset(at))
-            .Select((sub, index) => new KundaliEngineDashaLevel(sub.Lord, LevelNames[index],
-                sub.StartUtc.ToDateTimeOffset(), sub.EndUtc.ToDateTimeOffset()))
-            .ToArray();
+        var vimshottari = VimshottariRoots(result);
+        var yogini = YoginiRoots(result);
+        var chara = CharaRoots(result);
+        var children = query.ExpandPath is { } expand
+            ? Expand(query.ExpandSystem, expand, vimshottari, yogini, chara)
+            : null;
 
-        return new KundaliEngineDashaTimeline(result.SiderealMoonLongitude, mahadashas, path, Yogini(result),
-            Chara(result),
-            result.Gaps.Select(gap => new KundaliEngineGap(gap.Path, gap.Reason)).ToArray(),
-            result.GrahaPositions?.Grahas
-                .Select(ToPort)
-                .ToArray(),
-            CharaPathAt(result, at));
+        var mahadashas = result.VimshottariMahadashas?
+            .Select(period => new KundaliEngineDasha(period.Lord, period.StartUtc, period.EndUtc, period.IsRemainder))
+            .ToArray() ?? [];
+
+        return new KundaliEngineDashaTimeline(result.SiderealMoonLongitude, mahadashas,
+            vimshottari is null
+                ? []
+                : Levels(DashaDrillDown.PathAt(vimshottari, instant, DashaDrillDown.VimshottariChildren,
+                    DashaDrillDown.VimshottariLevels), VimshottariLevelNames),
+            Yogini(result), Chara(result), gaps, grahas,
+            chara is null
+                ? []
+                : Levels(DashaDrillDown.PathAt(chara, instant, DashaDrillDown.CharaChildren, DashaDrillDown.TwoLevels),
+                    LevelNames),
+            yogini is null
+                ? []
+                : Levels(DashaDrillDown.PathAt(yogini, instant, DashaDrillDown.YoginiChildren,
+                    DashaDrillDown.TwoLevels), YoginiLevelNames),
+            children);
     }
+
+    /// <summary>Children of the period the path names, for the requested system; null when that system's timeline
+    /// is withheld for this chart (the engine's gap says why).</summary>
+    private static KundaliEngineDashaChildren? Expand(string? system, IReadOnlyList<int> path,
+        IReadOnlyList<DashaNode>? vimshottari, IReadOnlyList<DashaNode>? yogini, IReadOnlyList<DashaNode>? chara)
+    {
+        var (roots, children, levels, names) = system switch
+        {
+            "yogini" => (yogini, (Func<DashaNode, IReadOnlyList<DashaNode>>)DashaDrillDown.YoginiChildren,
+                DashaDrillDown.TwoLevels, YoginiLevelNames),
+            "chara" => (chara, DashaDrillDown.CharaChildren, DashaDrillDown.TwoLevels, LevelNames),
+            _ => (vimshottari, DashaDrillDown.VimshottariChildren, DashaDrillDown.VimshottariLevels,
+                VimshottariLevelNames),
+        };
+        if (roots is null)
+            return null;
+
+        var resolved = DashaDrillDown.Resolve(roots, path, children, levels);
+        if (resolved is not { } found)
+            return new KundaliEngineDashaChildren(false, [], []);
+
+        return new KundaliEngineDashaChildren(true, Levels(found.Chain, names),
+            found.Children.Select(node => Level(node, names[path.Count])).ToArray());
+    }
+
+    private static IReadOnlyList<DashaNode>? VimshottariRoots(KundaliCalculationResult result) =>
+        result.VimshottariMahadashas is { Count: > 0 } periods
+            ? DashaDrillDown.VimshottariRoots(periods.Select(period => new VimshottariPeriod(period.Lord,
+                Instant.FromDateTimeOffset(period.StartUtc), Instant.FromDateTimeOffset(period.EndUtc),
+                period.IsRemainder)).ToArray())
+            : null;
+
+    private static IReadOnlyList<DashaNode>? YoginiRoots(KundaliCalculationResult result) =>
+        result.YoginiPeriods is { Count: > 0 } periods
+            ? DashaDrillDown.YoginiRoots(periods.Select(period => new YoginiPeriod(period.Name, period.Ruler,
+                Instant.FromDateTimeOffset(period.StartUtc), Instant.FromDateTimeOffset(period.EndUtc),
+                period.IsRemainder)).ToArray())
+            : null;
+
+    private static IReadOnlyList<DashaNode>? CharaRoots(KundaliCalculationResult result) =>
+        result.CharaSignPeriods is { Count: > 0 } periods
+            ? DashaDrillDown.CharaRoots(periods.Select(period => new CharaPeriod(period.Sign,
+                Instant.FromDateTimeOffset(period.StartUtc), Instant.FromDateTimeOffset(period.EndUtc),
+                period.Years)).ToArray())
+            : null;
+
+    private static KundaliEngineDashaLevel[] Levels(IReadOnlyList<DashaNode> nodes, string[] names) =>
+        nodes.Select((node, index) => Level(node, names[index])).ToArray();
+
+    private static KundaliEngineDashaLevel Level(DashaNode node, string name) =>
+        new(node.Lord, name, node.Start.ToDateTimeOffset(), node.End.ToDateTimeOffset());
 
     /// <summary>
     /// Natal-only adapter: transits are answered by <see cref="KundaliTransitAdapter"/>, which wraps this type. Refused
@@ -123,24 +172,6 @@ internal sealed class KundaliCalculationEngineAdapter : IKundaliCalculationEngin
             .Select(period => new KundaliEngineCharaPeriod(period.Sign, period.StartUtc, period.EndUtc, period.Years))
             .ToArray();
 
-    /// <summary>The Chara mahadasha and antardasha containing the instant, outermost first; empty outside the span.</summary>
-    private static KundaliEngineDashaLevel[] CharaPathAt(KundaliCalculationResult result, DateTimeOffset at)
-    {
-        var mahadasha = result.CharaSignPeriods?.FirstOrDefault(period => at >= period.StartUtc && at < period.EndUtc);
-        if (mahadasha is null) return [];
-
-        var antardasha = CharaDasha.BuildAntardashas(new CharaPeriod(mahadasha.Sign,
-                Instant.FromDateTimeOffset(mahadasha.StartUtc), Instant.FromDateTimeOffset(mahadasha.EndUtc),
-                mahadasha.Years))
-            .First(period => Instant.FromDateTimeOffset(at) >= period.StartUtc
-                             && Instant.FromDateTimeOffset(at) < period.EndUtc);
-        return
-        [
-            new KundaliEngineDashaLevel(mahadasha.Sign, LevelNames[0], mahadasha.StartUtc, mahadasha.EndUtc),
-            new KundaliEngineDashaLevel(antardasha.Sign, LevelNames[1], antardasha.StartUtc.ToDateTimeOffset(),
-                antardasha.EndUtc.ToDateTimeOffset())
-        ];
-    }
 
     /// <summary>One mapping from the engine's graha row to the port's, shared by every path so the natal, dasha and
     /// annual sections cannot disagree about which fields travel (the retrograde flag was once dropped here).</summary>
@@ -148,7 +179,13 @@ internal sealed class KundaliCalculationEngineAdapter : IKundaliCalculationEngin
         new(graha.Graha, graha.SiderealLongitude, graha.Sign, graha.Reason, graha.Retrograde);
 
     /// <summary>Path position to level name. Indexed because the engine returns the chain outermost first.</summary>
-    private static readonly string[] LevelNames = ["Mahadasha", "Antara", "Pratyantar"];
+    private static readonly string[] LevelNames = ["Mahadasha", "Antara"];
+
+    /// <summary>Vimshottari's four levels, outermost first.</summary>
+    private static readonly string[] VimshottariLevelNames = ["Mahadasha", "Antara", "Pratyantar", "Sookshma"];
+
+    /// <summary>Yogini's two levels: the dasha keeps the engine's existing "Yogini" level name.</summary>
+    private static readonly string[] YoginiLevelNames = ["Yogini", "Antara"];
 
     /// <summary>Single mapping from the port type to the engine request. Kept in one place so a new request
     /// field cannot be threaded through one path and forgotten in another.</summary>

@@ -29,3 +29,25 @@ internal sealed class CalculationDivisionalMapper : IKundaliDivisionalMapper
     public int SignIn(int divisional, double siderealLongitude) =>
         DivisionalCharts.SignIn(divisional, siderealLongitude);
 }
+
+/// <inheritdoc cref="CalculationDignityRules"/>
+internal sealed class CalculationBhavaRules : IKundaliBhavaRules
+{
+    public string RulesVersion => BhavaChalit.RulesVersion;
+
+    public string DrishtiRulesVersion => BhavaChalit.DrishtiRulesVersion;
+
+    public IReadOnlyList<string> AspectingPlanets => BhavaChalit.AspectingPlanets;
+
+    public IReadOnlyList<KundaliBhavaArc> Bhavas(double ascendant,
+        IReadOnlyDictionary<string, double> longitudeByGraha) =>
+        BhavaChalit.Bhavas(ascendant, longitudeByGraha)
+            .Select(bhava => new KundaliBhavaArc(bhava.Number, bhava.Start, bhava.Mid, bhava.End, bhava.Planets))
+            .ToArray();
+
+    public IReadOnlyList<KundaliBhavaAspect> AspectsOnMadhyas(double ascendant,
+        IReadOnlyDictionary<string, double> longitudeByPlanet) =>
+        BhavaChalit.AspectsOnMadhyas(ascendant, longitudeByPlanet)
+            .Select(aspect => new KundaliBhavaAspect(aspect.Planet, aspect.IsBenefic, aspect.Virupas))
+            .ToArray();
+}

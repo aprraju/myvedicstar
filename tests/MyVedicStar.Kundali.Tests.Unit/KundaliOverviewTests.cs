@@ -541,16 +541,21 @@ public sealed class KundaliOverviewTests
                 new KundaliEngineYoginiPeriod("Mangala", "Moon", firstStart, firstEnd, true),
             ],
             null,
-            Array.Empty<KundaliEngineGap>()));
+            Array.Empty<KundaliEngineGap>(),
+            YoginiPeriodPath:
+            [
+                new KundaliEngineDashaLevel("Mangala", "Yogini", firstStart, firstEnd),
+                new KundaliEngineDashaLevel("Pingala", "Antara", firstStart, firstEnd),
+            ]));
 
         var timeline = await facade.GetDashasAsync(user, profileId, "yogini", null, Token);
 
         Assert.Equal("yogini", timeline.System);
         Assert.Single(timeline.Mahadashas);
         Assert.Equal("Mangala", timeline.Mahadashas[0].Lord);
-        // The current path is the single containing period; Yogini sub-periods are not built, and that is reported.
-        Assert.Single(timeline.PeriodPath);
-        Assert.Contains(timeline.Unsupported, u => u.Path == "PeriodPath");
+        // The current path is the Yogini dasha and its antardasha, so nothing about the path is reported missing.
+        Assert.Equal(["Yogini", "Antara"], timeline.PeriodPath.Select(level => level.Level));
+        Assert.DoesNotContain(timeline.Unsupported, u => u.Path == "PeriodPath");
     }
 
     [Fact]

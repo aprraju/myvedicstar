@@ -328,6 +328,25 @@ public sealed record KundaliDashaTimelineResponse(
 
 
 
+/// <summary>Dasha drill-down: <c>chain</c> is the periods the path selects (outermost first) and <c>periods</c> the
+/// sub-periods of the last one. Bounds are UTC instants rendered in <c>displayTimezone</c>.</summary>
+public sealed record KundaliDashaPeriodsResponse(
+    string System,
+    string DisplayTimezone,
+    IReadOnlyList<int> Path,
+    IReadOnlyList<KundaliDashaResponse> Chain,
+    IReadOnlyList<KundaliDashaResponse> Periods,
+    IReadOnlyList<KundaliUnsupportedResponse> Unsupported)
+{
+    public static KundaliDashaPeriodsResponse From(MyVedicStar.Kundali.Shared.KundaliDashaPeriods value) => new(
+        value.System,
+        value.DisplayTimezone,
+        value.Path,
+        value.Chain.Select(KundaliDashaResponse.From).ToArray(),
+        value.Periods.Select(KundaliDashaResponse.From).ToArray(),
+        value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray());
+}
+
 /// <summary>KUN-07 charts response. Style is absent by design: North/South/East render the same placements.</summary>
 public sealed record KundaliChartsSectionResponse(
     string Divisional,
@@ -384,6 +403,66 @@ public sealed record KundaliChartsSectionResponse(
             "refusing to map it to a different division. If it should be served, the schema must gain it first."),
     };
 }
+
+/// <summary>Bhava Chalit response (UI contract <c>kundali-bhavas.ts</c>). Unsupported carries only the discriminator,
+/// the reason and the house system, as the schema requires.</summary>
+public sealed record KundaliBhavasResponse(
+    string Availability,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Reason,
+    string HouseSystem,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? RulesVersion,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<KundaliBhavaResponse>? Bhavas,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    KundaliBhavaAspectsResponse? Aspects)
+{
+    public static KundaliBhavasResponse From(MyVedicStar.Kundali.Shared.KundaliBhavasSection value)
+    {
+        if (value.Bhavas.Count == 0)
+        {
+            return new KundaliBhavasResponse("unsupported",
+                AvailabilityReason.From(value.Unsupported.FirstOrDefault()?.Reason), value.HouseSystem, null, null,
+                null);
+        }
+
+        return new KundaliBhavasResponse("computed", null, value.HouseSystem, value.RulesVersion,
+            value.Bhavas.Select(KundaliBhavaResponse.From).ToArray(),
+            value.Aspects is null ? null : KundaliBhavaAspectsResponse.From(value.Aspects));
+    }
+
+    /// <summary>Four decimals, kept inside [0, 360): a value that rounds up to 360 is the start of the circle.</summary>
+    internal static double Longitude(double value)
+    {
+        var rounded = Math.Round(value, 4);
+        return rounded >= 360.0 ? rounded - 360.0 : rounded;
+    }
+}
+
+public sealed record KundaliBhavaResponse(int Number, double StartLongitude, string StartSign, double MidLongitude,
+    string MidSign, double EndLongitude, string EndSign, IReadOnlyList<string> Planets)
+{
+    public static KundaliBhavaResponse From(MyVedicStar.Kundali.Shared.KundaliBhava value) => new(value.Number,
+        KundaliBhavasResponse.Longitude(value.StartLongitude), value.StartSign,
+        KundaliBhavasResponse.Longitude(value.MidLongitude), value.MidSign,
+        KundaliBhavasResponse.Longitude(value.EndLongitude), value.EndSign, value.Planets);
+}
+
+public sealed record KundaliBhavaAspectsResponse(string RulesVersion, IReadOnlyList<KundaliBhavaAspectRowResponse> Rows,
+    IReadOnlyList<KundaliBhavaAspectGapResponse> Unsupported)
+{
+    public static KundaliBhavaAspectsResponse From(MyVedicStar.Kundali.Shared.KundaliBhavaAspects value) => new(
+        value.RulesVersion,
+        value.Rows.Select(row => new KundaliBhavaAspectRowResponse(row.Planet, row.Nature, row.Virupas)).ToArray(),
+        value.Unsupported
+            .Select(gap => new KundaliBhavaAspectGapResponse(gap.Path, AvailabilityReason.From(gap.Reason)))
+            .ToArray());
+}
+
+public sealed record KundaliBhavaAspectRowResponse(string Planet, string Nature, IReadOnlyList<double> Virupas);
+
+public sealed record KundaliBhavaAspectGapResponse(string Planet, string Reason);
 
 /// <summary>Shodashvarga response (UI contract <c>kundali-vargas.ts</c>): each entry is a full chart response.</summary>
 public sealed record KundaliVargasResponse(IReadOnlyList<KundaliChartsSectionResponse> Vargas)
