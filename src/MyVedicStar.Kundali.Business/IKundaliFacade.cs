@@ -54,6 +54,10 @@ public interface IKundaliFacade
     Task<KundaliChartsSection> GetChartsAsync(ClaimsPrincipal user, Guid profileId, int divisional,
         CancellationToken token);
 
+    /// <summary>Bhava Chalit: twelve bhava arcs in the documented house frame, their occupants, and drishti on each
+    /// bhava madhya. Withheld whole when the ascendant is withheld.</summary>
+    Task<KundaliBhavasSection> GetBhavasAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token);
+
     /// <summary>Shodashvarga: all sixteen BPHS ch. 6 vargas from one engine run, each with its own precision.</summary>
     Task<KundaliVargasSection> GetVargasAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token);
 

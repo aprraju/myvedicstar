@@ -25,6 +25,7 @@ public static class KundaliBusinessRegistration
         // Composition supplies the real engine; this default keeps the facade constructible in isolation.
         services.TryAddScoped<IKundaliCalculationEngine, UnconfiguredKundaliCalculationEngine>();
         services.TryAddScoped<IKundaliDivisionalMapper, UnconfiguredDivisionalMapper>();
+        services.TryAddScoped<IKundaliBhavaRules, UnconfiguredBhavaRules>();
         services.TryAddScoped<IKundaliDignityRules, UnconfiguredDignityRules>();
         services.TryAddScoped<IKundaliAshtakavargaRules, UnconfiguredAshtakavargaRules>();
         services.TryAddScoped<IKundaliAshtakootaRules, UnconfiguredAshtakootaRules>();
@@ -104,6 +105,35 @@ public interface IKundaliDivisionalMapper
 /// Dignity, combustion and aspect rules as a port. The rules live in the calculation project; Business consumes the
 /// abstraction so the layering (Business never references Calculation) holds and the rules stay testable in isolation.
 /// </summary>
+
+/// <summary>
+/// Bhava Chalit (house arcs, Chalit occupants) and drishti on bhava madhya as a port. The house frame and the drishti
+/// rule live in the calculation project; Business sees only this abstraction.
+/// </summary>
+public interface IKundaliBhavaRules
+{
+    /// <summary>House frame and arc rule version.</summary>
+    string RulesVersion { get; }
+
+    /// <summary>Drishti rule version.</summary>
+    string DrishtiRulesVersion { get; }
+
+    /// <summary>The grahas the drishti rule gives a value for; others are unsupported.</summary>
+    IReadOnlyList<string> AspectingPlanets { get; }
+
+    /// <summary>The twelve bhavas for a Lagna and the given grahas' longitudes.</summary>
+    IReadOnlyList<KundaliBhavaArc> Bhavas(double ascendant, IReadOnlyDictionary<string, double> longitudeByGraha);
+
+    /// <summary>Drishti of each aspecting planet on the twelve madhyas. Needs all of <see cref="AspectingPlanets"/>.</summary>
+    IReadOnlyList<KundaliBhavaAspect> AspectsOnMadhyas(double ascendant,
+        IReadOnlyDictionary<string, double> longitudeByPlanet);
+}
+
+/// <summary>One bhava arc in sidereal degrees, with the grahas inside it.</summary>
+public sealed record KundaliBhavaArc(int Number, double Start, double Mid, double End, IReadOnlyList<string> Planets);
+
+/// <summary>One planet's drishti in virupas on the twelve madhyas.</summary>
+public sealed record KundaliBhavaAspect(string Planet, bool IsBenefic, IReadOnlyList<double> Virupas);
 
 /// <summary>
 /// Ashtakavarga scoring as a port. The tables and arithmetic live in the calculation project; Business consumes the
@@ -402,6 +432,24 @@ internal sealed class UnconfiguredAshtakootaRules : IKundaliAshtakootaRules
 
     public AshtakootaAssessment Assess(AshtakootaSide sideA, AshtakootaSide sideB) =>
         throw new InvalidOperationException("No Ashtakoota rules are registered.");
+}
+
+/// <summary>Fallback when composition has not supplied the bhava rules. Refuses rather than inventing a house frame.</summary>
+internal sealed class UnconfiguredBhavaRules : IKundaliBhavaRules
+{
+    public string RulesVersion => throw new InvalidOperationException("No bhava rules are registered.");
+
+    public string DrishtiRulesVersion => throw new InvalidOperationException("No bhava rules are registered.");
+
+    public IReadOnlyList<string> AspectingPlanets => [];
+
+    public IReadOnlyList<KundaliBhavaArc> Bhavas(double ascendant,
+        IReadOnlyDictionary<string, double> longitudeByGraha) =>
+        throw new InvalidOperationException("No bhava rules are registered.");
+
+    public IReadOnlyList<KundaliBhavaAspect> AspectsOnMadhyas(double ascendant,
+        IReadOnlyDictionary<string, double> longitudeByPlanet) =>
+        throw new InvalidOperationException("No bhava rules are registered.");
 }
 
 /// <summary>Fallback used when composition has not supplied the real rules. Refuses to score rather than returning
