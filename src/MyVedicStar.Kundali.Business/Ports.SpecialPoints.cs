@@ -8,9 +8,14 @@ namespace MyVedicStar.Kundali.Business;
 /// </summary>
 public interface IKundaliSpecialPointsRules
 {
-    /// <summary>Karakas, Karakamsa, the Karakamsa and Swamsa charts and the Arudha padas, from the nine published
-    /// grahas and the published ascendant.</summary>
-    KundaliJaiminiSection Jaimini(IReadOnlyList<KundaliEngineGrahaPosition> grahas, double ascendant);
+    /// <summary>The Chara karaka schemes the Atmakaraka can be taken under; the first is the default. The same codes
+    /// as the Karakas section.</summary>
+    IReadOnlyList<string> KarakaSchemes { get; }
+
+    /// <summary>Atmakaraka (under <paramref name="karakaScheme"/>), Karakamsa, the Karakamsa and Swamsa charts and
+    /// the Arudha padas, from the nine published grahas and the published ascendant.</summary>
+    KundaliJaiminiSection Jaimini(IReadOnlyList<KundaliEngineGrahaPosition> grahas, double ascendant,
+        string karakaScheme);
 
     /// <summary>The seven upagrahas and their chart. Gulika and Mandi are withheld, with a reason, when they cannot be
     /// cast for this birth.</summary>
@@ -21,7 +26,11 @@ public interface IKundaliSpecialPointsRules
 /// <summary>Default when composition wires no rules: refuses rather than answering with empty points.</summary>
 internal sealed class UnconfiguredSpecialPointsRules : IKundaliSpecialPointsRules
 {
-    public KundaliJaiminiSection Jaimini(IReadOnlyList<KundaliEngineGrahaPosition> grahas, double ascendant) =>
+    public IReadOnlyList<string> KarakaSchemes =>
+        throw new InvalidOperationException("No Jaimini rules are registered.");
+
+    public KundaliJaiminiSection Jaimini(IReadOnlyList<KundaliEngineGrahaPosition> grahas, double ascendant,
+        string karakaScheme) =>
         throw new InvalidOperationException("No Jaimini rules are registered.");
 
     public KundaliUpagrahasSection Upagrahas(KundaliEngineInput birth,

@@ -16,7 +16,7 @@ internal sealed class KundaliAshtakootaTestAdapter : IKundaliAshtakootaRules
 {
     public string RulesVersion => Ashtakoota.RulesVersion;
 
-    public AshtakootaAssessment Assess(AshtakootaSide sideA, AshtakootaSide sideB)
+    public AshtakootaAssessment Assess(AshtakootaSide sideA, AshtakootaSide sideB, string? bride)
     {
         ArgumentNullException.ThrowIfNull(sideA);
         ArgumentNullException.ThrowIfNull(sideB);
@@ -25,7 +25,8 @@ internal sealed class KundaliAshtakootaTestAdapter : IKundaliAshtakootaRules
             sideA.Available ? Ashtakoota.Side.Of(sideA.SignIndex, sideA.NakshatraIndex, sideA.DegreeInSign)
                 : Ashtakoota.Side.Unavailable(sideA.UnavailableReason ?? AshtakootaReasons.MoonPositionUnavailable),
             sideB.Available ? Ashtakoota.Side.Of(sideB.SignIndex, sideB.NakshatraIndex, sideB.DegreeInSign)
-                : Ashtakoota.Side.Unavailable(sideB.UnavailableReason ?? AshtakootaReasons.MoonPositionUnavailable));
+                : Ashtakoota.Side.Unavailable(sideB.UnavailableReason ?? AshtakootaReasons.MoonPositionUnavailable),
+            bride);
 
         return new AshtakootaAssessment(result.RulesVersion,
             result.Categories.Select(category => new AshtakootaCategoryResult(category.Code, category.Maximum,

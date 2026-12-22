@@ -5,10 +5,10 @@ time and all nine published grahas; otherwise they return `availability: unsuppo
 
 ## Jaimini (`Calculation/Jaimini.cs`)
 
-- **Chara karakas**: the seven-karaka scheme (Sun to Saturn, Rahu excluded), ranked by degrees within the sign,
-  highest first: Atmakaraka, Amatyakaraka, Bhratrikaraka, Matrikaraka, Putrakaraka, Gnatikaraka, Darakaraka
-  (Jaimini Upadesa Sutras 1.1.10-17; the scheme K. N. Rao uses and the engine's Chara dasha already follows). An exact
-  tie keeps the classical graha order.
+- **Atmakaraka**: taken from the Karakas section's own ranking (`JaiminiKarakas.Chara`, BPHS 32) under the scheme the
+  reader picks: `?scheme=bphs-7` (default, Sun to Saturn) or `bphs-8` (Rahu added, counted as 30° minus his degrees).
+  The UI sends the scheme chosen in the Karakas section, so the Karakamsa can never disagree with the karaka table.
+  An unknown scheme returns 400.
 - **Karakamsa**: the navamsa sign of the Atmakaraka (Upadesa Sutras 1.2.1; BPHS ch. 33).
 - **Karakamsa chart**: Rashi placements with the Karakamsa as the first house. **Swamsa chart**: Navamsa placements
   with the Karakamsa as the first house.

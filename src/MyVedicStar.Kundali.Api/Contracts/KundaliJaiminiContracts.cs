@@ -14,14 +14,15 @@ public sealed record KundaliSignChartResponse(
         : new(chart.Houses.Select(KundaliChartHouseResponse.From).ToArray(), chart.AscendantSign);
 }
 
-/// <summary>Jaimini section (UI <c>kundaliJaiminiSchema</c>). Karaka and lord ids are lower case; chart placements
+/// <summary>Jaimini section (UI <c>kundaliJaiminiSchema</c>). <c>karakaScheme</c> is the Karakas-section scheme the
+/// Atmakaraka was taken under. Planet and lord ids are lower case; chart placements
 /// keep the charts section's display names (<c>Sun</c>, <c>A1</c>).</summary>
 public sealed record KundaliJaiminiResponse(
     string Availability,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason,
     string KarakaScheme,
     string PadaRules,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<KundaliJaiminiKarakaResponse>? Karakas,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] KundaliAtmakarakaResponse? Atmakaraka,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? KarakamsaSign,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] KundaliSignChartResponse? KarakamsaChart,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] KundaliSignChartResponse? SwamsaChart,
@@ -31,14 +32,13 @@ public sealed record KundaliJaiminiResponse(
     public static KundaliJaiminiResponse From(KundaliJaiminiSection value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        if (value.Unsupported.Count > 0 || value.Karakas.Count == 0)
+        if (value.Unsupported.Count > 0 || value.Atmakaraka is null)
             return new KundaliJaiminiResponse("unsupported",
                 AvailabilityReason.From(value.Unsupported.FirstOrDefault()?.Reason), value.KarakaScheme,
                 value.PadaRules, null, null, null, null, null, null);
 
         return new KundaliJaiminiResponse("computed", null, value.KarakaScheme, value.PadaRules,
-            value.Karakas.Select(karaka => new KundaliJaiminiKarakaResponse(karaka.Karaka.ToLowerInvariant(),
-                karaka.Planet.ToLowerInvariant(), karaka.DegreesInSign)).ToArray(),
+            new KundaliAtmakarakaResponse(value.Atmakaraka.Planet.ToLowerInvariant(), value.Atmakaraka.DegreesInSign),
             value.KarakamsaSign,
             KundaliSignChartResponse.From(value.KarakamsaChart),
             KundaliSignChartResponse.From(value.SwamsaChart),
@@ -48,7 +48,8 @@ public sealed record KundaliJaiminiResponse(
     }
 }
 
-public sealed record KundaliJaiminiKarakaResponse(string Karaka, string Planet, double DegreesInSign);
+/// <summary>The Atmakaraka; <c>degreesInSign</c> is its ranking degree (Rahu: 30 minus his degrees).</summary>
+public sealed record KundaliAtmakarakaResponse(string Planet, double DegreesInSign);
 
 /// <summary>One Arudha pada; <c>A12</c> is the Upapada. <c>exception</c> is true when a BPHS exception moved it.</summary>
 public sealed record KundaliArudhaPadaResponse(string Pada, int House, string Sign, string Lord, bool Exception);

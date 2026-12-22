@@ -67,7 +67,7 @@ public sealed class KundaliComparisonFacadeTests : IDisposable
     public async Task Comparing_a_profile_with_itself_is_a_400_and_never_a_comparison()
     {
         await Assert.ThrowsAsync<ValidationException>(() =>
-            facade.CompareAsync(user, profileA, profileA, Token));
+            facade.CompareAsync(user, profileA, profileA, null, Token));
     }
 
     [Fact]
@@ -77,9 +77,9 @@ public sealed class KundaliComparisonFacadeTests : IDisposable
 
         // The second profile failing must surface exactly as a missing one would, whether it is A or B that is foreign.
         await Assert.ThrowsAsync<ResourceNotFoundException>(() =>
-            facade.CompareAsync(user, profileA, profileB, Token));
+            facade.CompareAsync(user, profileA, profileB, null, Token));
         await Assert.ThrowsAsync<ResourceNotFoundException>(() =>
-            facade.CompareAsync(user, profileB, profileA, Token));
+            facade.CompareAsync(user, profileB, profileA, null, Token));
     }
 
     [Fact]
@@ -91,12 +91,12 @@ public sealed class KundaliComparisonFacadeTests : IDisposable
         // forbidden/authorization exception - so the two cases are indistinguishable from outside.
         profiles.GetSnapshotAsync(user, anyProfile, Token).Returns((KundaliInputSnapshot?)null);
 
-        await Assert.ThrowsAsync<ResourceNotFoundException>(() => facade.CompareAsync(user, profileA, anyProfile, Token));
-        await Assert.ThrowsAsync<ResourceNotFoundException>(() => facade.CompareAsync(user, anyProfile, profileB, Token));
+        await Assert.ThrowsAsync<ResourceNotFoundException>(() => facade.CompareAsync(user, profileA, anyProfile, null, Token));
+        await Assert.ThrowsAsync<ResourceNotFoundException>(() => facade.CompareAsync(user, anyProfile, profileB, null, Token));
 
         // Explicit cast to the exact type the API maps to 404, so a later change to a broader exception type that the
         // pipeline renders as 403 would fail here rather than silently becoming an ownership oracle.
-        var thrown = await Record.ExceptionAsync(() => facade.CompareAsync(user, profileA, anyProfile, Token));
+        var thrown = await Record.ExceptionAsync(() => facade.CompareAsync(user, profileA, anyProfile, null, Token));
         Assert.IsType<ResourceNotFoundException>(thrown);
         Assert.IsNotType<UnauthorizedAccessException>(thrown);
         Assert.DoesNotContain("Forbidden", thrown!.GetType().Name, StringComparison.OrdinalIgnoreCase);
@@ -105,8 +105,8 @@ public sealed class KundaliComparisonFacadeTests : IDisposable
     [Fact]
     public async Task Reversed_selection_returns_the_same_pair_key_and_identical_scores()
     {
-        var forward = await facade.CompareAsync(user, profileA, profileB, Token);
-        var reversed = await facade.CompareAsync(user, profileB, profileA, Token);
+        var forward = await facade.CompareAsync(user, profileA, profileB, null, Token);
+        var reversed = await facade.CompareAsync(user, profileB, profileA, null, Token);
 
         // The pair identity is order-independent, and so is everything derived from it: an ordered pair would be two
         // cache entries for one question, and (because Varna is directional) two different totals from one pair.
@@ -126,7 +126,7 @@ public sealed class KundaliComparisonFacadeTests : IDisposable
     [Fact]
     public async Task The_pair_key_is_both_identifiers_sorted_ordinally()
     {
-        var comparison = await facade.CompareAsync(user, profileB, profileA, Token);
+        var comparison = await facade.CompareAsync(user, profileB, profileA, null, Token);
 
         // Written out rather than described, so a change to the key format is a failing test instead of a silent
         // invalidation of every stored comparison.
@@ -136,7 +136,7 @@ public sealed class KundaliComparisonFacadeTests : IDisposable
     [Fact]
     public async Task The_response_reports_scores_but_no_verdict_because_the_threshold_is_an_open_owner_decision()
     {
-        var comparison = await facade.CompareAsync(user, profileA, profileB, Token);
+        var comparison = await facade.CompareAsync(user, profileA, profileB, null, Token);
 
         // The score IS reported, with the maximum it is out of.
         Assert.InRange(comparison.Total, 0, comparison.ScoredMaximum);
@@ -154,7 +154,7 @@ public sealed class KundaliComparisonFacadeTests : IDisposable
     {
         profiles.GetSnapshotAsync(user, profileB, Token).Returns(Snapshot(revision: 7, mode: BirthTimeMode.Unknown));
 
-        var comparison = await facade.CompareAsync(user, profileA, profileB, Token);
+        var comparison = await facade.CompareAsync(user, profileA, profileB, null, Token);
 
         // Partial, not complete: the caller is told the total is a partial one rather than being given a number that
         // looks whole.
@@ -175,22 +175,22 @@ public sealed class KundaliComparisonFacadeTests : IDisposable
     [Fact]
     public async Task A_stored_comparison_is_served_for_its_exact_identity()
     {
-        await facade.CompareAsync(user, profileA, profileB, Token);
+        await facade.CompareAsync(user, profileA, profileB, null, Token);
 
         // The write carries the identity the read will look up: pairKey, both revisions and the rule version.
         await repository.Received(1).StoreComparisonAsync(accountId, Arg.Is<KundaliStoredComparison>(stored =>
             stored.PairKey == $"{profileA:D}:{profileB:D}"
             && stored.RevisionA == 3 && stored.RevisionB == 7
-            && stored.RulesVersion == FixedAshtakootaRules.Version), Arg.Any<CancellationToken>());
+            && stored.RulesVersion == FixedAshtakootaRules.Version + "/bride-none"), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task A_new_revision_on_either_side_is_a_cache_miss_not_a_stale_hit()
     {
         // The identity includes both revisions, so a bumped revision cannot find the old row.
-        repository.GetComparisonAsync(accountId, Arg.Any<string>(), 3, 7, FixedAshtakootaRules.Version,
+        repository.GetComparisonAsync(accountId, Arg.Any<string>(), 3, 7, FixedAshtakootaRules.Version + "/bride-none",
             Arg.Any<CancellationToken>()).Returns(new KundaliStoredComparison(
-            $"{profileA:D}:{profileB:D}", profileA, profileB, 3, 7, FixedAshtakootaRules.Version,
+            $"{profileA:D}:{profileB:D}", profileA, profileB, 3, 7, FixedAshtakootaRules.Version + "/bride-none",
             System.Text.Json.JsonSerializer.Serialize(new KundaliAshtakootaComparison(
                 $"{profileA:D}:{profileB:D}", new KundaliComparisonSide(profileA, 3), new KundaliComparisonSide(profileB, 7),
                 [], 10, 36, 36, "complete", new KundaliManglikComparison("known", "known", "note"),
@@ -200,14 +200,29 @@ public sealed class KundaliComparisonFacadeTests : IDisposable
                     PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
                 })));
 
-        var served = await facade.CompareAsync(user, profileA, profileB, Token);
+        var served = await facade.CompareAsync(user, profileA, profileB, null, Token);
         Assert.Equal(10, served.Total);
 
         profiles.GetSnapshotAsync(user, profileB, Token).Returns(Snapshot(revision: 8));
-        var recomputed = await facade.CompareAsync(user, profileA, profileB, Token);
+        var recomputed = await facade.CompareAsync(user, profileA, profileB, null, Token);
 
         // Revision 8 is a different identity, so the stored row for (3,7) must not answer it.
         Assert.NotEqual(10, recomputed.Total);
+    }
+
+    [Fact]
+    public async Task The_roles_are_part_of_the_stored_identity_and_a_stranger_bride_is_rejected()
+    {
+        // Lower id is side A. Naming B as bride is stored apart from naming A, and from naming nobody.
+        var (low, high) = profileA.CompareTo(profileB) <= 0 ? (profileA, profileB) : (profileB, profileA);
+        var result = await facade.CompareAsync(user, high, low, high, Token);
+        Assert.Equal(new KundaliComparisonRoles(high, low), result.Roles);
+        await repository.Received(1).StoreComparisonAsync(accountId, Arg.Is<KundaliStoredComparison>(stored =>
+            stored.RulesVersion == FixedAshtakootaRules.Version + "/bride-B"), Arg.Any<CancellationToken>());
+
+        var error = await Assert.ThrowsAsync<ValidationException>(() =>
+            facade.CompareAsync(user, profileA, profileB, Guid.NewGuid(), Token));
+        Assert.Equal(KundaliComparisonErrorCodes.BrideNotInPair, error.Message);
     }
 
     private static KundaliInputSnapshot Snapshot(long revision, BirthTimeMode mode = BirthTimeMode.Known) =>
@@ -223,7 +238,7 @@ public sealed class KundaliComparisonFacadeTests : IDisposable
 
         public string RulesVersion => Version;
 
-        public AshtakootaAssessment Assess(AshtakootaSide sideA, AshtakootaSide sideB)
+        public AshtakootaAssessment Assess(AshtakootaSide sideA, AshtakootaSide sideB, string? bride)
         {
             var available = sideA.Available && sideB.Available;
             var categories = AshtakootaShape.Codes.Select(code => new AshtakootaCategoryResult(

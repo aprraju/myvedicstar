@@ -57,7 +57,7 @@ public sealed class UiSchemaJaiminiTests
     [Fact]
     public async Task A_computed_jaimini_section_parses_and_places_the_karakamsa_first()
     {
-        var section = await Facade(BirthTimeMode.Known, 250.0).GetJaiminiAsync(user, profileId, Token);
+        var section = await Facade(BirthTimeMode.Known, 250.0).GetJaiminiAsync(user, profileId, null, Token);
         var json = JsonSerializer.Serialize(KundaliJaiminiResponse.From(section), ApiJson);
 
         UiContractConformanceTests.AssertUiSchemaAccepts("kundali-jaimini.ts", "kundaliJaiminiSchema", json,
@@ -65,7 +65,8 @@ public sealed class UiSchemaJaiminiTests
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
         // Atmakaraka: the Sun at 23.4° Sagittarius; its navamsa (the 8th from Aries for a fire sign) is Scorpio.
-        Assert.Equal("sun", root.GetProperty("karakas")[0].GetProperty("planet").GetString());
+        Assert.Equal("bphs-7", root.GetProperty("karakaScheme").GetString());
+        Assert.Equal("sun", root.GetProperty("atmakaraka").GetProperty("planet").GetString());
         Assert.Equal("Scorpio", root.GetProperty("karakamsaSign").GetString());
         Assert.Equal("Scorpio", root.GetProperty("swamsaChart").GetProperty("ascendantSign").GetString());
         Assert.Equal("Sagittarius", root.GetProperty("arudhaChart").GetProperty("ascendantSign").GetString());
@@ -78,12 +79,26 @@ public sealed class UiSchemaJaiminiTests
     public async Task A_withheld_jaimini_section_states_why(BirthTimeMode mode, double? ascendant, bool all,
         string reason)
     {
-        var section = await Facade(mode, ascendant, all).GetJaiminiAsync(user, profileId, Token);
+        var section = await Facade(mode, ascendant, all).GetJaiminiAsync(user, profileId, "bphs-8", Token);
         var json = JsonSerializer.Serialize(KundaliJaiminiResponse.From(section), ApiJson);
 
         UiContractConformanceTests.AssertUiSchemaAccepts("kundali-jaimini.ts", "kundaliJaiminiSchema", json,
             "jaimini-withheld");
         Assert.Contains($"\"reason\":\"{reason}\"", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_eight_karaka_scheme_is_honoured_and_an_unknown_scheme_refused()
+    {
+        var facade = Facade(BirthTimeMode.Known, 250.0);
+        var eight = await facade.GetJaiminiAsync(user, profileId, " BPHS-8 ", Token);
+        // Rahu at 3.3° Taurus counts 26.7°, beating the Sun's 23.4° Sagittarius.
+        Assert.Equal(("bphs-8", "Rahu"), (eight.KarakaScheme, eight.Atmakaraka!.Planet));
+        UiContractConformanceTests.AssertUiSchemaAccepts("kundali-jaimini.ts", "kundaliJaiminiSchema",
+            JsonSerializer.Serialize(KundaliJaiminiResponse.From(eight), ApiJson), "jaimini-eight");
+
+        await Assert.ThrowsAsync<MyVedicStar.Shared.Exceptions.ValidationException>(() =>
+            facade.GetJaiminiAsync(user, profileId, "jaimini-9", Token));
     }
 
     [Fact]
@@ -132,8 +147,11 @@ public sealed class UiSchemaJaiminiTests
         private static Dictionary<string, double> Longitudes(IReadOnlyList<KundaliEngineGrahaPosition> grahas) =>
             grahas.ToDictionary(g => g.Graha, g => g.SiderealLongitude!.Value, StringComparer.Ordinal);
 
-        public KundaliJaiminiSection Jaimini(IReadOnlyList<KundaliEngineGrahaPosition> grahas, double ascendant) =>
-            Builder.Jaimini(Longitudes(grahas), ascendant);
+        public IReadOnlyList<string> KarakaSchemes => SpecialPointsSectionBuilder.KarakaSchemes;
+
+        public KundaliJaiminiSection Jaimini(IReadOnlyList<KundaliEngineGrahaPosition> grahas, double ascendant,
+            string karakaScheme) =>
+            Builder.Jaimini(Longitudes(grahas), ascendant, karakaScheme);
 
         public KundaliUpagrahasSection Upagrahas(KundaliEngineInput birth,
             IReadOnlyList<KundaliEngineGrahaPosition> grahas, double? ascendant) =>
