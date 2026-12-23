@@ -764,7 +764,31 @@ public sealed record KundaliPlanetDetail(
 
     /// <summary>Whole-sign houses this planet fully aspects (Parashari), from the ascendant. Null without one.</summary>
     public IReadOnlyList<int>? AspectedHouses { get; init; }
+
+    /// <summary>Signs this planet fully aspects (Parashari, whole sign), in house order from the planet. Needs no
+    /// ascendant.</summary>
+    public IReadOnlyList<string>? AspectedSigns { get; init; }
+
+    /// <summary>Placed grahas whose whole-sign aspect falls on this planet's sign.</summary>
+    public IReadOnlyList<string>? AspectedBy { get; init; }
+
+    /// <summary>Other placed grahas in the same sign.</summary>
+    public IReadOnlyList<string>? Conjunctions { get; init; }
+
+    /// <summary>Shortest angular distance from the Sun, degrees [0, 180]. Null for the Sun and without a Sun.</summary>
+    public double? SunDistance { get; init; }
+
+    /// <summary>The combustion orb applied, degrees. Null for the Sun, the nodes, or when the motion is unknown.</summary>
+    public double? CombustionOrb { get; init; }
+
+    /// <summary>This planet's relationship towards its sign lord. Null in its own sign, for the nodes, or when the
+    /// lord is not placed.</summary>
+    public KundaliSignLordRelation? SignLordRelation { get; init; }
 }
+
+/// <summary>Relationship of a graha towards the lord of the sign it occupies (BPHS 3.55-58): natural, temporal and the
+/// five-fold compound. Labels as the friendship section uses them.</summary>
+public sealed record KundaliSignLordRelation(string Natural, string Temporal, string Compound);
 
 /// <summary>One whole-sign aspect. There is no orb: whole-sign aspects do not have one.</summary>
 public sealed record KundaliPlanetAspect(string To, string Type);

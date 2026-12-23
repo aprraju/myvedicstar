@@ -123,6 +123,76 @@ public sealed class NatalGrahaSectionsTests
     }
 
     [Fact]
+    public async Task Combustion_states_the_distance_from_the_sun_and_the_orb_it_was_judged_by()
+    {
+        var planets = (await facade.GetPlanetsAsync(user, profileId, Token)).Planets
+            .ToDictionary(planet => planet.Planet, StringComparer.Ordinal);
+
+        Assert.Equal(10.0, planets["Mercury"].SunDistance!.Value, 6);
+        Assert.Equal(14.0, planets["Mercury"].CombustionOrb);   // direct Mercury
+        Assert.Equal(8.0, planets["Venus"].CombustionOrb);      // retrograde Venus
+        Assert.Null(planets["Sun"].SunDistance);
+        Assert.Null(planets["Sun"].CombustionOrb);
+        Assert.Null(planets["Rahu"].CombustionOrb);
+        Assert.NotNull(planets["Rahu"].SunDistance);
+    }
+
+    [Fact]
+    public async Task A_mercury_early_in_the_next_sign_is_still_combust_by_distance_not_by_sign()
+    {
+        // Sun at Capricorn 24.3, Mercury at Aquarius 0.9: different signs, 6.6 degrees apart, within the direct orb.
+        var result = AllNine();
+        var rows = result.GrahaPositions!.Select(row => row.Graha switch
+        {
+            "Sun" => row with { SiderealLongitude = 294.3 },
+            "Mercury" => row with { SiderealLongitude = 300.9, Retrograde = false },
+            _ => row
+        }).ToArray();
+        engine.Calculate(Arg.Any<KundaliEngineInput>()).Returns(result with { SiderealSunLongitude = 294.3, GrahaPositions = rows });
+
+        var mercury = (await facade.GetPlanetsAsync(user, profileId, Token)).Planets.Single(p => p.Planet == "Mercury");
+
+        Assert.True(mercury.Combust);
+        Assert.Equal(6.6, mercury.SunDistance!.Value, 6);
+        Assert.Equal(14.0, mercury.CombustionOrb);
+    }
+
+    [Fact]
+    public async Task Every_graha_aspects_its_seventh_sign_and_names_who_aspects_and_joins_it()
+    {
+        var planets = (await facade.GetPlanetsAsync(user, profileId, Token)).Planets
+            .ToDictionary(planet => planet.Planet, StringComparer.Ordinal);
+
+        // The Sun in Cancer aspects Capricorn even though no graha but Saturn sits there; Saturn's 7th falls back on it.
+        Assert.Equal(["Capricorn"], planets["Sun"].AspectedSigns);
+        Assert.Equal(["Saturn"], planets["Sun"].AspectedBy);
+        Assert.Equal(["Mercury", "Jupiter", "Venus"], planets["Sun"].Conjunctions);
+        // Special aspects, in house order from the graha: Jupiter 5/7/9, Saturn 3/7/10, Mars 4/7/8.
+        Assert.Equal(["Scorpio", "Capricorn", "Pisces"], planets["Jupiter"].AspectedSigns);
+        Assert.Equal(["Pisces", "Cancer", "Libra"], planets["Saturn"].AspectedSigns);
+        Assert.Equal(["Capricorn", "Aries", "Taurus"], planets["Mars"].AspectedSigns);
+        // The nodes: 7th only.
+        Assert.Equal(["Scorpio"], planets["Rahu"].AspectedSigns);
+        // Rahu in Taurus receives Ketu's 7th and the 8th-house special aspect of Mars in Libra.
+        Assert.Equal(["Mars", "Ketu"], planets["Rahu"].AspectedBy);
+    }
+
+    [Fact]
+    public async Task The_sign_lord_relationship_is_natural_temporal_and_compound()
+    {
+        var planets = (await facade.GetPlanetsAsync(user, profileId, Token)).Planets
+            .ToDictionary(planet => planet.Planet, StringComparer.Ordinal);
+
+        // Sun in Cancer: the Moon is its natural friend; the Moon in Aquarius is 8th from Cancer, a temporal enemy.
+        Assert.Equal(new KundaliSignLordRelation("friend", "enemy", "neutral"), planets["Sun"].SignLordRelation);
+        // Moon in Aquarius: Saturn is neutral to it by nature; Saturn in Capricorn is 12th, a temporal friend.
+        Assert.Equal(new KundaliSignLordRelation("neutral", "friend", "friend"), planets["Moon"].SignLordRelation);
+        // Saturn in its own Capricorn, and the nodes, have none.
+        Assert.Null(planets["Saturn"].SignLordRelation);
+        Assert.Null(planets["Rahu"].SignLordRelation);
+    }
+
+    [Fact]
     public async Task A_retrograde_venus_nine_degrees_from_the_sun_is_outside_its_narrower_orb()
     {
         // Retrograde Venus has the reduced 8 degree orb, so 9 degrees is not combust (a direct Venus would be, at 10).

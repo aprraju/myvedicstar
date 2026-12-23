@@ -97,4 +97,43 @@ public sealed class BhavaChalitTests
             Assert.Equal(expected, summed, 9);
         }
     }
+
+    [Fact]
+    public void No_drishti_on_any_madhya_exceeds_the_full_sixty_virupas_across_synthetic_charts()
+    {
+        // Regression: Saturn's 3rd-house special aspect was added (+45) to an ordinary value that rises to 45 on 60-90
+        // degrees, so a Saturn 69.23 degrees behind a madhya cast 69.23 virupas and the UI contract (0-60) rejected the
+        // section. Sweep every graha through every angle against many Lagnas.
+        var random = new Random(26);
+        for (var chart = 0; chart < 500; chart++)
+        {
+            var longitudes = BhavaChalit.AspectingPlanets.ToDictionary(planet => planet,
+                _ => random.NextDouble() * 360.0, StringComparer.Ordinal);
+            var rows = BhavaChalit.AspectsOnMadhyas(random.NextDouble() * 360.0, longitudes);
+            Assert.All(rows, row => Assert.All(row.Virupas, value => Assert.InRange(value, 0.0, 60.0)));
+        }
+
+        foreach (var planet in BhavaChalit.AspectingPlanets)
+        {
+            for (var angle = 0.0; angle < 360.0; angle += 0.01)
+                Assert.InRange(ShadbalaDrishti.Value(planet, 0.0, angle), 0.0, 60.0);
+        }
+    }
+
+    [Theory]
+    [InlineData(30.0, 0.0)]
+    [InlineData(45.0, 7.5)]       // 30-60: ordinary table (Raman's convention, which the published examples confirm)
+    [InlineData(60.0, 60.0)]      // exact 3rd: full
+    [InlineData(69.23, 55.385)]   // the production case: was 69.23
+    [InlineData(89.999, 45.0005)] // BPHS 26.10: 60 less half the excess - meets the ordinary 45 at 90
+    [InlineData(90.0, 45.0)]
+    [InlineData(240.0, 30.0)]     // 240-270: ordinary table
+    [InlineData(270.0, 60.0)]     // exact 10th: full (+45)
+    [InlineData(285.0, 52.5)]     // 270-300: ordinary + 45, falling to 45
+    [InlineData(299.999, 45.0005)]
+    [InlineData(300.0, 0.0)]
+    public void Saturns_third_house_drishti_follows_bphs_26_10_and_never_exceeds_full(double angle, double expected)
+    {
+        Assert.Equal(expected, ShadbalaDrishti.Value("Saturn", 100.0, 100.0 + angle), 6);
+    }
 }

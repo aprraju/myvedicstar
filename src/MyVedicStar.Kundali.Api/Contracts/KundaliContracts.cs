@@ -663,6 +663,30 @@ public sealed record KundaliPlanetDetailResponse(
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<int>? AspectedHouses { get; init; }
 
+    /// <summary>Signs fully aspected (whole sign), in house order from the graha. Needs no Lagna.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? AspectedSigns { get; init; }
+
+    /// <summary>Placed grahas (ids) whose whole-sign aspect falls on this graha's sign.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? AspectedBy { get; init; }
+
+    /// <summary>Other placed grahas (ids) in the same sign.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Conjunctions { get; init; }
+
+    /// <summary>Angular distance from the Sun, degrees [0, 180]; omitted for the Sun.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? SunDistance { get; init; }
+
+    /// <summary>The combustion orb applied, degrees; omitted for the Sun, the nodes and an unknown motion.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? CombustionOrb { get; init; }
+
+    /// <summary>Relationship towards the sign lord; omitted in own sign, for the nodes, or with the lord unplaced.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public KundaliSignLordRelationResponse? SignLordRelation { get; init; }
+
     /// <summary>One placed graha. <paramref name="placed"/> is every placed graha, to resolve aspected signs.</summary>
     public static KundaliPlanetDetailResponse From(MyVedicStar.Kundali.Shared.KundaliPlanetDetail value,
         IReadOnlyList<MyVedicStar.Kundali.Shared.KundaliPlanetDetail> placed)
@@ -689,7 +713,15 @@ public sealed record KundaliPlanetDetailResponse(
             SignLord = value.SignLord?.ToLowerInvariant(),
             NakshatraLord = value.NakshatraLord?.ToLowerInvariant(),
             LordOfHouses = value.LordOfHouses,
-            AspectedHouses = value.AspectedHouses
+            AspectedHouses = value.AspectedHouses,
+            AspectedSigns = value.AspectedSigns,
+            AspectedBy = value.AspectedBy?.Select(name => name.ToLowerInvariant()).ToArray(),
+            Conjunctions = value.Conjunctions?.Select(name => name.ToLowerInvariant()).ToArray(),
+            SunDistance = value.SunDistance,
+            CombustionOrb = value.CombustionOrb,
+            SignLordRelation = value.SignLordRelation is { } relation
+                ? new KundaliSignLordRelationResponse(relation.Natural, relation.Temporal, relation.Compound)
+                : null
         };
     }
 
@@ -724,6 +756,10 @@ public sealed record KundaliPlanetDetailResponse(
 }
 
 public sealed record KundaliPlanetAspectResponse(string To, string Type);
+
+/// <summary>Natural (<c>friend|neutral|enemy</c>), temporal (<c>friend|enemy</c>) and compound
+/// (<c>great-friend..great-enemy</c>) relationship towards the sign lord.</summary>
+public sealed record KundaliSignLordRelationResponse(string Natural, string Temporal, string Compound);
 
 /// <summary>The Lagna's planet-table row. Lords are planet ids (<c>mars</c>), as in the planet rows.</summary>
 public sealed record KundaliLagnaDetailResponse(

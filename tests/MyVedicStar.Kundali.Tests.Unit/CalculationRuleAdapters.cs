@@ -19,6 +19,16 @@ internal sealed class CalculationDignityRules : IKundaliDignityRules
 
     public bool? IsCombust(string planet, double planetLongitude, double sunLongitude, bool isRetrograde) =>
         PlanetaryDignity.IsCombust(planet, planetLongitude, sunLongitude, isRetrograde);
+
+    public double? CombustionOrb(string planet, bool isRetrograde) =>
+        PlanetaryDignity.CombustionOrb(planet, isRetrograde);
+
+    public int? NaturalRelationship(string planet, string other) =>
+        GrahaFriendship.Grahas.Contains(planet) && GrahaFriendship.Grahas.Contains(other)
+            ? PlanetaryDignity.NaturalRelationship(planet, other)
+            : null;
+
+    public int? TemporalRelationship(int fromSign, int toSign) => GrahaFriendship.Temporal(fromSign, toSign);
 }
 
 /// <inheritdoc cref="CalculationDignityRules"/>
