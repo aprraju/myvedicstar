@@ -1161,9 +1161,9 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
         [provenance.RuleSetVersion, ashtakavargaRulesVersion, shadbalaRulesVersion, yogaRulesVersion,
             AyanamsaRulesVersion];
 
-    /// <summary>Since this version every section is calculated in the account's ayanamsa. Results stored before it
-    /// under "raman" or "krishnamurti" were Lahiri numbers, so they must not be served again.</summary>
-    private const string AyanamsaRulesVersion = "ayanamsa-setting-1";
+    /// <summary>Since version 1 every section is calculated in the account's ayanamsa (stored raman/KP results were Lahiri
+    /// numbers); since version 2 true-chitra is calculated from Spica instead of as Lahiri.</summary>
+    private const string AyanamsaRulesVersion = "ayanamsa-setting-2";
 
     private async Task<KundaliProvenance> BuildProvenanceAsync(ClaimsPrincipal user, CancellationToken token)
     {

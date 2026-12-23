@@ -9,12 +9,10 @@ namespace MyVedicStar.Kundali.Calculation;
 /// can never disagree about which zodiac they were read in.
 /// </summary>
 /// <remarks>
-/// <para><b>lahiri</b> keeps the host's injected Lahiri, exactly as before. <b>raman</b> and <b>krishnamurti</b> use the
-/// astronomy package's definitions (J1900.0 epoch values carried by the IAU 1976 general precession; mean values agree
-/// with Swiss Ephemeris to within 1.5″ from 1900 to 2050 per the package's tests).</para>
-/// <para><b>true-chitra</b> (Spica at exactly 180° of apparent longitude) has no validated definition in the astronomy
-/// package, so it is calculated as Lahiri (the Chitrapaksha ayanamsa the 1956 committee fixed from Spica) and the result
-/// is labelled <c>lahiri</c>: the published name always matches what was actually used.</para>
+/// <para><b>lahiri</b> keeps the host's injected Lahiri, exactly as before. <b>raman</b>, <b>krishnamurti</b> and
+/// <b>true-chitra</b> use the astronomy package's definitions (mean of date). True Chitra holds Spica at 180° sidereal
+/// from its Hipparcos catalogue place and matches Swiss Ephemeris SE_SIDM_TRUE_CITRA to within 0.3″ 1900-2050
+/// (astronomy 1.27.0 tests).</para>
 /// </remarks>
 public static class KundaliAyanamsas
 {
@@ -28,10 +26,11 @@ public static class KundaliAyanamsas
     {
         Raman => Raman,
         Krishnamurti => Krishnamurti,
+        TrueChitra => TrueChitra,
         _ => Lahiri,
     };
 
-    /// <summary>The definition to calculate with: the host's Lahiri, or the package's Raman / Krishnamurti.</summary>
+    /// <summary>The definition to calculate with: the host's Lahiri, or the package's Raman / Krishnamurti / True Chitra.</summary>
     public static IAyanamsa Resolve(IAyanamsa lahiri, string? setting)
     {
         ArgumentNullException.ThrowIfNull(lahiri);
@@ -39,12 +38,14 @@ public static class KundaliAyanamsas
         {
             Raman => RamanAyanamsa,
             Krishnamurti => KrishnamurtiAyanamsa,
+            TrueChitra => TrueChitraAyanamsa,
             _ => lahiri,
         };
     }
 
     private static readonly IAyanamsa RamanAyanamsa = new Fixed(AyanamsaKind.Raman);
     private static readonly IAyanamsa KrishnamurtiAyanamsa = new Fixed(AyanamsaKind.Krishnamurti);
+    private static readonly IAyanamsa TrueChitraAyanamsa = new Fixed(AyanamsaKind.TrueChitra);
 
     /// <summary>A package definition. The package takes TT; at UT the difference is ΔT × 50″/yr, far below an arcsecond.</summary>
     private sealed class Fixed(AyanamsaKind kind) : IAyanamsa

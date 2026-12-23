@@ -25,26 +25,25 @@ public sealed class KundaliAyanamsaSettingTests
     [InlineData("LAHIRI", "lahiri")]
     [InlineData("raman", "raman")]
     [InlineData("krishnamurti", "krishnamurti")]
-    [InlineData("true-chitra", "lahiri")]
+    [InlineData("true-chitra", "true-chitra")]
     [InlineData("", "lahiri")]
     [InlineData(null, "lahiri")]
     [InlineData("fagan-bradley", "lahiri")]
     public void Effective_names_the_ayanamsa_actually_calculated_with(string? setting, string expected) =>
         Assert.Equal(expected, KundaliAyanamsas.Effective(setting));
 
-    [Theory]
-    [InlineData("lahiri")]
-    [InlineData("true-chitra")]
-    public void Lahiri_and_true_chitra_keep_the_hosts_lahiri(string setting)
+    [Fact]
+    public void Lahiri_keeps_the_hosts_lahiri()
     {
         var host = new FixedAyanamsa(24.0);
-        Assert.Same(host, KundaliAyanamsas.Resolve(host, setting));
+        Assert.Same(host, KundaliAyanamsas.Resolve(host, "lahiri"));
     }
 
     [Theory]
     [InlineData("raman", AyanamsaKind.Raman)]
     [InlineData("krishnamurti", AyanamsaKind.Krishnamurti)]
-    public void Raman_and_krishnamurti_use_the_astronomy_package_definitions(string setting, AyanamsaKind kind)
+    [InlineData("true-chitra", AyanamsaKind.TrueChitra)]
+    public void Raman_krishnamurti_and_true_chitra_use_the_astronomy_package_definitions(string setting, AyanamsaKind kind)
     {
         var resolved = KundaliAyanamsas.Resolve(new FixedAyanamsa(24.0), setting);
         Assert.Equal(AyanamsaFormula.For(kind, BirthJulianDay), resolved.GetDegrees(BirthJulianDay), 12);
@@ -59,13 +58,16 @@ public sealed class KundaliAyanamsaSettingTests
         var kp = KundaliAyanamsas.Resolve(new FixedAyanamsa(lahiri), "krishnamurti").GetDegrees(BirthJulianDay);
         Assert.InRange(lahiri - raman, 1.40, 1.48);
         Assert.InRange(lahiri - kp, 0.05, 0.15);
+        // True Chitra (Spica at 180°) sits within a couple of minutes below Lahiri, the mean Chitrapaksha value.
+        var trueChitra = KundaliAyanamsas.Resolve(new FixedAyanamsa(lahiri), "true-chitra").GetDegrees(BirthJulianDay);
+        Assert.InRange((lahiri - trueChitra) * 3600.0, 10.0, 120.0);
     }
 
     [Theory]
     [InlineData("lahiri", null, "lahiri")]
     [InlineData("raman", AyanamsaKind.Raman, "raman")]
     [InlineData("krishnamurti", AyanamsaKind.Krishnamurti, "krishnamurti")]
-    [InlineData("true-chitra", null, "lahiri")]
+    [InlineData("true-chitra", AyanamsaKind.TrueChitra, "true-chitra")]
     public void Natal_longitudes_are_read_in_the_requested_ayanamsa(string setting, AyanamsaKind? kind,
         string published)
     {
