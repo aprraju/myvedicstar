@@ -16,8 +16,11 @@ namespace MyVedicStar.Kundali.Calculation;
 /// <para>Depends on <see cref="IEphemeris"/>, <see cref="IGrahaPositionsProvider"/> and <see cref="IAyanamsa"/>, not on
 /// their implementations: a higher-precision provider is selected through configuration and this code is unchanged.</para>
 /// </remarks>
-public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IKundaliEngine
+public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa lahiri) : IKundaliEngine
 {
+    /// <summary>The request's ayanamsa (the account setting): the host's Lahiri, or Raman / Krishnamurti.</summary>
+    private IAyanamsa AyanamsaFor(KundaliCalculationRequest request) => KundaliAyanamsas.Resolve(lahiri, request.Ayanamsa);
+
     /// <summary>
     /// Optional graha surface. A caller that only wants Sun/Moon does not have to supply one; when it is absent the graha
     /// section is withheld with <c>not-implemented</c> rather than omitted, so the absence is still explained.
@@ -98,7 +101,7 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
         // independent conversions could disagree across a DST boundary.
         var birthInstant = ResolveBirthInstant(request);
         var julianDayUt = JulianDay.FromInstant(birthInstant);
-        var ayanamsaDegrees = ayanamsa.GetDegrees(julianDayUt);
+        var ayanamsaDegrees = AyanamsaFor(request).GetDegrees(julianDayUt);
 
         var sunTropical = ephemeris.GetSunLongitude(julianDayUt);
         var moonTropical = ephemeris.GetMoonLongitude(julianDayUt);
@@ -126,7 +129,7 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
                 period.StartUtc.ToDateTimeOffset(), period.EndUtc.ToDateTimeOffset(), period.IsRemainder))
             .ToArray();
 
-        var grahas = BuildGrahaPositions(julianDayUt, ayanamsaDegrees, gaps);
+        var grahas = BuildGrahaPositions(julianDayUt, ayanamsaDegrees, request.Ayanamsa, gaps);
 
         // K. N. Rao's Chara dasha (see CharaDasha) is counted from the Lagna to each sign's lord, so it needs the
         // published ascendant and all nine published grahas; with any of them withheld it inherits that gate.
@@ -210,8 +213,9 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
             return new KundaliAnnualChartResult(year, completedYears, null, null, null, null, gaps);
         }
 
+        var ayanamsa = AyanamsaFor(request);
         var birthJulianDay = JulianDay.FromInstant(ResolveBirthInstant(request));
-        var natalSun = SiderealSunAt(birthJulianDay);
+        var natalSun = SiderealSunAt(birthJulianDay, ayanamsa);
         var natalAscendant = SiderealAscendantAt(birthJulianDay, ayanamsa.GetDegrees(birthJulianDay), request);
 
         // The astronomy package's solver, which round-trips the engine to within 3 arcseconds and keeps the return
@@ -242,7 +246,7 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
             AddGap(gaps, KundaliAnnualChartPaths.Ascendant, KundaliCalculationReasons.UnvalidatedReference);
 
         var natalGaps = new List<KundaliCalculationGap>();
-        var grahas = BuildGrahaPositions(returnDay, ayanamsaAtReturn, natalGaps);
+        var grahas = BuildGrahaPositions(returnDay, ayanamsaAtReturn, request.Ayanamsa, natalGaps);
 
         // The natal graha gap paths name the natal section; re-home them under the annual paths so a reader binds each
         // reason to the annual value it explains.
@@ -271,15 +275,15 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
                     yearLord.Strengths[yearLord.YearLord].VishwaBala));
     }
 
-    /// <summary>Sidereal solar longitude at a Julian Day UT, under the injected ayanamsa.</summary>
-    private double SiderealSunAt(double julianDayUt) =>
+    /// <summary>Sidereal solar longitude at a Julian Day UT, under the request's ayanamsa.</summary>
+    private double SiderealSunAt(double julianDayUt, IAyanamsa ayanamsa) =>
         Normalize(ephemeris.GetSunLongitude(julianDayUt) - ayanamsa.GetDegrees(julianDayUt));
 
     /// <summary>
     /// The nine-graha section. The gate that decides which longitudes may be published lives in
     /// <see cref="GrahaPositionsResolver"/>, not here: this method only adapts the astronomy vocabulary to the Kundali one.
     /// </summary>
-    private KundaliGrahaPositions? BuildGrahaPositions(double julianDayUt, double ayanamsaDegrees,
+    private KundaliGrahaPositions? BuildGrahaPositions(double julianDayUt, double ayanamsaDegrees, string? ayanamsaName,
         List<KundaliCalculationGap> gaps)
     {
         if (GrahaProvider is null)
@@ -288,7 +292,7 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
             return null;
         }
 
-        var conventions = new GrahaConventions("Sidereal", "Lahiri", ayanamsaDegrees.ToString("0.######",
+        var conventions = new GrahaConventions("Sidereal", AyanamsaLabel(ayanamsaName), ayanamsaDegrees.ToString("0.######",
                 System.Globalization.CultureInfo.InvariantCulture), KundaliNodeConvention,
             "analytical", "Grahas are geocentric; whole-sign houses are counted from the ascendant only when it is published.");
         var resolved = new GrahaPositionsResolver(GrahaProvider)
@@ -364,8 +368,23 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa ayanamsa) : IK
         return zoned.ToInstant();
     }
 
+    /// <summary>Display name of the ayanamsa actually used ("Lahiri", "Raman", "Krishnamurti").</summary>
+    private static string AyanamsaLabel(string? setting) => KundaliAyanamsas.Effective(setting) switch
+    {
+        KundaliAyanamsas.Raman => "Raman",
+        KundaliAyanamsas.Krishnamurti => "Krishnamurti",
+        _ => "Lahiri",
+    };
+
+    /// <summary>The request's own name when it was calculated as asked; the effective name when it was not (true-chitra).</summary>
+    private static string PublishedAyanamsa(string? setting)
+    {
+        var effective = KundaliAyanamsas.Effective(setting);
+        return string.Equals(setting?.Trim(), effective, StringComparison.OrdinalIgnoreCase) ? setting! : effective;
+    }
+
     private static KundaliCalculationConventions BuildConventions(KundaliCalculationRequest request) =>
-        new(request.Ayanamsa, "Sidereal", "analytical",
+        new(PublishedAyanamsa(request.Ayanamsa), "Sidereal", "analytical",
             new KundaliAccuracyEnvelope("analytical", "1 arcsecond (Sun), 3 arcseconds (Moon)",
                 "Meeus Astronomical Algorithms worked examples; see parity-fixtures.json"));
 

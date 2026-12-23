@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using MyVedicStar.Astronomy.Calculation;
 using MyVedicStar.Astronomy.Core;
 using MyVedicStar.Kundali.Business;
+using MyVedicStar.Kundali.Calculation;
 using MyVedicStar.Settings.Business;
 
 namespace MyVedicStar.Kundali.Integration;
@@ -28,7 +29,8 @@ internal sealed class KundaliAstronomyMetadataReader(
         // The provider is a composition-time decision carrying no user input; the ayanamsa is account-scoped and
         // comes from the existing Settings store, which stays the single source of truth (no Kundali override).
         var provider = ProviderSelectionParser.ToKey(selection.Selection);
-        var ayanamsa = (await settings.GetAsync(user, token)).Ayanamsa;
+        // Published as the ayanamsa the sections are actually calculated in (true-chitra is calculated as Lahiri).
+        var ayanamsa = KundaliAyanamsas.Effective((await settings.GetAsync(user, token)).Ayanamsa);
 
         return new KundaliAstronomyMetadata(provider, EphemerisVersionFor(selection.Selection), ayanamsa,
             HouseSystem, NodeType, Zodiac);

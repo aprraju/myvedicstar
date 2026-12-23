@@ -19,6 +19,10 @@ namespace MyVedicStar.Kundali.Calculation;
 /// </remarks>
 public sealed class TransitCalculator(IGrahaPositionsProvider grahas, IAyanamsa ayanamsa)
 {
+    /// <summary>The same calculator read in the account's ayanamsa (see <see cref="KundaliAyanamsas"/>), so a transit
+    /// and the natal chart it is compared with are always in one zodiac.</summary>
+    public TransitCalculator For(string? ayanamsaSetting) => new(grahas, KundaliAyanamsas.Resolve(ayanamsa, ayanamsaSetting));
+
     /// <summary>Half-width of the instant search, in days. One day is far below the shortest window this class
     /// reports (Saturn spends months in a sign), and keeps the search to a handful of evaluations.</summary>
     private const double SearchStepDays = 1.0;

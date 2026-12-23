@@ -25,8 +25,6 @@ internal sealed class KundaliDetailsRulesAdapter(IEphemeris ephemeris, ISunEvent
 
     public IReadOnlyList<string> KarakaSchemes => JaiminiKarakas.Schemes;
 
-    public IReadOnlyList<string> WithheldAvakhadaAttributes => Calculation.Avakhada.WithheldAttributes;
-
     public IReadOnlyList<string> FriendshipGrahas => GrahaFriendship.Grahas;
 
     public IReadOnlyList<KundaliSthiraKaraka> SthiraKarakas { get; } = JaiminiKarakas.Sthira
@@ -40,7 +38,7 @@ internal sealed class KundaliDetailsRulesAdapter(IEphemeris ephemeris, ISunEvent
         ArgumentNullException.ThrowIfNull(input);
         var result = BirthDetails.For(new KundaliCalculationRequest(input.BirthDate, input.BirthTimeMode,
                 input.BirthTime, input.Latitude, input.Longitude, input.TimezoneId, input.Ayanamsa),
-            ephemeris, sunEvents, ayanamsa);
+            ephemeris, sunEvents, KundaliAyanamsas.Resolve(ayanamsa, input.Ayanamsa));
         if (result is null)
             return null;
 
@@ -60,10 +58,21 @@ internal sealed class KundaliDetailsRulesAdapter(IEphemeris ephemeris, ISunEvent
         double? ascendantSidereal)
     {
         var r = Calculation.Avakhada.Compute(moonSidereal, sunSidereal, sunTropical, ascendantSidereal);
+        var g = r.Ghatak;
+        var f = r.Favourable;
         return new KundaliAvakhada(r.Varna, r.Vashya, r.Yoni, r.Gana, r.Nadi, r.Tatva, KundaliSigns.NameOf(r.MoonSign),
             r.MoonSignLord, r.Nakshatra.Name, r.Nakshatra.Pada, r.Nakshatra.Lord,
             r.LagnaSign is { } lagna ? KundaliSigns.NameOf(lagna) : null, r.LagnaLord,
-            KundaliSigns.NameOf(r.SunSignSidereal), KundaliSigns.NameOf(r.SunSignTropical));
+            KundaliSigns.NameOf(r.SunSignSidereal), KundaliSigns.NameOf(r.SunSignTropical),
+            r.Paya is { } paya ? new KundaliAvakhadaClass(paya, AvakhadaTables.PayaHouseConvention) : null,
+            new KundaliAvakhadaClass(r.PayaByNakshatra, AvakhadaTables.PayaNakshatraConvention),
+            new KundaliAvakhadaClass(r.Yunja, AvakhadaTables.YunjaConvention),
+            new KundaliNamakshar(r.Namakshar.Latin, r.Namakshar.Devanagari, AvakhadaTables.NamaksharConvention),
+            new KundaliFavourablePoints(f.Lord, f.Weekday.ToString(), f.Number, f.Colour, f.Gem, f.Direction, f.Deity,
+                FavourablePoints.Convention),
+            new KundaliGhatak(g.Month, g.TithiGroup, g.Tithis, g.Weekday.ToString(), g.Nakshatra, g.Yoga, g.Karana,
+                g.Prahar, KundaliSigns.NameOf(g.MoonSignMale), KundaliSigns.NameOf(g.MoonSignFemale),
+                KundaliSigns.NameOf(g.LagnaSameSex), KundaliSigns.NameOf(g.LagnaOppositeSex), GhatakChakra.Convention));
     }
 
     public IReadOnlyList<KundaliGrahaRelation> Friendship(IReadOnlyDictionary<string, int>? signByGraha) =>

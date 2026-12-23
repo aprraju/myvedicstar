@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using MyVedicStar.Authorize.Business;
 using MyVedicStar.Kundali.Business;
+using MyVedicStar.Kundali.Calculation;
 using MyVedicStar.Kundali.Shared;
 using MyVedicStar.Settings.Business;
 using MyVedicStar.VedicProfiles.Business;
@@ -54,7 +55,7 @@ internal sealed class KundaliProfileReader(IAuthorizeFacade authorize, IVedicPro
     }
 
     public async Task<string> GetAyanamsaAsync(ClaimsPrincipal user, CancellationToken token) =>
-        (await settings.GetAsync(user, token)).Ayanamsa;
+        KundaliAyanamsas.Effective((await settings.GetAsync(user, token)).Ayanamsa);
 }
 
 public static class KundaliIntegrationRegistration

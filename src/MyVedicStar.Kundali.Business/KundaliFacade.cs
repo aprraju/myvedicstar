@@ -1156,7 +1156,12 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
     /// </remarks>
     private static IReadOnlyList<string> RuleSetVersions(KundaliProvenance provenance, string ashtakavargaRulesVersion,
         string shadbalaRulesVersion, string yogaRulesVersion) =>
-        [provenance.RuleSetVersion, ashtakavargaRulesVersion, shadbalaRulesVersion, yogaRulesVersion];
+        [provenance.RuleSetVersion, ashtakavargaRulesVersion, shadbalaRulesVersion, yogaRulesVersion,
+            AyanamsaRulesVersion];
+
+    /// <summary>Since this version every section is calculated in the account's ayanamsa. Results stored before it
+    /// under "raman" or "krishnamurti" were Lahiri numbers, so they must not be served again.</summary>
+    private const string AyanamsaRulesVersion = "ayanamsa-setting-1";
 
     private async Task<KundaliProvenance> BuildProvenanceAsync(ClaimsPrincipal user, CancellationToken token)
     {

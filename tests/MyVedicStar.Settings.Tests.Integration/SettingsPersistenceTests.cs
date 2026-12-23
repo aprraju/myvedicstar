@@ -49,6 +49,20 @@ public sealed class SettingsPersistenceTests(PostgresDatabaseFixture database) :
         await repo.DeleteAsync(stranger, location.LocationId, default); Assert.Single(await repo.LocationsAsync(owner, default));
     }
     [SkippableFact]
+    public async Task KundaliPreferences_RoundTripAndAnOlderClientSaveLeavesThemUnchanged()
+    {
+        await using var db = await Context(); var user = await Account(); var repo = new SettingsRepository(db);
+        await repo.SaveAsync(user, "telugu", null, 0, default, "east-indian", "raman");
+        db.ChangeTracker.Clear();
+        var stored = await repo.ReadAsync(user, default);
+        Assert.Equal("east-indian", stored.ChartStyle); Assert.Equal("raman", stored.Ayanamsa);
+        // A client that predates the Kundali preferences sends neither field: they are unchanged, not reset.
+        await repo.SaveAsync(user, "tamil", null, stored.Revision, default);
+        db.ChangeTracker.Clear();
+        var after = await repo.ReadAsync(user, default);
+        Assert.Equal("tamil", after.DefaultTradition); Assert.Equal("east-indian", after.ChartStyle); Assert.Equal("raman", after.Ayanamsa);
+    }
+    [SkippableFact]
     public async Task Settings_StaleRevisionCannotOverwriteNewerDefaults()
     {
         await using var db = await Context(); var user = await Account(); var repo = new SettingsRepository(db);

@@ -35,7 +35,8 @@ internal sealed partial class KundaliFacade
                 KundaliUnsupportedReasons.UnvalidatedReference));
         }
 
-        var gochar = calculationEngine.CalculateGochar(new KundaliGocharQuery(instant, natalMoon, natalAscendant));
+        var gochar = calculationEngine.CalculateGochar(new KundaliGocharQuery(instant, natalMoon, natalAscendant,
+            metadata.Ayanamsa));
         unsupported.AddRange(gochar.Gaps.Select(gap => new KundaliUnsupportedField(gap.Path, gap.Reason)));
 
         var (sarva, bhinna) = NatalAshtakavarga(natal, unsupported);
