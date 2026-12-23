@@ -372,7 +372,7 @@ public sealed class KundaliRevisionCacheTests
         // versioned rule set. This expectation is still derived from the same source the production code uses
         // (the registered stub versions), not from a literal, so it fails if the fan-out changes shape again.
         Assert.Equal(KundaliCacheKeys.RevisionKey(accountId, profileId, 8, provenance,
-            [provenance.RuleSetVersion, "none", "none", "none"]), view.RevisionKey);
+            [provenance.RuleSetVersion, "none", "none", "none", "ayanamsa-setting-1"]), view.RevisionKey);
     }
 }
 

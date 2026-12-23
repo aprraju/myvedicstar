@@ -28,7 +28,7 @@ internal sealed class KundaliShadbalaRulesAdapter(IEphemeris ephemeris, ISunEven
         var moment = ShadbalaMomentCalculator.For(
             new KundaliCalculationRequest(birth.BirthDate, birth.BirthTimeMode, birth.BirthTime, birth.Latitude,
                 birth.Longitude, birth.TimezoneId, birth.Ayanamsa),
-            ephemeris, sunEvents, ayanamsa);
+            ephemeris, sunEvents, KundaliAyanamsas.Resolve(ayanamsa, birth.Ayanamsa));
         var chart = new ShadbalaChart(input.LongitudeByPlanet, input.SiderealAscendantLongitude, moment,
             input.AscendantWithheldReason);
 

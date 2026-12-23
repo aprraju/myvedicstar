@@ -363,7 +363,9 @@ public sealed record KundaliTransitQuery(KundaliEngineInput Input, DateTimeOffse
 
 /// <summary>Gochar input: the transit instant and the natal frame it is read against.</summary>
 /// <param name="NatalAscendantLongitude">Null when the natal ascendant is withheld; houses from Lagna are then absent.</param>
-public sealed record KundaliGocharQuery(DateTimeOffset At, double NatalMoonLongitude, double? NatalAscendantLongitude);
+/// <param name="Ayanamsa">The account's ayanamsa setting, the same one the natal longitudes were read in.</param>
+public sealed record KundaliGocharQuery(DateTimeOffset At, double NatalMoonLongitude, double? NatalAscendantLongitude,
+    string? Ayanamsa = null);
 
 /// <summary>Gochar output. A graha the provider withheld is named in <paramref name="Gaps"/>, never placed at zero.</summary>
 public sealed record KundaliEngineGochar(

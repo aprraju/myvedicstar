@@ -36,7 +36,7 @@ internal sealed class KundaliTransitAdapter(TransitCalculator calculator, IKunda
         var placements = new List<KundaliEngineGocharGraha>(9);
         double? transitMoon = null;
         foreach (var (graha, longitude, retrograde, reason) in
-                 calculator.AllPositions(NodaTime.Instant.FromDateTimeOffset(query.At.ToUniversalTime())))
+                 calculator.For(query.Ayanamsa).AllPositions(NodaTime.Instant.FromDateTimeOffset(query.At.ToUniversalTime())))
         {
             if (longitude is not { } value || retrograde is not { } isRetrograde)
             {
@@ -71,25 +71,26 @@ internal sealed class KundaliTransitAdapter(TransitCalculator calculator, IKunda
 
         // Saturn drives both the ingress list and Sade Sati; Jupiter is independent. Separate blocks so a withheld
         // Jupiter position does not discard a valid Saturn answer - each gap is reported on its own.
-        var saturn = GrahaTransits("Saturn", instant, gaps);
-        var jupiter = GrahaTransits("Jupiter", instant, gaps);
+        var transits = calculator.For(query.Input.Ayanamsa);
+        var saturn = GrahaTransits(transits, "Saturn", instant, gaps);
+        var jupiter = GrahaTransits(transits, "Jupiter", instant, gaps);
 
-        var sadeSati = BuildSadeSati(query, instant, gaps);
+        var sadeSati = BuildSadeSati(transits, query, instant, gaps);
 
         return new KundaliEngineTransits(saturn.Sign, saturn.Windows, jupiter.Sign, jupiter.Windows, sadeSati, gaps,
             saturn.Longitude, saturn.IsRetrograde, jupiter.Longitude, jupiter.IsRetrograde);
     }
 
     private (string Sign, IReadOnlyList<KundaliSignWindow> Windows, double? Longitude, bool? IsRetrograde)
-        GrahaTransits(string graha, NodaTime.Instant instant, List<KundaliEngineGap> gaps)
+        GrahaTransits(TransitCalculator transits, string graha, NodaTime.Instant instant, List<KundaliEngineGap> gaps)
     {
         try
         {
             // Position first: the sign is derived from the same longitude here rather than looked up separately, so a
             // reader cannot see a sign from one instant and a longitude from another.
-            var (longitude, isRetrograde) = calculator.TransitPosition(graha, instant);
-            var sign = MyVedicStar.Kundali.Shared.KundaliSigns.NameOf(calculator.TransitSign(graha, instant));
-            var windows = calculator.WindowsAround(graha, instant, WindowDays)
+            var (longitude, isRetrograde) = transits.TransitPosition(graha, instant);
+            var sign = MyVedicStar.Kundali.Shared.KundaliSigns.NameOf(transits.TransitSign(graha, instant));
+            var windows = transits.WindowsAround(graha, instant, WindowDays)
                 .Select(window => new KundaliSignWindow(window.Sign, window.StartUtc, window.EndUtc)).ToArray();
             return (sign, windows, longitude, isRetrograde);
         }
@@ -107,7 +108,7 @@ internal sealed class KundaliTransitAdapter(TransitCalculator calculator, IKunda
     /// Sade Sati measured from the natal Moon. The natal result comes from the natal engine, not from a second
     /// calculation: reading the Moon at the reference instant would answer a different and meaningless question.
     /// </summary>
-    private KundaliEngineSadeSati? BuildSadeSati(KundaliTransitQuery query, NodaTime.Instant instant,
+    private KundaliEngineSadeSati? BuildSadeSati(TransitCalculator transits, KundaliTransitQuery query, NodaTime.Instant instant,
         List<KundaliEngineGap> gaps)
     {
         var natal = natalEngine.Calculate(query.Input);
@@ -120,7 +121,7 @@ internal sealed class KundaliTransitAdapter(TransitCalculator calculator, IKunda
 
         try
         {
-            return calculator.SadeSati(moonLongitude, instant) is { } interval
+            return transits.SadeSati(moonLongitude, instant) is { } interval
                 ? new KundaliEngineSadeSati(interval.MoonSign, interval.StartUtc, interval.EndUtc, interval.IsPartial,
                     interval.Phases.Select(phase => new KundaliEngineSadeSatiPhase(phase.Phase, phase.Sign,
                         phase.StartUtc, phase.EndUtc)).ToArray())

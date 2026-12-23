@@ -38,7 +38,7 @@ internal sealed class KundaliDetailsRulesAdapter(IEphemeris ephemeris, ISunEvent
         ArgumentNullException.ThrowIfNull(input);
         var result = BirthDetails.For(new KundaliCalculationRequest(input.BirthDate, input.BirthTimeMode,
                 input.BirthTime, input.Latitude, input.Longitude, input.TimezoneId, input.Ayanamsa),
-            ephemeris, sunEvents, ayanamsa);
+            ephemeris, sunEvents, KundaliAyanamsas.Resolve(ayanamsa, input.Ayanamsa));
         if (result is null)
             return null;
 
