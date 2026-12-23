@@ -10,6 +10,7 @@ internal sealed class SettingsEntity
     public long Revision { get; set; }
     public string ChartStyle { get; set; } = PreferenceCodes.DefaultChartStyle;
     public string Ayanamsa { get; set; } = PreferenceCodes.DefaultAyanamsa;
+    public string DashaSystem { get; set; } = PreferenceCodes.DefaultDashaSystem;
     public SavedLocationEntity? DefaultLocation { get; set; }
 }
 internal sealed class SavedLocationEntity
@@ -51,9 +52,11 @@ internal sealed class SettingsDbContext(DbContextOptions<SettingsDbContext> opti
             {
                 table.HasCheckConstraint("CK_UserSettings_ChartStyle", "\"ChartStyle\" IN ('north-indian','south-indian','east-indian')");
                 table.HasCheckConstraint("CK_UserSettings_Ayanamsa", "\"Ayanamsa\" IN ('lahiri','raman','krishnamurti','true-chitra')");
+                table.HasCheckConstraint("CK_UserSettings_DashaSystem", "\"DashaSystem\" IN ('vimshottari','yogini','chara')");
             }); b.HasKey(x => x.UserId); b.Property(x => x.UserId).ValueGeneratedNever();
             b.Property(x => x.ChartStyle).HasMaxLength(32).HasDefaultValue(PreferenceCodes.DefaultChartStyle).IsRequired();
             b.Property(x => x.Ayanamsa).HasMaxLength(32).HasDefaultValue(PreferenceCodes.DefaultAyanamsa).IsRequired();
+            b.Property(x => x.DashaSystem).HasMaxLength(32).HasDefaultValue(PreferenceCodes.DefaultDashaSystem).IsRequired();
             b.Property(x => x.DefaultTradition).HasMaxLength(80); b.Property(x => x.Revision).IsConcurrencyToken();
             b.HasOne<AccountReference>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne(x => x.DefaultLocation).WithMany().HasForeignKey(x => new { x.UserId, x.DefaultLocationId })

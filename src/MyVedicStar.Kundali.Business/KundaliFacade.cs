@@ -600,10 +600,10 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
     /// and every graha it counts to; otherwise it is answered with the engine's reason rather than a rejection.</summary>
     private static readonly string[] KnownSystems = [VimshottariSystem, YoginiSystem, CharaSystem];
 
-    public async Task<KundaliDashaTimeline> GetDashasAsync(ClaimsPrincipal user, Guid profileId, string system,
+    public async Task<KundaliDashaTimeline> GetDashasAsync(ClaimsPrincipal user, Guid profileId, string? system,
         DateTimeOffset? at, CancellationToken token)
     {
-        var requested = string.IsNullOrWhiteSpace(system) ? VimshottariSystem : system.Trim().ToLowerInvariant();
+        var requested = await ResolveDashaSystemAsync(user, system, token);
 
         // An unknown system is rejected, but a known-but-unavailable one is answered with a reason code: the two are
         // different claims and the caller must be able to tell "you asked for something that does not exist" from
@@ -649,14 +649,23 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
             gaps.ToArray());
     }
 
+    /// <summary>The system a dasha read describes: the one named by the request, otherwise the account's saved
+    /// dasha system. A saved value this module does not know falls back to Vimshottari rather than failing the read.</summary>
+    private async Task<string> ResolveDashaSystemAsync(ClaimsPrincipal user, string? system, CancellationToken token)
+    {
+        if (!string.IsNullOrWhiteSpace(system)) return system.Trim().ToLowerInvariant();
+        var saved = (await profiles.GetDashaSystemAsync(user, token))?.Trim().ToLowerInvariant();
+        return saved is not null && KnownSystems.Contains(saved, StringComparer.Ordinal) ? saved : VimshottariSystem;
+    }
+
     /// <summary>Levels each system can be drilled to: Vimshottari four, Yogini and Chara two.</summary>
     private static int DashaLevelsOf(string system) => system == VimshottariSystem ? 4 : 2;
 
-    public async Task<KundaliDashaPeriods> GetDashaPeriodsAsync(ClaimsPrincipal user, Guid profileId, string system,
+    public async Task<KundaliDashaPeriods> GetDashaPeriodsAsync(ClaimsPrincipal user, Guid profileId, string? system,
         IReadOnlyList<int> path, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(path);
-        var requested = string.IsNullOrWhiteSpace(system) ? VimshottariSystem : system.Trim().ToLowerInvariant();
+        var requested = await ResolveDashaSystemAsync(user, system, token);
         if (!KnownSystems.Contains(requested, StringComparer.Ordinal))
         {
             throw new ValidationException(

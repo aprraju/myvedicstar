@@ -57,6 +57,42 @@ public sealed class SettingsFacadeTests
         var result = await facade.SaveAsync(user, new(null, null, 3, chart, ayanamsa), default);
         Assert.Equal(chart ?? "north-indian", result.ChartStyle); Assert.Equal(ayanamsa ?? "true-chitra", result.Ayanamsa);
     }
+    [Theory]
+    [InlineData("vimshottari")] [InlineData("YOGINI")] [InlineData("Chara")]
+    public async Task Save_DashaSystemIsCanonicalised(string requested)
+    {
+        var facade = Facade(); var code = requested.ToLowerInvariant();
+        repository.SaveAsync(userId, null, null, 1, default, null, null, code)
+            .Returns(new SettingsData(userId, null, null, 2, null, DashaSystem: code));
+        var result = await facade.SaveAsync(user, new(null, null, 1, DashaSystem: requested), default);
+        Assert.Equal(code, result.DashaSystem);
+        await repository.Received(1).SaveAsync(userId, null, null, 1, default, null, null, code);
+    }
+    [Theory]
+    [InlineData("")] [InlineData("ashtottari")] [InlineData("yogini ")]
+    public async Task Save_UnsupportedDashaSystemRejectsBeforeAnyPersistence(string invalid)
+    {
+        var facade = Facade();
+        var error = await Assert.ThrowsAsync<ValidationException>(() => facade.SaveAsync(user, new(null, null, 0, DashaSystem: invalid), default));
+        Assert.Equal(PreferenceCodes.InvalidDashaSystem, error.PublicMessage);
+        Assert.Empty(repository.ReceivedCalls());
+    }
+    [Fact]
+    public async Task Save_OlderPayloadWithoutDashaSystemPassesItAsUnchanged()
+    {
+        var facade = Facade();
+        repository.SaveAsync(userId, "telugu", null, 2, default, "north-indian", "lahiri", null)
+            .Returns(new SettingsData(userId, "telugu", null, 3, null, "north-indian", "lahiri", "chara"));
+        var result = await facade.SaveAsync(user, new("telugu", null, 2, "north-indian", "lahiri"), default);
+        Assert.Equal("chara", result.DashaSystem);
+        await repository.Received(1).SaveAsync(userId, "telugu", null, 2, default, "north-indian", "lahiri", null);
+    }
+    [Fact]
+    public void Defaults_DashaSystemIsVimshottari()
+    {
+        Assert.Equal("vimshottari", new SettingsData(userId, null, null, 0, null).DashaSystem);
+        Assert.Equal(["vimshottari", "yogini", "chara"], PreferenceCodes.DashaSystems);
+    }
     [Fact]
     public async Task LifecycleHandlerDelegatesToSettingsOwnedIdempotentPort()
     {

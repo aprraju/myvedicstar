@@ -515,6 +515,41 @@ public sealed class KundaliOverviewTests
         Assert.Equal(KundaliUnsupportedReasons.UnvalidatedReference, reasons["Mahadashas"]);
     }
 
+    [Theory]
+    [InlineData("yogini", null, "yogini")]
+    [InlineData("chara", "", "chara")]
+    [InlineData("yogini", "vimshottari", "vimshottari")]
+    [InlineData("", null, "vimshottari")]
+    [InlineData("ashtottari", null, "vimshottari")]
+    public async Task An_omitted_system_uses_the_saved_dasha_system_and_an_explicit_one_wins(
+        string saved, string? requested, string expected)
+    {
+        profiles.GetDisplayAsync(user, profileId, Token)
+            .Returns(Display(BirthTimeMode.Known, new TimeOnly(6, 45)));
+        profiles.GetDashaSystemAsync(user, Token).Returns(saved);
+        engine.CalculateDashaTimeline(Arg.Any<KundaliDashaQuery>())
+            .Returns(new KundaliEngineDashaTimeline(87.3, [], [], null, null, Array.Empty<KundaliEngineGap>()));
+
+        var timeline = await facade.GetDashasAsync(user, profileId, requested, null, Token);
+
+        Assert.Equal(expected, timeline.System);
+    }
+
+    [Fact]
+    public async Task Dasha_periods_without_a_system_open_the_saved_system()
+    {
+        profiles.GetDisplayAsync(user, profileId, Token)
+            .Returns(Display(BirthTimeMode.Known, new TimeOnly(6, 45)));
+        profiles.GetDashaSystemAsync(user, Token).Returns("yogini");
+        engine.CalculateDashaTimeline(Arg.Any<KundaliDashaQuery>())
+            .Returns(new KundaliEngineDashaTimeline(87.3, [], [], null, null, Array.Empty<KundaliEngineGap>()));
+
+        var periods = await facade.GetDashaPeriodsAsync(user, profileId, null, [], Token);
+
+        Assert.Equal("yogini", periods.System);
+        engine.Received(1).CalculateDashaTimeline(Arg.Is<KundaliDashaQuery>(query => query.ExpandSystem == "yogini"));
+    }
+
     [Fact]
     public async Task A_genuinely_unknown_system_is_a_validation_error()
     {

@@ -36,7 +36,7 @@ public interface IKundaliFacade
     /// <summary>KUN-09: the dasha timeline for an owned profile, with the mahadasha chain and the period path at the
     /// query instant. An unsupported system is rejected here rather than in the controller, so the rule has one home.
     /// </summary>
-    Task<KundaliDashaTimeline> GetDashasAsync(ClaimsPrincipal user, Guid profileId, string system,
+    Task<KundaliDashaTimeline> GetDashasAsync(ClaimsPrincipal user, Guid profileId, string? system,
         DateTimeOffset? at, CancellationToken token);
 
     /// <summary>Gochar at <paramref name="at"/> (server now when omitted): all nine grahas against the natal chart,
@@ -49,7 +49,7 @@ public interface IKundaliFacade
     /// level; empty = the top-level periods). Vimshottari goes to four levels, Yogini and Chara to two. An unknown
     /// system, or a path deeper than the system allows or naming no period, is a validation error.
     /// </summary>
-    Task<KundaliDashaPeriods> GetDashaPeriodsAsync(ClaimsPrincipal user, Guid profileId, string system,
+    Task<KundaliDashaPeriods> GetDashaPeriodsAsync(ClaimsPrincipal user, Guid profileId, string? system,
         IReadOnlyList<int> path, CancellationToken token);
 
 

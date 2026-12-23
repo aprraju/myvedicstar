@@ -25,6 +25,10 @@ public interface IKundaliProfileReader
     /// <summary>Resolves the effective calculation settings (ayanamsa) from the existing application Settings.
     /// There is no Kundali-specific settings store.</summary>
     Task<string> GetAyanamsaAsync(ClaimsPrincipal user, CancellationToken token);
+
+    /// <summary>The account's saved dasha system code (vimshottari, yogini or chara) from the application Settings.
+    /// Used when a dasha read does not name a system.</summary>
+    Task<string> GetDashaSystemAsync(ClaimsPrincipal user, CancellationToken token);
 }
 
 /// <summary>Persistence boundary for the Kundali module. Every keyed operation filters by accountId AND profileId.

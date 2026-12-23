@@ -236,13 +236,14 @@ internal sealed partial class KundaliFacade
                 ];
 
             case KundaliSections.Dashas:
+                // The account's saved dasha system, as on the Kundali page.
                 var timeline = await TryReadAsync(
-                    () => GetDashasAsync(user, profileId, VimshottariSystem, null, token), token);
+                    () => GetDashasAsync(user, profileId, null, null, token), token);
                 var antardashas = new List<KundaliDashaPeriods>();
                 for (var index = 0; index < (timeline?.Mahadashas.Count ?? 0); index++)
                 {
                     var path = new[] { index };
-                    if (await TryReadAsync(() => GetDashaPeriodsAsync(user, profileId, VimshottariSystem, path, token),
+                    if (await TryReadAsync(() => GetDashaPeriodsAsync(user, profileId, timeline!.System, path, token),
                             token) is { } periods)
                         antardashas.Add(periods);
                 }
