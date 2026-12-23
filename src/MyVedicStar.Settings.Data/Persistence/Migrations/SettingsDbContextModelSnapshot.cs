@@ -108,6 +108,13 @@ namespace MyVedicStar.Settings.Data.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasDefaultValue("south-indian");
 
+                    b.Property<string>("DashaSystem")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("vimshottari");
+
                     b.Property<Guid?>("DefaultLocationId")
                         .HasColumnType("uuid");
 
@@ -128,6 +135,8 @@ namespace MyVedicStar.Settings.Data.Persistence.Migrations
                             t.HasCheckConstraint("CK_UserSettings_Ayanamsa", "\"Ayanamsa\" IN ('lahiri','raman','krishnamurti','true-chitra')");
 
                             t.HasCheckConstraint("CK_UserSettings_ChartStyle", "\"ChartStyle\" IN ('north-indian','south-indian','east-indian')");
+
+                            t.HasCheckConstraint("CK_UserSettings_DashaSystem", "\"DashaSystem\" IN ('vimshottari','yogini','chara')");
                         });
                 });
 

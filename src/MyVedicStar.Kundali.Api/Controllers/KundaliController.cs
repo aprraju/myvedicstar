@@ -45,7 +45,7 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
     public async Task<ActionResult<KundaliDashaTimelineResponse>> Dashas(Guid profileId,
         [FromQuery] string? system, [FromQuery] DateTimeOffset? at, CancellationToken token) =>
         Ok(KundaliDashaTimelineResponse.From(
-            await facade.GetDashasAsync(User, profileId, system ?? "vimshottari", at, token)));
+            await facade.GetDashasAsync(User, profileId, system, at, token)));
 
     /// <summary>Dasha drill-down, loaded one level at a time so each response stays small. <c>path</c> is the
     /// dot-separated zero-based indices of the period to open (e.g. <c>2.5</c> = the 6th antardasha of the 3rd
@@ -56,7 +56,7 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
     public async Task<ActionResult<KundaliDashaPeriodsResponse>> DashaPeriods(Guid profileId,
         [FromQuery] string? system, [FromQuery] string? path, CancellationToken token) =>
         Ok(KundaliDashaPeriodsResponse.From(
-            await facade.GetDashaPeriodsAsync(User, profileId, system ?? "vimshottari", ParseDashaPath(path), token)));
+            await facade.GetDashaPeriodsAsync(User, profileId, system, ParseDashaPath(path), token)));
 
     /// <summary>Parses "2.5.1" into indices. At most four segments of at most three digits each; anything else is a
     /// validation error rather than a guess.</summary>

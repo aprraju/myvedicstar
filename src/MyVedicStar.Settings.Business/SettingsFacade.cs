@@ -7,8 +7,8 @@ namespace MyVedicStar.Settings.Business;
 
 public sealed record SavedLocation(Guid LocationId, string? City, string? State, string? Country,
     string? CountryCode, string? PostalCode, double Latitude, double Longitude, string TimeZone);
-public sealed record UserSettings(string? DefaultTradition, Guid? DefaultLocationId, long Revision, SavedLocation? DefaultLocation, string ChartStyle = PreferenceCodes.DefaultChartStyle, string Ayanamsa = PreferenceCodes.DefaultAyanamsa);
-public sealed record SaveSettings(string? DefaultTradition, Guid? DefaultLocationId, long Revision, string? ChartStyle = null, string? Ayanamsa = null);
+public sealed record UserSettings(string? DefaultTradition, Guid? DefaultLocationId, long Revision, SavedLocation? DefaultLocation, string ChartStyle = PreferenceCodes.DefaultChartStyle, string Ayanamsa = PreferenceCodes.DefaultAyanamsa, string DashaSystem = PreferenceCodes.DefaultDashaSystem);
+public sealed record SaveSettings(string? DefaultTradition, Guid? DefaultLocationId, long Revision, string? ChartStyle = null, string? Ayanamsa = null, string? DashaSystem = null);
 public sealed record AddSavedLocation(string? City, string? State, string? Country, string? CountryCode,
     string? PostalCode, double Latitude, double Longitude, string TimeZone);
 /// <summary>Only entry point into settings and saved-location business operations.</summary>
@@ -29,12 +29,13 @@ internal sealed class SettingsFacade(IAuthorizeFacade accounts, ISettingsReposit
         if (request.Revision < 0) throw new ValidationException("Invalid settings revision.");
         var chartStyle = Canonicalize(request.ChartStyle, PreferenceCodes.ChartStyles, PreferenceCodes.InvalidChartStyle);
         var ayanamsa = Canonicalize(request.Ayanamsa, PreferenceCodes.Ayanamsas, PreferenceCodes.InvalidAyanamsa);
+        var dashaSystem = Canonicalize(request.DashaSystem, PreferenceCodes.DashaSystems, PreferenceCodes.InvalidDashaSystem);
         var id = await accounts.GetRegisteredAccountIdAsync(user, token);
         var tradition = string.IsNullOrWhiteSpace(request.DefaultTradition) ? null : request.DefaultTradition.Trim();
         if (tradition is not null)
             tradition = (await traditions.GetKeysAsync(token)).FirstOrDefault(key => key.Equals(tradition, StringComparison.OrdinalIgnoreCase))
                 ?? throw new ValidationException("Choose a supported tradition.");
-        return Map(await repository.SaveAsync(id, tradition, request.DefaultLocationId, request.Revision, token, chartStyle, ayanamsa));
+        return Map(await repository.SaveAsync(id, tradition, request.DefaultLocationId, request.Revision, token, chartStyle, ayanamsa, dashaSystem));
     }
     public async Task<IReadOnlyList<SavedLocation>> LocationsAsync(ClaimsPrincipal user, CancellationToken token) =>
         (await repository.LocationsAsync(await accounts.GetRegisteredAccountIdAsync(user, token), token)).Select(Map).ToArray();
@@ -54,7 +55,7 @@ internal sealed class SettingsFacade(IAuthorizeFacade accounts, ISettingsReposit
     private static string? Canonicalize(string? value, IReadOnlyList<string> supported, string message) =>
         value is null ? null : supported.FirstOrDefault(code => code.Equals(value, StringComparison.OrdinalIgnoreCase))
             ?? throw new ValidationException(message);
-    private static UserSettings Map(SettingsData row) => new(row.DefaultTradition, row.DefaultLocationId, row.Revision, row.DefaultLocation is null ? null : Map(row.DefaultLocation), row.ChartStyle, row.Ayanamsa);
+    private static UserSettings Map(SettingsData row) => new(row.DefaultTradition, row.DefaultLocationId, row.Revision, row.DefaultLocation is null ? null : Map(row.DefaultLocation), row.ChartStyle, row.Ayanamsa, row.DashaSystem);
     private static SavedLocation Map(SavedLocationData row) => new(row.LocationId, row.City, row.State, row.Country, row.CountryCode, row.PostalCode, row.Latitude, row.Longitude, row.TimeZone);
 }
 internal sealed class DisabledSettingsFacade : ISettingsFacade

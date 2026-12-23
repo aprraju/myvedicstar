@@ -56,6 +56,9 @@ internal sealed class KundaliProfileReader(IAuthorizeFacade authorize, IVedicPro
 
     public async Task<string> GetAyanamsaAsync(ClaimsPrincipal user, CancellationToken token) =>
         KundaliAyanamsas.Effective((await settings.GetAsync(user, token)).Ayanamsa);
+
+    public async Task<string> GetDashaSystemAsync(ClaimsPrincipal user, CancellationToken token) =>
+        (await settings.GetAsync(user, token)).DashaSystem;
 }
 
 public static class KundaliIntegrationRegistration

@@ -37,6 +37,7 @@ public sealed class SettingsPersistenceTests(PostgresDatabaseFixture database) :
         await using var db = await Context(); var user = await Account(); var repo = new SettingsRepository(db);
         var settings = await repo.ReadAsync(user, default);
         Assert.Equal(PreferenceCodes.DefaultChartStyle, settings.ChartStyle); Assert.Equal(PreferenceCodes.DefaultAyanamsa, settings.Ayanamsa);
+        Assert.Equal(PreferenceCodes.DefaultDashaSystem, settings.DashaSystem);
         Assert.Equal(0, settings.Revision); Assert.Equal(user, settings.UserId); Assert.Null(settings.DefaultTradition);
         db.ChangeTracker.Clear(); Assert.False(await db.Settings.AsNoTracking().AnyAsync(x => x.UserId == user));
     }
@@ -61,6 +62,22 @@ public sealed class SettingsPersistenceTests(PostgresDatabaseFixture database) :
         db.ChangeTracker.Clear();
         var after = await repo.ReadAsync(user, default);
         Assert.Equal("tamil", after.DefaultTradition); Assert.Equal("east-indian", after.ChartStyle); Assert.Equal("raman", after.Ayanamsa);
+    }
+    [SkippableFact]
+    public async Task DashaSystem_DefaultsToVimshottariRoundTripsAndAnOlderClientSaveLeavesItUnchanged()
+    {
+        await using var db = await Context(); var user = await Account(); var repo = new SettingsRepository(db);
+        await repo.EnsureAsync(user, default);
+        Assert.Equal("vimshottari", (await repo.ReadAsync(user, default)).DashaSystem);
+        await repo.SaveAsync(user, null, null, 0, default, dashaSystem: "yogini");
+        db.ChangeTracker.Clear();
+        var stored = await repo.ReadAsync(user, default);
+        Assert.Equal("yogini", stored.DashaSystem);
+        // A client that predates the dasha setting sends chart style and ayanamsa only.
+        await repo.SaveAsync(user, "tamil", null, stored.Revision, default, "north-indian", "lahiri");
+        db.ChangeTracker.Clear();
+        var after = await repo.ReadAsync(user, default);
+        Assert.Equal("yogini", after.DashaSystem); Assert.Equal("north-indian", after.ChartStyle);
     }
     [SkippableFact]
     public async Task Settings_StaleRevisionCannotOverwriteNewerDefaults()
