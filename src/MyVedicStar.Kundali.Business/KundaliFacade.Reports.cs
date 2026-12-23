@@ -41,7 +41,8 @@ internal sealed partial class KundaliFacade
         var queued = await reportStore.EnqueueAsync(accountId, profileId, validated, snapshot.ProfileRevision,
             clock, token);
 
-        var settled = queued is { Status: KundaliReportStatus.Ready, DownloadUrl: not null }
+        var settled = queued is { Status: KundaliReportStatus.Ready, DownloadUrl: { } reference }
+            && reportRenderer.IsCurrent(reference)
             ? queued
             : await ProduceAsync(user, accountId, queued, token);
         return WithDownloadLease(settled);
@@ -153,8 +154,13 @@ internal sealed partial class KundaliFacade
             .Select(section => new KundaliReportFailure(section, KundaliReportFailureCodes.SectionEmpty))
             .ToArray();
 
-        return await reportStore.SettleAsync(accountId, queued.ProfileId, queued.ReportId,
+        var settled = await reportStore.SettleAsync(accountId, queued.ProfileId, queued.ReportId,
             KundaliReportStatus.Ready, rendered.DocumentReference, null, failures, clock, token);
+
+        // A document from an earlier layout lives under another name; the new one replaces it, so it is removed.
+        if (queued.DownloadUrl is { } previous && previous != rendered.DocumentReference)
+            await reportDocuments.DeleteAsync(previous, token);
+        return settled;
     }
 
     private Task<KundaliReport> SettleFailedAsync(Guid accountId, KundaliReport queued, string code,
@@ -163,10 +169,11 @@ internal sealed partial class KundaliFacade
             [new KundaliReportFailure(string.Empty, code)], clock, token);
 
     /// <summary>
-    /// Reads every selected section as the requesting principal and flattens it for printing. Sequential on purpose:
-    /// the section reads share this request's scoped persistence context, which is not safe for concurrent use.
+    /// Reads every selected section as the requesting principal and lays it out as report chapters. Sequential on
+    /// purpose: the section reads share this request's scoped persistence context, which is not safe for concurrent use.
     /// </summary>
-    /// <remarks>A section whose read fails is recorded with no content - the report then states it as
+    /// <remarks>Each read is guarded on its own: a part that cannot be read is left out and the rest of its section is
+    /// still printed. A section with nothing readable is recorded with no content - the report then states it as
     /// <c>section-empty</c> and prints a "no content" sentence - rather than failing the whole document.</remarks>
     private async Task<KundaliReportRenderContext> ReadReportContextAsync(ClaimsPrincipal user, KundaliReport report,
         CancellationToken token)
@@ -175,48 +182,146 @@ internal sealed partial class KundaliFacade
         var sections = new Dictionary<string, KundaliReportSectionContent>(StringComparer.Ordinal);
         foreach (var section in report.Sections)
         {
-            IReadOnlyList<KundaliReportLine> lines;
-            try
-            {
-                lines = KundaliReportSectionFormatter.Format(
-                    await ReadReportSectionAsync(user, report.ProfileId, section, token));
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception)
-            {
-                // Deliberately not rethrown: one unreadable section must not cost the reader the others. The fact is
-                // kept - the section is reported empty with a closed code - so nothing is lost silently.
-                lines = [];
-            }
-
-            sections[section] = new KundaliReportSectionContent(section, lines);
+            var chapters = (await ReadReportChaptersAsync(user, report.ProfileId, section, token))
+                .OfType<KundaliReportChapter>().Where(chapter => chapter.HasContent).ToArray();
+            sections[section] = new KundaliReportSectionContent(section, []) { Chapters = chapters };
         }
 
         return new KundaliReportRenderContext(report.ReportId, display.Name, sections);
     }
 
-    /// <summary>The business record printed for one section: the same read the section route serves.</summary>
-    private async Task<object?> ReadReportSectionAsync(ClaimsPrincipal user, Guid profileId, string section,
-        CancellationToken token) => section switch
+    /// <summary>The chapters one section contributes, from the same reads the Kundali pages are served by.</summary>
+    private async Task<IEnumerable<KundaliReportChapter?>> ReadReportChaptersAsync(ClaimsPrincipal user,
+        Guid profileId, string section, CancellationToken token)
     {
-        KundaliSections.Overview => await GetOverviewAsync(user, profileId, token),
-        KundaliSections.Charts => new[]
+        switch (section)
         {
-            await GetChartsAsync(user, profileId, 1, token),
-            await GetChartsAsync(user, profileId, 9, token)
-        },
-        KundaliSections.Planets => await GetPlanetsAsync(user, profileId, token),
-        KundaliSections.Dashas => await GetDashasAsync(user, profileId, VimshottariSystem, null, token),
-        KundaliSections.Yogas => await GetYogasAsync(user, profileId, token),
-        KundaliSections.Ashtakavarga => await GetAshtakavargaAsync(user, profileId, token),
-        KundaliSections.Bala => await GetBalaAsync(user, profileId, token),
-        KundaliSections.Transits => await GetTransitsAsync(user, profileId, null, null, token),
-        KundaliSections.Interpretations => await ReadInterpretationsForReportAsync(user, profileId, token),
-        _ => null
-    };
+            case KundaliSections.Overview:
+                return KundaliReportComposer.Overview(
+                    await TryReadAsync(() => GetOverviewAsync(user, profileId, token), token),
+                    await TryReadAsync(() => details.GetBasicDetailsAsync(user, profileId, token), token),
+                    await TryReadAsync(() => details.GetAvakhadaAsync(user, profileId, token), token));
+
+            case KundaliSections.Charts:
+                var main = new List<KundaliChartsSection>();
+                foreach (var divisional in new[] { 1, 9 })
+                {
+                    if (await TryReadAsync(() => GetChartsAsync(user, profileId, divisional, token), token) is { } chart)
+                        main.Add(chart);
+                }
+
+                return
+                [
+                    KundaliReportComposer.MainCharts(main),
+                    KundaliReportComposer.Divisional(
+                        await TryReadAsync(() => GetVargasAsync(user, profileId, token), token)),
+                    KundaliReportComposer.Bhavas(
+                        await TryReadAsync(() => GetBhavasAsync(user, profileId, token), token)),
+                    KundaliReportComposer.Kp(await TryReadAsync(() => systems.GetKpAsync(user, profileId, token), token)),
+                    KundaliReportComposer.Jaimini(
+                        await TryReadAsync(() => details.GetKarakasAsync(user, profileId, null, token), token),
+                        await TryReadAsync(() => systems.GetJaiminiAsync(user, profileId, null, token), token),
+                        await TryReadAsync(() => systems.GetUpagrahasAsync(user, profileId, token), token)),
+                ];
+
+            case KundaliSections.Planets:
+                return
+                [
+                    KundaliReportComposer.Planets(
+                        await TryReadAsync(() => GetPlanetsAsync(user, profileId, token), token)),
+                    KundaliReportComposer.Friendship(
+                        await TryReadAsync(() => details.GetFriendshipAsync(user, profileId, token), token)),
+                    KundaliReportComposer.Avasthas(
+                        await TryReadAsync(() => details.GetAvasthasAsync(user, profileId, token), token)),
+                ];
+
+            case KundaliSections.Dashas:
+                var timeline = await TryReadAsync(
+                    () => GetDashasAsync(user, profileId, VimshottariSystem, null, token), token);
+                var antardashas = new List<KundaliDashaPeriods>();
+                for (var index = 0; index < (timeline?.Mahadashas.Count ?? 0); index++)
+                {
+                    var path = new[] { index };
+                    if (await TryReadAsync(() => GetDashaPeriodsAsync(user, profileId, VimshottariSystem, path, token),
+                            token) is { } periods)
+                        antardashas.Add(periods);
+                }
+
+                return [KundaliReportComposer.Dashas(timeline, antardashas)];
+
+            case KundaliSections.Yogas:
+                return
+                [
+                    KundaliReportComposer.Yogas(
+                        await TryReadAsync(() => GetYogasAsync(user, profileId, token), token),
+                        await TryReadAsync(() => GetRemediesAsync(user, profileId, token), token)),
+                ];
+
+            case KundaliSections.Ashtakavarga:
+                return
+                [
+                    KundaliReportComposer.Ashtakavarga(
+                        await TryReadAsync(() => GetAshtakavargaAsync(user, profileId, token), token)),
+                ];
+
+            case KundaliSections.Bala:
+                return KundaliReportComposer.Bala(await TryReadAsync(() => GetBalaAsync(user, profileId, token), token));
+
+            case KundaliSections.Transits:
+                return
+                [
+                    KundaliReportComposer.Transits(
+                        await TryReadAsync(() => GetGocharAsync(user, profileId, null, token), token),
+                        await TryReadAsync(() => GetTransitsAsync(user, profileId, null, null, token), token)),
+                ];
+
+            case KundaliSections.Interpretations:
+                return [InterpretationsChapter(
+                    await TryReadAsync(() => ReadInterpretationsForReportAsync(user, profileId, token), token))];
+
+            default:
+                return [];
+        }
+    }
+
+    /// <summary>
+    /// One read for the report. A failure is kept to this part: it is not rethrown, so one unreadable part does not
+    /// cost the reader the rest of the document, and the part is simply absent from it.
+    /// </summary>
+    private static async Task<T?> TryReadAsync<T>(Func<Task<T>> read, CancellationToken token) where T : class
+    {
+        try
+        {
+            return await read();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The written readings by domain, or one sentence when none could be written.</summary>
+    private static KundaliReportChapter? InterpretationsChapter(IReadOnlyList<KundaliInterpretationEntry>? entries)
+    {
+        if (entries is null) return null;
+        var written = entries.Where(entry => !string.IsNullOrWhiteSpace(entry.Text)).ToArray();
+        if (written.Length == 0)
+            return new KundaliReportChapter("Interpretations",
+                [new KundaliReportParagraph("Written interpretations are not available for this report yet.")]);
+
+        var blocks = new List<KundaliReportBlock>();
+        foreach (var entry in written)
+        {
+            blocks.Add(new KundaliReportSubheading(KundaliReportComposer.Humanize(entry.Domain)));
+            blocks.Add(new KundaliReportParagraph(entry.Text!));
+        }
+
+        return new KundaliReportChapter("Interpretations", blocks);
+    }
 
     /// <summary>One entry per domain, each narrated (or refused with its reason) as the domain route would answer.</summary>
     private async Task<IReadOnlyList<KundaliInterpretationEntry>> ReadInterpretationsForReportAsync(

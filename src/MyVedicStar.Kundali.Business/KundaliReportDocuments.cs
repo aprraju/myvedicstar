@@ -72,8 +72,18 @@ public sealed class KundaliStoredPdfReportBytes : KundaliReportPdfBytes
         _documents = documents;
     }
 
+    /// <summary>
+    /// The layout generation, carried in every document name. Raised whenever the document's content or design changes,
+    /// so documents written by an earlier layout are recognised and rendered again.
+    /// </summary>
+    internal const string LayoutVersion = "v2";
+
     /// <inheritdoc />
     public override bool CanProduceBytes => _documents.IsAvailable;
+
+    /// <inheritdoc />
+    public override bool IsCurrent(string documentReference) =>
+        documentReference.EndsWith($".{LayoutVersion}.pdf", StringComparison.Ordinal);
 
     /// <inheritdoc />
     public override async Task<string> ProduceAsync(KundaliShortReportPlan plan, CancellationToken token)
@@ -96,18 +106,24 @@ public sealed class KundaliStoredPdfReportBytes : KundaliReportPdfBytes
             ? reportId.ToString("N", CultureInfo.InvariantCulture)
             : Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
         return string.Create(CultureInfo.InvariantCulture,
-            $"kundali-reports/{plan.AccountId:N}/{plan.ProfileId:N}/{name}.pdf");
+            $"kundali-reports/{plan.AccountId:N}/{plan.ProfileId:N}/{name}.{LayoutVersion}.pdf");
     }
 }
 
 /// <summary>One printable line of a report section. <paramref name="Depth"/> is the indentation level.</summary>
 public sealed record KundaliReportLine(int Depth, string Text);
 
-/// <summary>The printable content of one report section, already flattened to lines.</summary>
+/// <summary>
+/// The printable content of one report section: laid-out chapters when the section has a dedicated layout, otherwise
+/// the record flattened to lines.
+/// </summary>
 public sealed record KundaliReportSectionContent(string Section, IReadOnlyList<KundaliReportLine> Lines)
 {
+    /// <summary>The section's chapters, in document order. Empty when the section is printed as lines.</summary>
+    public IReadOnlyList<KundaliReportChapter> Chapters { get; init; } = [];
+
     /// <summary>True when the section produced something to print.</summary>
-    public bool HasContent => Lines.Count > 0;
+    public bool HasContent => Lines.Count > 0 || Chapters.Any(chapter => chapter.HasContent);
 }
 
 /// <summary>
