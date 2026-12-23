@@ -45,6 +45,9 @@ public sealed class KundaliShortReportRenderer : IKundaliReportRenderer
     public bool IsAvailable => _bytes.CanProduceBytes;
 
     /// <inheritdoc />
+    public bool IsCurrent(string documentReference) => _bytes.IsCurrent(documentReference);
+
+    /// <inheritdoc />
     public async Task<KundaliReportRenderResult> RenderAsync(Guid accountId, Guid profileId,
         KundaliReportRequest request, long sourceRevision, CancellationToken token,
         KundaliReportRenderContext? context = null)

@@ -201,6 +201,7 @@ public sealed class KundaliReportDownloadTests
         reportStore.EnqueueAsync(accountId, profileId, Arg.Any<KundaliReportRequest>(), 3, Arg.Any<TimeProvider>(),
             Token).Returns(Report(reportId));
         reportRenderer.IsAvailable.Returns(true);
+        reportRenderer.IsCurrent(Arg.Any<string>()).Returns(true);
 
         var report = await Facade().RequestReportAsync(user, profileId,
             new KundaliReportRequest(KundaliReportVariants.Short, [KundaliSections.Overview]), Token);
@@ -209,6 +210,30 @@ public sealed class KundaliReportDownloadTests
         Assert.NotNull(report.DownloadExpiresAtUtc);
         await reportRenderer.DidNotReceiveWithAnyArgs().RenderAsync(default, default, default!, default, default,
             default);
+    }
+
+    [Fact]
+    public async Task A_ready_report_from_an_earlier_layout_is_rendered_again_and_its_old_document_removed()
+    {
+        var reportId = Guid.NewGuid();
+        var ready = Report(reportId);
+        var previous = ready.DownloadUrl!;
+        await documents.SaveAsync(previous, new byte[] { 1 }, KundaliReportDocumentFormats.PdfContentType, Token);
+        reportStore.EnqueueAsync(accountId, profileId, Arg.Any<KundaliReportRequest>(), 3, Arg.Any<TimeProvider>(),
+            Token).Returns(ready);
+        reportRenderer.IsAvailable.Returns(true);
+        reportRenderer.IsCurrent(previous).Returns(false);
+        reportRenderer.RenderAsync(default, default, default!, default, default, default).ReturnsForAnyArgs(
+            new KundaliReportRenderResult(true, "kundali-reports/new.v2.pdf", [], null));
+        reportStore.SettleAsync(default, default, default, default!, default, default, default!, default!, default)
+            .ReturnsForAnyArgs(ready with { DownloadUrl = "kundali-reports/new.v2.pdf" });
+
+        await Facade().RequestReportAsync(user, profileId,
+            new KundaliReportRequest(KundaliReportVariants.Short, [KundaliSections.Overview]), Token);
+
+        await reportRenderer.ReceivedWithAnyArgs(1).RenderAsync(default, default, default!, default, default,
+            default);
+        Assert.False(documents.Contains(previous));
     }
 
     [Fact]
@@ -272,7 +297,9 @@ public sealed class KundaliReportDownloadTests
 
         var reference = await producer.ProduceAsync(plan, Token);
 
-        Assert.Equal($"kundali-reports/{accountId:N}/{profileId:N}/{reportId:N}.pdf", reference);
+        Assert.Equal($"kundali-reports/{accountId:N}/{profileId:N}/{reportId:N}.v2.pdf", reference);
+        Assert.True(producer.IsCurrent(reference));
+        Assert.False(producer.IsCurrent($"kundali-reports/{accountId:N}/{profileId:N}/{reportId:N}.pdf"));
         Assert.StartsWith("%PDF-1.4", documents.Text(reference), StringComparison.Ordinal);
         Assert.Equal(KundaliReportDocumentFormats.PdfContentType, documents.ContentType(reference));
     }
@@ -348,7 +375,9 @@ public sealed class KundaliReportDownloadTests
         var text = Encoding.Latin1.GetString(KundaliReportPdfWriter.Write(PlanWithContent(lines: 2)));
 
         Assert.Contains("(Kundali report)", text, StringComparison.Ordinal);
-        Assert.Contains("(Profile: Asha)", text, StringComparison.Ordinal);
+        Assert.Contains("(Prepared for)", text, StringComparison.Ordinal);
+        Assert.Contains("(Asha)", text, StringComparison.Ordinal);
+        Assert.Contains("(Contents)", text, StringComparison.Ordinal);
         Assert.Contains("(Overview)", text, StringComparison.Ordinal);
         Assert.Contains("(Line 1)", text, StringComparison.Ordinal);
         // Planets was selected with no content: stated, not omitted.
@@ -356,7 +385,7 @@ public sealed class KundaliReportDownloadTests
         Assert.Contains("No content was available for this section", text, StringComparison.Ordinal);
         // The short variant withholds Yogas: stated as withheld.
         Assert.Contains("(Not included in this report)", text, StringComparison.Ordinal);
-        Assert.Contains("- Yogas and doshas: Not rendered by the short variant", text, StringComparison.Ordinal);
+        Assert.Contains("Yogas and doshas", text, StringComparison.Ordinal);
     }
 
     [Fact]

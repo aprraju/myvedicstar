@@ -20,7 +20,9 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
     IKundaliReportStore reportStore,
     IKundaliReportRenderer reportRenderer,
     IKundaliVarshaphalStore varshaphalStore,
-    IKundaliReportDocumentStore reportDocuments) : IKundaliFacade
+    IKundaliReportDocumentStore reportDocuments,
+    IKundaliDetailsFacade details,
+    IKundaliSystemsFacade systems) : IKundaliFacade
 {
 
     public async Task<KundaliView> GetAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token)
