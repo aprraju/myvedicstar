@@ -373,6 +373,7 @@ public sealed class KundaliEngine(IEphemeris ephemeris, IAyanamsa lahiri) : IKun
     {
         KundaliAyanamsas.Raman => "Raman",
         KundaliAyanamsas.Krishnamurti => "Krishnamurti",
+        KundaliAyanamsas.TrueChitra => "True Chitra",
         _ => "Lahiri",
     };
 
