@@ -528,6 +528,11 @@ public interface IKundaliReportRenderer
     /// exercised directly; without it no section is reported empty because none was read.</param>
     Task<KundaliReportRenderResult> RenderAsync(Guid accountId, Guid profileId, KundaliReportRequest request,
         long sourceRevision, CancellationToken token, KundaliReportRenderContext? context = null);
+
+    /// <summary>True when a stored document was produced by this renderer's current layout. A ready report whose
+    /// document is from an earlier layout is rendered again when it is next requested, so a reader never keeps
+    /// receiving an outdated document for a profile that has not changed.</summary>
+    bool IsCurrent(string documentReference) => true;
 }
 
 /// <summary>The renderer's outcome. <paramref name="EmptySections"/> is the honest list of what came back blank.</summary>

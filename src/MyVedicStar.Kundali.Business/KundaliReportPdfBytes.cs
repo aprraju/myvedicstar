@@ -31,6 +31,9 @@ public abstract class KundaliReportPdfBytes
     /// </summary>
     public virtual bool CanProduceBytes => false;
 
+    /// <summary>True when <paramref name="documentReference"/> was produced by this producer's current layout.</summary>
+    public virtual bool IsCurrent(string documentReference) => true;
+
     /// <summary>
     /// Produces the document and returns its reference.
     /// </summary>

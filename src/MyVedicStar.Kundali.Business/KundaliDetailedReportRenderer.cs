@@ -36,6 +36,9 @@ public sealed class KundaliDetailedReportRenderer : IKundaliReportRenderer
     public bool IsAvailable => _bytes.CanProduceBytes;
 
     /// <inheritdoc />
+    public bool IsCurrent(string documentReference) => _bytes.IsCurrent(documentReference);
+
+    /// <inheritdoc />
     public async Task<KundaliReportRenderResult> RenderAsync(Guid accountId, Guid profileId,
         KundaliReportRequest request, long sourceRevision, CancellationToken token,
         KundaliReportRenderContext? context = null)
@@ -86,6 +89,10 @@ public sealed class KundaliVariantReportRenderer(KundaliShortReportRenderer shor
 
     /// <summary>True when either variant can produce bytes. Neither can on a host with no byte producer.</summary>
     public bool IsAvailable => _short.IsAvailable || _detailed.IsAvailable;
+
+    /// <inheritdoc />
+    public bool IsCurrent(string documentReference) =>
+        _short.IsCurrent(documentReference) && _detailed.IsCurrent(documentReference);
 
     /// <inheritdoc />
     public Task<KundaliReportRenderResult> RenderAsync(Guid accountId, Guid profileId, KundaliReportRequest request,
