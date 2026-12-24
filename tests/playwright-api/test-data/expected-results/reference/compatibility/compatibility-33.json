@@ -1,0 +1,43 @@
+{
+ "schemaVersion": 1,
+ "caseId": "COMPATIBILITY-33",
+ "calculation": "kundali.comparison",
+ "status": "candidate",
+ "reviewer": null,
+ "source": {
+  "name": "Swiss Ephemeris (sepl_18/semo_18, JPL DE431 based) + independent rule code in generators/",
+  "edition": "2.10.04",
+  "url": "https://github.com/aloistr/swisseph",
+  "license": "AGPL-3.0 or commercial (tool only; not a product dependency)",
+  "retrievedOn": "2026-12-24",
+  "providedBy": "generated"
+ },
+ "conventions": {
+  "tables": "standard Ashtakoota; Vashya is not asserted because its grading tables differ"
+ },
+ "input": {
+  "bride": {
+   "birth": "varanasi 1962-02-05T06:45",
+   "moonLongitude": 293.06911,
+   "sign": "Capricorn",
+   "nakshatra": "Shravana" },
+  "groom": {
+   "birth": "kathmandu 2005-10-12T07:07",
+   "moonLongitude": 281.58243,
+   "sign": "Capricorn",
+   "nakshatra": "Shravana" }
+ },
+ "request": {
+  "method": "GET",
+  "route": "/api/v1/kundali/comparisons/{profileA}/{profileB}"
+ },
+ "expected": [
+  { "key": "koota.Varna", "value": 1, "path": "$.categories[?(@.code=='Varna')].score" },
+  { "key": "koota.Tara", "value": 3.0, "path": "$.categories[?(@.code=='Tara')].score", "note": "1.5 points for each favourable direction" },
+  { "key": "koota.Yoni", "value": 4, "path": "$.categories[?(@.code=='Yoni')].score" },
+  { "key": "koota.GrahaMaitri", "value": 5, "path": "$.categories[?(@.code=='GrahaMaitri')].score" },
+  { "key": "koota.Gana", "value": 6, "path": "$.categories[?(@.code=='Gana')].score" },
+  { "key": "koota.Bhakoot", "value": 7, "path": "$.categories[?(@.code=='Bhakoot')].score" },
+  { "key": "koota.Nadi", "value": 0, "path": "$.categories[?(@.code=='Nadi')].score" }
+ ]
+}
