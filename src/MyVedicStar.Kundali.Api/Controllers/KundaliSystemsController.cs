@@ -43,7 +43,7 @@ public sealed class KundaliSystemsController(IKundaliSystemsFacade facade) : Con
     /// Jaimini: the Atmakaraka under <c>scheme</c> (<c>bphs-7</c> default or <c>bphs-8</c>, the Karakas section's
     /// codes, so the two agree), the Karakamsa (navamsa sign of the Atmakaraka), the Karakamsa chart (Rashi
     /// placements with the Karakamsa as first house), the Swamsa chart (Navamsa placements, same first house) and the
-    /// Arudha padas A1-A12 (A12 = Upapada) with BPHS 29 exceptions, plus their chart. Withheld with a reason when the
+    /// Arudha padas A1-A12 (A12 = Upapada) with their exceptions, plus their chart. Withheld with a reason when the
     /// birth time is not exact or the ascendant or a graha is withheld.
     /// </summary>
     [HttpGet("{profileId:guid}/sections/jaimini"), ProducesResponseType<KundaliJaiminiResponse>(200),
@@ -53,7 +53,7 @@ public sealed class KundaliSystemsController(IKundaliSystemsFacade facade) : Con
         Ok(KundaliJaiminiResponse.From(await facade.GetJaiminiAsync(User, profileId, scheme, token)));
 
     /// <summary>
-    /// Upagrahas: Dhuma, Vyatipata, Parivesha, Indrachapa and Upaketu (BPHS 3.61-65, from the Sun) and Gulika and Mandi
+    /// Upagrahas: Dhuma, Vyatipata, Parivesha, Indrachapa and Upaketu (from the Sun) and Gulika and Mandi
     /// (from the birth day's frame), each with sign, longitude, nakshatra and pada, and a Rashi chart placing them beside
     /// the grahas. Gulika/Mandi are withheld with <c>timeBasedReason</c> when they cannot be cast.
     /// </summary>

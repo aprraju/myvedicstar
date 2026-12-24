@@ -46,8 +46,8 @@ public sealed record KundaliUpagrahasSection(
 public static class KundaliSpecialPointsConventions
 {
     public const string PadaRules =
-        "BPHS 29.2-4: pada in the house itself moves to the 10th from it, in the 7th to the 4th; Scorpio/Aquarius lord as in K. N. Rao's Chara dasha.";
+        "A pada falling in the house itself moves to the 10th from it, and one in the 7th moves to the 4th; for Scorpio and Aquarius the stronger of the two lords is used.";
 
     public const string UpagrahaRules =
-        "BPHS 3.61-65 (Sun-based); Gulika = ascendant at the start of Saturn's eighth part of the day or night; Mandi = ascendant at the BPHS 3.70-73 ghati.";
+        "Dhuma to Upaketu are counted from the Sun; Gulika is the ascendant at the start of Saturn's eighth part of the day or night; Mandi is the ascendant at the weekday's fixed ghati after sunrise or sunset.";
 }

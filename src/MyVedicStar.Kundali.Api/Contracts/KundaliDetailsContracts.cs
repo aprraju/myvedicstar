@@ -156,7 +156,7 @@ public sealed record KundaliGhatakResponse(string Month, string TithiGroup, IRea
         value.MoonSignFemale, value.LagnaSameSex, value.LagnaOppositeSex, value.Convention);
 }
 
-/// <summary>Natural, temporal and compound relationships (BPHS 3.55-58) as 42 directed pairs over <c>grahas</c>.</summary>
+/// <summary>Natural, temporal and compound relationships as 42 directed pairs over <c>grahas</c>.</summary>
 public sealed record KundaliFriendshipResponse(
     string RulesVersion,
     IReadOnlyList<string> Grahas,
@@ -176,7 +176,7 @@ public sealed record KundaliGrahaRelationResponse(string Graha, string Towards, 
         new(value.From, value.To, value.Natural, value.Temporal, value.Compound);
 }
 
-/// <summary>Jaimini Chara karakas under <c>scheme</c> (BPHS 32.3-17) and the Sthira karakas (BPHS 32.18-24).</summary>
+/// <summary>Jaimini Chara karakas under <c>scheme</c> and the Sthira karakas.</summary>
 public sealed record KundaliKarakasResponse(
     string RulesVersion,
     string Scheme,
@@ -205,7 +205,7 @@ public sealed record KundaliSthiraKarakaResponse(string Graha, string Signifies,
         new(value.Graha, value.Signifies, value.Note);
 }
 
-/// <summary>Baladi, Jagradadi and Deeptadi avasthas (BPHS 45.3-10) of the seven grahas.</summary>
+/// <summary>Baladi, Jagradadi and Deeptadi avasthas of the seven grahas.</summary>
 public sealed record KundaliAvasthasResponse(
     string RulesVersion,
     IReadOnlyList<KundaliGrahaAvasthaResponse> Grahas,

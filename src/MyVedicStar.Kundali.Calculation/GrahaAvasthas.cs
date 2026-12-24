@@ -23,7 +23,7 @@ namespace MyVedicStar.Kundali.Calculation;
 public static class GrahaAvasthas
 {
     /// <summary>Identifies these rules.</summary>
-    public const string RulesVersion = "avasthas-bphs-45-1";
+    public const string RulesVersion = "avasthas-2";
 
     private static readonly string[] BaladiOdd = ["bala", "kumara", "yuva", "vriddha", "mrita"];
 

@@ -285,7 +285,7 @@ internal static class KundaliReportComposer
         if (karakas is not null && karakas.Chara.Count > 0)
         {
             blocks.Add(new KundaliReportSubheading(
-                $"Chara karakas ({Humanize(karakas.Scheme).Replace("Bphs", "BPHS", StringComparison.Ordinal)})"));
+                $"Chara karakas ({KarakaSchemeLabel(karakas.Scheme)})"));
             blocks.Add(new KundaliReportTable(["Karaka", "Graha", "Degrees in sign"],
                 karakas.Chara.Select(k => Row(Humanize(k.Role) + "karaka", k.Graha, Dms(k.DegreesInSign))).ToArray()));
         }
@@ -607,13 +607,21 @@ internal static class KundaliReportComposer
         if (remedies is not null && remedies.Items.Count > 0)
         {
             blocks.Add(new KundaliReportSubheading("Traditional remedies"));
-            blocks.Add(new KundaliReportTable(["For", "Kind", "Suggestion", "Source"], remedies.Items
-                .Select(r => Row(Humanize(r.FindingCode), Humanize(r.Category), r.Suggestion, r.Reference))
-                .ToArray(), [1.5f, 1f, 4f, 1.5f]));
+            blocks.Add(new KundaliReportTable(["For", "Kind", "Suggestion"], remedies.Items
+                .Select(r => Row(Humanize(r.FindingCode), Humanize(r.Category), r.Suggestion))
+                .ToArray(), [1.5f, 1f, 5.5f]));
         }
 
         return blocks.Count == 0 ? null : new KundaliReportChapter("Yogas and doshas", blocks);
     }
+
+    /// <summary>The scheme as a reader names it: by its count of karakas, never by the code's text.</summary>
+    private static string KarakaSchemeLabel(string scheme) => scheme switch
+    {
+        "bphs-7" => "seven karakas",
+        "bphs-8" => "eight karakas, with Rahu",
+        _ => Humanize(scheme)
+    };
 
     // -------------------------------------------------------------------------------------------- fallback
 

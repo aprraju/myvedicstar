@@ -15,7 +15,7 @@ namespace MyVedicStar.Kundali.Calculation;
 public static class GrahaFriendship
 {
     /// <summary>Identifies these rules.</summary>
-    public const string RulesVersion = "friendship-bphs-3";
+    public const string RulesVersion = "friendship-4";
 
     /// <summary>The seven grahas the relationships are defined for, Sun to Saturn.</summary>
     public static readonly IReadOnlyList<string> Grahas = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];

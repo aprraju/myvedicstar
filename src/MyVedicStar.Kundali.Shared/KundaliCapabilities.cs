@@ -91,7 +91,7 @@ public static class KundaliCapabilities
         PublishesAshtakootaComparison,
         AshtakootaComparisonIndeterminateReasons,
         [
-            "D60 is placed by the BPHS Shashtiamsa rule but returned provisional only (approximate, without a Lagna marker); divisionals finer than D9 are never asserted as definitive.",
+            "D60 is placed by the Shashtiamsa rule but returned provisional only (approximate, without a Lagna marker); divisionals finer than D9 are never asserted as definitive.",
             "Shadbala Yuddha Bala (planetary war) is not computed: the victor needs planetary latitudes, so when two of Mars-Saturn are within one degree both totals are reported partial.",
             "Tight Nakshatra and pada boundaries are not asserted; a placement inside the accuracy budget is marked provisional.",
             "Rahu/Ketu use the mean lunar node; true-node positions are not produced.",

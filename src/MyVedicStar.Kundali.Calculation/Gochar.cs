@@ -39,7 +39,7 @@ public sealed record ChandraBalaResult(int HouseFromMoon, bool Favourable);
 public static class Gochar
 {
     /// <summary>Identifies the rule set, so a later change of classification is visible rather than silent.</summary>
-    public const string RulesVersion = "gochar-raman-1";
+    public const string RulesVersion = "gochar-2";
 
     /// <summary>Tara names by position (index 0 = position 1).</summary>
     public static readonly IReadOnlyList<string> TaraNames =
