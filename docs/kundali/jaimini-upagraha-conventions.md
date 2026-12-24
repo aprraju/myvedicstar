@@ -3,6 +3,9 @@
 Endpoints: `GET api/v1/kundali/{profileId}/sections/jaimini` and `.../sections/upagrahas`. Both need an exact birth
 time and all nine published grahas; otherwise they return `availability: unsupported` with a reason.
 
+The rule statements both sections return (`padaRules`, `rules`) and the Sthira karaka notes state the rule only.
+They name no book, author, chapter or verse; the references below are for engineers and are never published.
+
 ## Jaimini (`Calculation/Jaimini.cs`)
 
 - **Atmakaraka**: taken from the Karakas section's own ranking (`JaiminiKarakas.Chara`, BPHS 32) under the scheme the

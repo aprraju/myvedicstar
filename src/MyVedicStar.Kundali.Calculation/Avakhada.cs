@@ -20,7 +20,7 @@ namespace MyVedicStar.Kundali.Calculation;
 public static class Avakhada
 {
     /// <summary>Identifies these tables. A table edit is a version bump.</summary>
-    public const string RulesVersion = "avakhada-bphs-3";
+    public const string RulesVersion = "avakhada-4";
 
     private const double NakshatraSpan = 360.0 / 27.0;
     private const double PadaSpan = NakshatraSpan / 4.0;

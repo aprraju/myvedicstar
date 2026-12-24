@@ -4,7 +4,7 @@ using Xunit;
 namespace MyVedicStar.Kundali.Tests.Unit;
 
 /// <summary>
-/// Pins every Avakhada table added in rule set avakhada-bphs-3 (Paya, Yunja, the 108 name syllables, favourable points
+/// Pins every Avakhada table added in rule set avakhada-4 (Paya, Yunja, the 108 name syllables, favourable points
 /// and the Ghatak chakra) cell by cell against the sources in docs/kundali/avakhada-tables.md, and checks each is
 /// internally consistent with the vocabularies the rest of the engine uses. A change here is a rules-version bump.
 /// </summary>

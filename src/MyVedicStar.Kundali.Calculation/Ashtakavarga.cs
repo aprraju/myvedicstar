@@ -25,7 +25,7 @@ namespace MyVedicStar.Kundali.Calculation;
 public static class Ashtakavarga
 {
     /// <summary>Identifies the exact table set used. Persisted with every result so a later table change is visible.</summary>
-    public const string RulesVersion = "ashtakavarga-bphs-2";
+    public const string RulesVersion = "ashtakavarga-3";
 
     /// <summary>
     /// Sarvashtakavarga strength threshold: a sign with fewer bindus is weak. 28 is the classical mark (337 bindus over

@@ -107,7 +107,7 @@ public sealed class KundaliDetailsSectionTests
         // Synthetic Moon 101.5 (Cancer, Pushya pada 3), Lagna 45 (Taurus): the Moon is in the 3rd house.
         var section = await Facade().GetAvakhadaAsync(user, profileId, Token);
         var table = section.Avakhada!;
-        Xunit.Assert.Equal("avakhada-bphs-3", section.RulesVersion);
+        Xunit.Assert.Equal("avakhada-4", section.RulesVersion);
         Xunit.Assert.Empty(section.Unsupported);
         Xunit.Assert.Equal("Taurus", table.Lagna);
         Xunit.Assert.Equal("Pisces", table.SunSignSidereal);

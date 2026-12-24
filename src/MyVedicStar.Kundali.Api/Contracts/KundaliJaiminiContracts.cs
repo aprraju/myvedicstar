@@ -51,7 +51,7 @@ public sealed record KundaliJaiminiResponse(
 /// <summary>The Atmakaraka; <c>degreesInSign</c> is its ranking degree (Rahu: 30 minus his degrees).</summary>
 public sealed record KundaliAtmakarakaResponse(string Planet, double DegreesInSign);
 
-/// <summary>One Arudha pada; <c>A12</c> is the Upapada. <c>exception</c> is true when a BPHS exception moved it.</summary>
+/// <summary>One Arudha pada; <c>A12</c> is the Upapada. <c>exception</c> is true when an exception moved it.</summary>
 public sealed record KundaliArudhaPadaResponse(string Pada, int House, string Sign, string Lord, bool Exception);
 
 /// <summary>Upagrahas section (UI <c>kundaliUpagrahasSchema</c>). Names are lower case ids (<c>dhuma</c>,

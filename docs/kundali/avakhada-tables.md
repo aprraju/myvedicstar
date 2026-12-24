@@ -1,6 +1,6 @@
 # Avakhada tables: Paya, Yunja, name syllable, favourable points, Ghatak
 
-Rule set `avakhada-bphs-3` (section `GET api/v1/kundali/{profileId}/sections/avakhada`).
+Rule set `avakhada-4` (section `GET api/v1/kundali/{profileId}/sections/avakhada`).
 
 Printed almanacs and Avakahada software do not agree on these five tables. We do not publish a value as
 "provisional". Each value carries a `convention` code naming the table it was read from. This file lists the sources

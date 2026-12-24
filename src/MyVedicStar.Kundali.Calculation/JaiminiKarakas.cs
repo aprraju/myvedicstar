@@ -24,7 +24,7 @@ namespace MyVedicStar.Kundali.Calculation;
 public static class JaiminiKarakas
 {
     /// <summary>Identifies these rules.</summary>
-    public const string RulesVersion = "karakas-bphs-32-1";
+    public const string RulesVersion = "karakas-2";
 
     /// <summary>Seven grahas, Matru = Putra (BPHS 32.13-17).</summary>
     public const string SevenKarakaScheme = "bphs-7";
@@ -81,8 +81,8 @@ public static class JaiminiKarakas
     /// <summary>The fixed karakas of BPHS 32.22-24, with the 32.18-21 alternatives as notes.</summary>
     public static readonly IReadOnlyList<SthiraKaraka> Sthira =
     [
-        new("Sun", "father", "BPHS 32.18-21: the stronger of the Sun and Venus signifies the father."),
-        new("Moon", "mother", "BPHS 32.18-21: the stronger of the Moon and Mars signifies the mother."),
+        new("Sun", "father", "The stronger of the Sun and Venus signifies the father."),
+        new("Moon", "mother", "The stronger of the Moon and Mars signifies the mother."),
         new("Mars", "siblings", null),
         new("Mercury", "maternal-relatives", null),
         new("Jupiter", "children", null),

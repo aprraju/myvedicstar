@@ -882,7 +882,7 @@ public sealed record KundaliAshtakavargaResponse(
             KundaliAshtakavargaTotalsResponse.From(value.Totals),
             new KundaliAshtakavargaLegendResponse(value.RulesVersion, "Sarvashtakavarga",
                 value.StrongThreshold is { } note
-                    ? $"A sign with {note} or more Sarvashtakavarga bindus is strong; fewer is weak (B.V. Raman, Ashtakavarga System of Prediction)."
+                    ? $"A sign with {note} or more Sarvashtakavarga bindus is strong; fewer is weak."
                     : null),
             value.StrongThreshold is { } threshold
                 ? value.Sarva.Select((total, sign) => (total, sign)).Where(pair => pair.total < threshold)
@@ -920,7 +920,7 @@ public sealed record KundaliPrastaraRowResponse(string Contributor, IReadOnlyLis
 /// <summary>One planet's twelve sign-wise bindu counts plus its total - the UI's row shape.</summary>
 public sealed record KundaliAshtakavargaBhinnaRow(string Planet, IReadOnlyList<int> Bindus, int Total);
 
-/// <summary>Rule-set provenance for reading the bindu values.</summary>
+/// <summary>How to read the bindu values.</summary>
 public sealed record KundaliAshtakavargaLegendResponse(
     string Version,
     string Name,
@@ -1147,7 +1147,7 @@ public sealed record KundaliShadbalaPlanetResponse(
     public IReadOnlyDictionary<string, IReadOnlyList<KundaliShadbalaSubPartResponse>> ComponentParts { get; init; } =
         new Dictionary<string, IReadOnlyList<KundaliShadbalaSubPartResponse>>(StringComparer.Ordinal);
 
-    /// <summary>Ishta Phala, virupas 0-60 (BPHS ch. 28: sqrt(Uchcha x Chesta)). Absent when Chesta is withheld.</summary>
+    /// <summary>Ishta Phala, virupas 0-60 (sqrt(Uchcha x Chesta)). Absent when Chesta is withheld.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public double? IshtaPhala { get; init; }
 
@@ -1354,8 +1354,7 @@ public sealed record KundaliYogasResponse(
 
 /// <summary>
 /// One assessed combination, in the UI's shape. Content only: <c>interpretation</c> is the plain-language text for a
-/// yoga that is present, and <c>reason</c> says in plain words why a yoga cannot be determined. Neither carries, and the
-/// assessment never adds, a source label, citation, book, page or release.
+/// yoga that is present, and <c>reason</c> says in plain words why a yoga cannot be determined. Content is all it carries.
 /// </summary>
 public sealed record KundaliYogaAssessmentResponse(
     string Key,

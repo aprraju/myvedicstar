@@ -3,10 +3,6 @@ namespace MyVedicStar.Kundali.Shared;
 /// <summary>Reason codes specific to the chart-details sections.</summary>
 public static class KundaliDetailsReasons
 {
-    /// <summary>The attribute has competing tables in the literature and no cited source is checked in, so it is not
-    /// published rather than filled from one of them.</summary>
-    public const string NoCitedSource = "no-cited-source";
-
     /// <summary>The Sun does not rise or set at the birth place on the birth day, so sunrise-based values do not exist.</summary>
     public const string NoSunrise = "no-sunrise";
 }

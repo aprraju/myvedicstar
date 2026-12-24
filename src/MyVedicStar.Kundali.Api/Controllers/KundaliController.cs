@@ -103,14 +103,14 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
 
 
 
-    /// <summary>Shodashvarga: the sixteen BPHS ch. 6 vargas from one engine run, each in the single-chart shape with its
+    /// <summary>Shodashvarga: the sixteen vargas from one engine run, each in the single-chart shape with its
     /// own precision - D60 is provisional on its own entry (ADR-0016), the others are unaffected.</summary>
     [HttpGet("{profileId:guid}/sections/vargas"), ProducesResponseType<KundaliVargasResponse>(200)]
     public async Task<ActionResult<KundaliVargasResponse>> Vargas(Guid profileId, CancellationToken token) =>
         Ok(KundaliVargasResponse.From(await facade.GetVargasAsync(User, profileId, token)));
 
     /// <summary>Bhava Chalit: the twelve bhavas (start/sandhi, madhya, end and their signs) in the equal-from-Lagna
-    /// frame Bhava Bala uses, the grahas each bhava holds, and BPHS 26 sphuta drishti of the seven grahas on each bhava
+    /// frame Bhava Bala uses, the grahas each bhava holds, and the sphuta drishti of the seven grahas on each bhava
     /// madhya. <c>unsupported</c> with a reason when the ascendant is withheld; Rahu and Ketu are named in
     /// <c>aspects.unsupported</c>, never given a zero.</summary>
     [HttpGet("{profileId:guid}/sections/bhavas"), ProducesResponseType<KundaliBhavasResponse>(200)]
@@ -181,7 +181,7 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
 
     /// <summary>KUN-12 Shadbala and Bhava Bala. Returned as two separate top-level objects - planetary strength and house
     /// strength are different quantities and are never merged into one score.</summary>
-    /// <remarks>All six Shadbala components (BPHS ch. 27) and Bhava Bala (Adhipati, Dig, Drishti per house) are
+    /// <remarks>All six Shadbala components and Bhava Bala (Adhipati, Dig, Drishti per house) are
     /// computed. <c>complete</c> is false only when this chart lacks an input - no published ascendant (Dig, Kendradi,
     /// Bhava Bala), an inexact birth time (Kala, Chesta) or a planetary war (Yuddha) - and each withheld item is named in
     /// <c>unsupported</c>; read <c>ratioToThreshold</c> against the required-rupas table only when <c>complete</c> is

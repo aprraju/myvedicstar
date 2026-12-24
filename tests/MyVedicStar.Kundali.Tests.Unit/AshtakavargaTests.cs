@@ -200,7 +200,7 @@ public sealed class AshtakavargaTests
     {
         // The version is part of every Kundali cache key (KundaliCacheKeys.RevisionKey), so changing it is what retires
         // results scored with the 339-bindu tables.
-        Assert.Equal("ashtakavarga-bphs-2", Ashtakavarga.RulesVersion);
+        Assert.Equal("ashtakavarga-3", Ashtakavarga.RulesVersion);
     }
 
     [Fact]
