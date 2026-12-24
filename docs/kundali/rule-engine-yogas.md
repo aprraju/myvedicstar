@@ -39,11 +39,15 @@ whole answer whenever the engine is off or gives no answer.
 Owner decision (2026-12-23): "please make sure the backend api does not return From the classical
 texts, Source, page folios, transaltion by etc. return only actual text or content".
 
-So each assessment carries only content: name, status, family, conditions and, from the engine,
-two optional strings:
+So each assessment in the response carries only content: name, status and, from the engine, two
+optional strings:
 
 - `interpretation`: the text rendered from the release's approved template (present rules only).
 - `reason`: why a rule cannot be determined, in Star's plain words (indeterminate only).
+
+How a verdict was reached (family, tested conditions, supporting and opposing placements, exceptions,
+cancellations, assessment coverage) is not published either (owner request, 2026-12-24). Star still
+holds the conditions and factors internally.
 
 Star does not send, and does not fetch, any provenance: no source or origin label (classical,
 modern, calculation), no citation, book, edition, translator, chapter, verse, page or folio, no

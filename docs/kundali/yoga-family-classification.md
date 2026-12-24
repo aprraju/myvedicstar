@@ -1,5 +1,7 @@
 # Yoga family classification — the owner ruling and its classical basis (api#325)
 
+> **Record only.** Since 2026-12-24 the API no longer publishes yoga families, and the mapping below is no longer in code.
+
 Owner decision (api#310, 2026-12-15): **do not classify a yoga as Raja merely because the closed
 UI family enum lacks a better member.** Separate the yoga *family* from its astrological *nature*,
 allow more than one family per yoga where the references justify it, and record the reference for

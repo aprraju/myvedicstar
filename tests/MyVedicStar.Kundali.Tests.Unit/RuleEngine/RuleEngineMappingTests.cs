@@ -199,11 +199,4 @@ public sealed class RuleEngineMappingTests
                 Assert.DoesNotContain(word, text, StringComparison.OrdinalIgnoreCase);
         }
     }
-
-    [Fact]
-    public void Every_mapped_engine_rule_has_a_family_the_ui_accepts()
-    {
-        foreach (var (code, _) in KundaliYogaCatalogue.RuleEngineRules.Values)
-            Assert.True(MyVedicStar.API.Contracts.KundaliYogaAssessmentResponse.HasFamily(code), code);
-    }
 }
