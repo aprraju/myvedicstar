@@ -44,21 +44,22 @@ Only routes that are proven to save nothing can be called, see `endpoints.manife
 - `contract`: every route is in the manifest, answers, and matches the API's own OpenAPI document.
 - `access`: no token, bad tokens, and that nobody can read or change another user's data.
 - `account`, `profiles`, `kundali`, `email`: saving, conflicts between two sessions, wrong input, and rules that hold for any birth.
-- `side-effects`: which `GET` routes write to the database.
+- `side-effects`: which `GET` routes write to the database, also after the answer, without a generated Kundali, without a birth time, and for a user who never signed in.
 - `reference`: independently calculated cases, see `test-data/expected-results/README.md`.
 
-In the reference cases, a difference listed in `known-differences.json` is reported by its ID and does not fail. A sign in a divisional chart that lies on a boundary is "too close to judge" only when the chart's rule gives exactly that sign within the case's own tolerance. The ascendant in D60 is not checked, because the API says that it does not offer it. Everything else fails.
+In the reference cases, a difference listed in `known-differences.json` is reported by its ID and does not fail, but only for the listed answer where the listed value was expected, or in the listed case. A sign in a divisional chart that lies on a boundary is "too close to judge" only when the chart's rule gives exactly that sign within the case's own tolerance. The ascendant in D60 is not checked, because the API says that it does not offer it. Everything else fails.
 
 ## Known bugs
 
-Found by these tests, in `support/known-bugs.ts`. A test for S1 or S2 states the right behaviour and is expected to fail; once the bug is fixed the test says so, and its `expectBug` line can go.
+Found by these tests, in `support/known-bugs.ts`. A test for S1 or S2 states the right behaviour and is expected to fail with a 500. After any other answer it fails and asks to remove its `expectBug` line. S5 was found with S2 fixed in a private copy; the test for S2 fails on it as soon as S2 is fixed. For S3 and S4 only the listed fields and formats are excused.
 
-|     | Bug                                                                                             | Where                                                                                     |
-| --- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| S1  | Retrying a Kundali answers 500 instead of 409 while a generation is waiting, which it always is | `KundaliConflictException` has no status                                                  |
-| S2  | Deleting a Vedic profile always answers 500, and the profile stays                              | `KundaliRepository.DeleteForProfileAsync` starts a transaction outside the retry strategy |
-| S3  | Answers leave out empty values that the OpenAPI document calls required                         | `JsonIgnore` on required properties                                                       |
-| S4  | `birth.time` and `birth.localMeanTime` in `basic-details` do not have the documented format     |                                                                                           |
+|     | Bug                                                                                                                 | Where                                                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| S1  | Retrying a Kundali answers 500 instead of 409 while a generation is waiting, which it always is                     | `KundaliConflictException` has no status                                                  |
+| S2  | Deleting a Vedic profile always answers 500, and the profile stays                                                  | `KundaliRepository.DeleteForProfileAsync` starts a transaction outside the retry strategy |
+| S3  | Answers leave out empty values that the OpenAPI document calls required                                             | `JsonIgnore` on required properties                                                       |
+| S4  | `birth.time` and `birth.localMeanTime` in `basic-details` do not have the documented format                         |                                                                                           |
+| S5  | Once S2 is fixed, a deleted profile still leaves its reports, comparisons, alerts and yearly charts in the database | `KundaliRepository.DeleteForProfileAsync` does not remove them                            |
 
 ## Not covered
 

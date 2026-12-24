@@ -11,7 +11,11 @@ export const DAY_FAILS_AT = 12.34;
  * Runs beside a local API. It answers the two MyVedicDay routes that MyVedicStar calls, so that nothing reaches the
  * real one, and gives the tests what only the setup process has: tokens, and what is in the quiet API's database.
  */
-export async function startHelperServer(issuer: LocalIssuer, postgres: LocalPostgres, quiet: string) {
+export async function startHelperServer(
+  issuer: LocalIssuer,
+  postgres: LocalPostgres,
+  databases: { main: string; quiet: string },
+) {
   const answer = (url: URL): unknown => {
     switch (url.pathname) {
       case '/api/v1/traditions':
@@ -24,17 +28,33 @@ export async function startHelperServer(issuer: LocalIssuer, postgres: LocalPost
         return issuer.token(JSON.parse(url.searchParams.get('claims')!) as Record<string, unknown>);
       case '/qa/tables':
         return tables();
+      case '/qa/mentions':
+        return mentions(url.searchParams.get('id')!);
       default:
         return undefined;
     }
   };
 
-  /** A fingerprint of each table's rows. */
-  const tables = () => {
-    const names = postgres.query(
-      quiet,
+  const { main, quiet } = databases;
+  const tableNames = (database: string) =>
+    postgres.query(
+      database,
       `select format('%I.%I', schemaname, tablename) from pg_tables where schemaname like 'myvedicstar%' order by 1`,
     );
+
+  /** The tables of the main API's database, without its cache, that have a row with this ID. */
+  const mentions = (id: string) => {
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('Not an ID.');
+    const names = tableNames(main).filter((name) => name !== 'myvedicstar.cache_entries');
+    const found = names.map(
+      (name) => `select '${name}' where exists (select from ${name} t where t::text like '%${id}%')`,
+    );
+    return postgres.query(main, `${found.join(' union all ')} order by 1`);
+  };
+
+  /** A fingerprint of each table's rows. */
+  const tables = () => {
+    const names = tableNames(quiet);
     const rows = names.map(
       (name) =>
         `select '${name}', count(*), coalesce(md5(string_agg(t::text, '|' order by t::text)), '') from ${name} t`,

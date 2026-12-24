@@ -1,3 +1,4 @@
+import type { ApiResponse } from '@aprraju/api-test-kit';
 import { test } from '@playwright/test';
 
 /** Faults in the product that were found by these tests and are not fixed yet. */
@@ -13,8 +14,10 @@ export type Bug = keyof typeof knownBugs;
 export const noteBug = (bug: Bug) =>
   test.info().annotations.push({ type: `known-bug ${bug}`, description: knownBugs[bug] });
 
-/** What follows states the right behaviour, and fails until the bug is fixed. Then the test asks to remove this line. */
-export function expectBug(bug: Bug) {
+/** For a bug that answers 500. Any other answer means that the bug has changed or is fixed, and is never excused. */
+export function expectBug(bug: Bug, { status }: ApiResponse) {
+  if (status !== 500)
+    throw new Error(`${bug} answers ${status} now, not 500. If it is fixed, remove this expectBug line.`);
   noteBug(bug);
   test.fail(true, `${bug}: ${knownBugs[bug]}`);
 }

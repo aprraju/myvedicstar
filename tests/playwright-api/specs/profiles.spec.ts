@@ -1,6 +1,7 @@
 import type { Problem, Profile, View } from '../support/answers.ts';
-import { answer, birth, expect, ok, test } from '../support/fixtures.ts';
+import { answer, birth, expect, helper, ok, test } from '../support/fixtures.ts';
 import { expectBug } from '../support/known-bugs.ts';
+import { report } from '../support/samples.ts';
 
 const PROFILES = '/api/v1/vedic-profiles';
 
@@ -42,14 +43,39 @@ test('an account has one profile of its owner', async ({ user }) => {
   expect(detail).toContain('only one Self');
 });
 
-test('a deleted profile is gone, with its Kundali', async ({ user }) => {
-  const { id } = await user.kundali();
+test('a deleted profile is gone, with everything calculated from it', async ({ user }) => {
+  const profile = await user.kundali();
+  const { id } = profile;
+  const kundali = `/api/v1/kundali/${id}`;
+  const other = await user.profile({ dateOfBirth: '1988-03-04' });
+  await report(user, profile);
+  const alerts = { eventTypes: ['saturn-ingress'], channel: 'email' };
+  await ok(user.api.request('PUT', `${kundali}/alerts`, { body: alerts }));
+  await ok(user.api.request('PUT', `${kundali}/preferences`, { body: { chartStyle: 'East', revision: 0 } }));
+  await ok(user.api.get(`${kundali}/sections/varshaphal`));
+  await ok(user.api.get(`/api/v1/kundali/comparisons/${id}/${other.id}`));
+  // The invalidation log keeps IDs and revisions only, by design.
+  const left = async () =>
+    (await helper<string[]>(`/qa/mentions?id=${id}`)).filter((table) => !table.includes('Invalidations'));
+  expect(await left()).toEqual([
+    'myvedicstarkundali."KundaliAggregates"',
+    'myvedicstarkundali."KundaliAlertPreferences"',
+    'myvedicstarkundali."KundaliAshtakootaComparisons"',
+    'myvedicstarkundali."KundaliInputSnapshots"',
+    'myvedicstarkundali."KundaliPreferences"',
+    'myvedicstarkundali."KundaliReports"',
+    'myvedicstarkundali."KundaliResultRevisions"',
+    'myvedicstarkundali."KundaliVarshaphal"',
+    'myvedicstarvedicprofiles."VedicProfiles"',
+  ]);
+
   const response = await user.api.request('DELETE', `${PROFILES}/${id}`);
-  expect([204, 500]).toContain(response.status);
-  expectBug('S2');
+  expectBug('S2', response);
+  expect(response.status).toBe(204);
   await answer(404, user.api.get(`${PROFILES}/${id}`));
-  await answer(404, user.api.get(`/api/v1/kundali/${id}`));
-  expect(await ok(user.api.get(PROFILES))).toEqual([]);
+  await answer(404, user.api.get(kundali));
+  expect(await ok<Profile[]>(user.api.get(PROFILES))).toMatchObject([{ id: other.id }]);
+  expect(await left()).toEqual([]);
 });
 
 const window = (from: string, to: string) => ({

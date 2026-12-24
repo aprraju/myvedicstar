@@ -91,12 +91,19 @@ test.describe("another user's data", () => {
       });
       expect(await ok(user.api.get('/api/v1/settings/locations'))).toHaveLength(1);
 
-      if (method === 'DELETE' && path === '/api/v1/vedic-profiles/{id}') {
-        expect([404, 500]).toContain(response.status);
-        expectBug('S2');
-      }
+      if (method === 'DELETE' && path === '/api/v1/vedic-profiles/{id}') expectBug('S2', response);
       expect(response.status, response.text.slice(0, 300)).toBe(silent[`${method} ${path}`] ?? 404);
     });
+
+  test("your own profile does not open another user's report", async ({ user }) => {
+    const profile = await user.kundali();
+    const { reportId } = await report(user, profile);
+    const stranger = await User.create();
+    const { id } = await stranger.kundali();
+    const read = (who: User, of: string) => who.api.get(`/api/v1/kundali/${of}/reports/${reportId}`);
+    expect((await read(user, profile.id)).status).toBe(200);
+    expect((await read(stranger, id)).status).toBe(404);
+  });
 
   test('lists show only your own', async ({ user }) => {
     const stranger = await User.create();

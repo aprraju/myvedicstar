@@ -1,6 +1,10 @@
 [
   {
     "id": "F3",
+    "case": "^KUNDALI-MUMBAI-1996-06-19-LAHIRI$",
+    "expected": [
+      "satisfied"
+    ],
     "module": "kundali",
     "key": "^yoga\\.kemadruma$",
     "defect": true,
@@ -15,6 +19,9 @@
   },
   {
     "id": "F4",
+    "expected": [
+      1.5
+    ],
     "module": "compatibility",
     "key": "^koota\\.Tara$",
     "defect": true,
@@ -29,6 +36,9 @@
   },
   {
     "id": "F5",
+    "expected": [
+      0.5
+    ],
     "module": "compatibility",
     "key": "^koota\\.GrahaMaitri$",
     "defect": true,

@@ -36,7 +36,7 @@ export default async function globalSetup(config: FullConfig) {
     undo.push(() => postgres.stop());
     postgres.createDatabase('prepared');
     postgres.query('prepared', `\\i '${sql}'`);
-    undo.push(await startHelperServer(issuer, postgres, 'quiet'));
+    undo.push(await startHelperServer(issuer, postgres, { main: 'api', quiet: 'quiet' }));
 
     const now = Math.floor(Date.now() / 1000);
     const tokens = {
@@ -64,6 +64,9 @@ export default async function globalSetup(config: FullConfig) {
             ),
             Database__ConnectionString: postgres.createDatabase(name, 'prepared'),
             Database__ApplyMigrationsOnStartup: 'false',
+            // Empty is off, so that settings of your shell never reach a rule engine or real storage.
+            RuleEngine__BaseUrl: '',
+            Storage__BlobEndpoint: '',
             // The defaults are the production gateway and mailbox.
             MyVedicDayApi__BaseUrl: `${HELPER_URL}/`,
             EmailSettings__Enabled: 'false',

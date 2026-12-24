@@ -61,12 +61,17 @@ export class User {
   }
 
   static async create(where: Target = target): Promise<User> {
+    const user = await User.unregistered(where);
+    await ok(user.api.request('POST', '/api/v1/auth/login'));
+    return user;
+  }
+
+  /** Has a valid token, but never signed in to the API. */
+  static async unregistered(where: Target = target): Promise<User> {
     const id = randomUUID();
     const claims = { oid: id, sub: id, name: 'QA User', email: `qa-${id}@example.com` };
     const token = await helper<string>(`/qa/token?claims=${encodeURIComponent(JSON.stringify(claims))}`);
-    const user = new User(new ApiClient({ target: where, routes: all, token: () => Promise.resolve(token) }));
-    await ok(user.api.request('POST', '/api/v1/auth/login'));
-    return user;
+    return new User(new ApiClient({ target: where, routes: all, token: () => Promise.resolve(token) }));
   }
 
   profile(changes?: Record<string, unknown>) {

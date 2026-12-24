@@ -24,6 +24,8 @@ interface Birth {
   timeZone: string;
   ayanamsa: string;
 }
+/** The reasons that the API gives for a value it does not offer without an exact birth time. */
+const WITHHELD = ['requires-exact-birth-time', 'unvalidated-reference'];
 type Reader = (expectation: Expectation) => unknown;
 
 const file = (path: string) =>
@@ -130,13 +132,22 @@ test.describe('kundali', () => {
       ]);
       if (reference.input.birthTime === null) {
         report('kundali', reference, ({ key }) => {
+          // Withheld means no value and a reason, so that an empty answer is never taken for it.
+          const judge = (values: unknown[], reasons: unknown[]) => {
+            if (values.some((value) => value !== null)) return 'published';
+            return reasons.some((reason) => WITHHELD.includes(String(reason))) ? 'withheld' : 'missing';
+          };
+          const why = (path: string) => `$.unsupported[?(@.path=='${path}')].reason`;
           if (key === 'vimshottari')
-            return readPath(dashas, '$.mahadashas[*]').length ? 'published' : 'withheld';
+            return judge(readPath(dashas, '$.mahadashas[*]'), readPath(dashas, why('VimshottariMahadashas')));
           const body = key.split('.')[0]!.toLowerCase();
-          const path = body === 'ascendant' ? '$.ascendant' : `$.planets[?(@.planet=='${body}')]`;
-          return readPath(planets, `${path}.longitude`).some((value) => value !== null)
-            ? 'published'
-            : 'withheld';
+          if (body === 'ascendant')
+            return judge(readPath(planets, '$.ascendant.longitude'), readPath(dashas, why('Ascendant')));
+          const planet = `$.planets[?(@.planet=='${body}')]`;
+          return judge(
+            readPath(planets, `${planet}.longitude`),
+            readPath(planets, `${planet}.unsupported[*].reason`),
+          );
         });
         return;
       }

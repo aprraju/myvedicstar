@@ -23,10 +23,7 @@ for (const { method, path } of routes)
     const { path: url, status = 200, query, body } = await samples[`${method} ${path}`]!(user);
     const response = await user.api.request(method, url, { ...(query && { query }), body });
     const bug = bugs[`${method} ${path}`];
-    if (bug) {
-      expect([status, 500]).toContain(response.status);
-      expectBug(bug);
-    }
+    if (bug) expectBug(bug, response);
     expect(response.status, response.text.slice(0, 400)).toBe(status);
     if (status === 204) {
       expect(response.text).toBe('');

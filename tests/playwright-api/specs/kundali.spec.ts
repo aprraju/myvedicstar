@@ -22,8 +22,7 @@ test('generating twice starts one calculation', async ({ user }) => {
 test('retrying while a generation is waiting is a conflict', async ({ user }) => {
   const { id } = await user.kundali();
   const response = await user.api.request('POST', `${KUNDALI}/${id}/retry`);
-  expect([409, 500]).toContain(response.status);
-  expectBug('S1');
+  expectBug('S1', response);
   expect(response.status).toBe(409);
 });
 
