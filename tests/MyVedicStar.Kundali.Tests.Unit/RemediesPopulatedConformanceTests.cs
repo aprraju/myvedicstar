@@ -11,7 +11,7 @@ namespace MyVedicStar.Kundali.Tests.Unit;
 /// <summary>
 /// api#322 follow-up: the remedies conformance guard in <see cref="UiSchemaSectionGuardsTests"/> stubs
 /// `yoga.Evaluate` with EMPTY buckets, so it only ever parses the empty `items` shape. The schema's populated
-/// branch - `kundaliRemedySchema` (findingCode, findingStatus, category, suggestion, tradition, reference) - is
+/// branch - `kundaliRemedySchema` (findingCode, findingStatus, category, suggestion, tradition) - is
 /// never exercised. This file drives the production path with an Evaluated finding and asserts the populated
 /// payload parses.
 /// </summary>
@@ -85,7 +85,7 @@ public sealed class RemediesPopulatedConformanceTests
     public async Task The_populated_item_carries_every_field_the_schema_requires()
     {
         // Field-level, so a missing/renamed field fails here with a readable message rather than as an opaque zod
-        // issue string. The six fields are the schema's required set (kundaliRemedySchema, .strict()).
+        // issue string. The five fields are the schema's required set (kundaliRemedySchema).
         yoga.Evaluate(Arg.Any<IReadOnlyDictionary<string, int>>(), Arg.Any<IReadOnlyDictionary<string, double>>()).Returns(
             new KundaliYogaEvaluation("test-rules-1", [Finding(CataloguedCode)], []));
 
@@ -95,11 +95,14 @@ public sealed class RemediesPopulatedConformanceTests
 
         foreach (var field in new[]
         {
-            "findingCode", "findingStatus", "category", "suggestion", "tradition", "reference",
+            "findingCode", "findingStatus", "category", "suggestion", "tradition",
         })
         {
             Assert.True(item.TryGetProperty(field, out var value) && value.GetString() is not null,
                 $"populated remedy is missing required field '{field}'");
         }
+
+        // Owner decision "I do not want any cited sources": the catalogue's reference never leaves Star.
+        Assert.False(item.TryGetProperty("reference", out _), "a remedy item must not publish its reference");
     }
 }

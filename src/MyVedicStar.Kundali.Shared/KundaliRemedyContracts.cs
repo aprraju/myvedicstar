@@ -33,7 +33,8 @@ public sealed record KundaliRemediesSection(
 /// remedy; the other statuses exist so a client can assert that rule against a stored response.</param>
 /// <param name="Tradition">Required per item, not per section. A remedy with no attributed tradition is an assertion
 /// the product cannot stand behind.</param>
-/// <param name="Reference">Required per item. A remedy with no source is unattributable. It is not printed in the report.</param>
+/// <param name="Reference">Required per item. A remedy with no source is unattributable. Internal only: the catalogue is
+/// validated against it, but it is never published in a response or the report.</param>
 public sealed record KundaliRemedy(
     string FindingCode,
     string FindingStatus,
