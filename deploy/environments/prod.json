@@ -28,7 +28,10 @@
     "ApiProtection__TrustedProxies__0": "10.2.0.0/23",
     "Observability__ServiceName": "myvedicstar-api",
     "Caching__L2__Enabled": "true",
-    "EmailSettings__Enabled": "true"
+    "EmailSettings__Enabled": "true",
+    "RuleEngine__Enabled": "true",
+    "RuleEngine__BaseUrl": "https://ca-myvedicstar-rule-engine-prod.internal.mangograss-927be561.eastus2.azurecontainerapps.io",
+    "RuleEngine__Scope": "api://746139d5-7e69-4c94-bb47-6552afbad38a/.default"
   },
   "removedSettings": [
     "ApiDocumentation__Enabled",

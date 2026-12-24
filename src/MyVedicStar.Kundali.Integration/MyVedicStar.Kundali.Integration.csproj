@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup>
+    <!-- The Rule Engine client uses IHttpClientFactory (Microsoft.Extensions.Http), which the shared framework carries. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <InternalsVisibleTo Include="MyVedicStar.Kundali.Tests.Unit" />
+    <InternalsVisibleTo Include="MyVedicStar.Host.Tests.Integration" />
     <ProjectReference Include="../MyVedicStar.Kundali.Business/MyVedicStar.Kundali.Business.csproj" />
     <ProjectReference Include="../MyVedicStar.Authorize.Business/MyVedicStar.Authorize.Business.csproj" />
     <ProjectReference Include="../MyVedicStar.VedicProfiles.Business/MyVedicStar.VedicProfiles.Business.csproj" />

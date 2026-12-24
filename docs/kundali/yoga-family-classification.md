@@ -18,6 +18,22 @@ each classification. Underlying yoga *detection* logic is unchanged.
 
 The three unchanged codes keep the families they already had and are listed for completeness only.
 
+## Rule Engine yogas (MVS-KB-0001)
+
+Codes added when the yogas section started showing the MyVedicStar Rule Engine's verdicts
+(`docs/kundali/rule-engine-yogas.md`). The single `family` must be a member of the shipped UI enum.
+
+| Rule code | Family | Basis |
+|---|---|---|
+| `hamsa`, `malavya`, `ruchaka`, `bhadra`, `sasa` | `panch-mahapurusha` | The five Pancha Mahapurusha yogas (Brihat Samhita ch. 69, as cited by the release). |
+| `sunapha`, `anapha`, `durudhara` | `dhana` | Lunar yogas of Brihat Jataka ch. 13. The text ties their results to self-earned wealth, ease of living and comfort, so they are filed under Dhana. |
+| `adhi` | `raja` | Adhi yoga (Brihat Jataka ch. 13): the text gives leadership and authority as its result, which is a raja-yoga result, not a fallback. |
+
+**Open (owner decision):** the four lunar yogas are really a *Chandra yoga* group. A `chandra` member
+in the UI enum (and here) would classify them by their formation instead of by their results. That
+needs a UI enum change first, shipped before Star sends the new value.
+
+
 ## Model shape
 
 - `KundaliYogaAssessmentResponse.FamiliesOf(code)` is the classification of record and returns a

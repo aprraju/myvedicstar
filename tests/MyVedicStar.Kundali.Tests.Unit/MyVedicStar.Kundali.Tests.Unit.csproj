@@ -13,5 +13,6 @@
     <ProjectReference Include="../../src/MyVedicStar.Kundali.Calculation/MyVedicStar.Kundali.Calculation.csproj" />
     <ProjectReference Include="../../src/MyVedicStar.Kundali.Data/MyVedicStar.Kundali.Data.csproj" />
     <ProjectReference Include="../../src/MyVedicStar.Kundali.Api/MyVedicStar.Kundali.Api.csproj" />
+    <ProjectReference Include="../../src/MyVedicStar.Kundali.Integration/MyVedicStar.Kundali.Integration.csproj" />
   </ItemGroup>
 </Project>

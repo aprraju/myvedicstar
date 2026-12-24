@@ -33,6 +33,13 @@ public static class KundaliBusinessRegistration
         services.TryAddScoped<IKundaliAshtakootaRules, UnconfiguredAshtakootaRules>();
         services.TryAddScoped<IKundaliShadbalaRules, UnconfiguredShadbalaRules>();
         services.TryAddScoped<IKundaliYogaRules, UnconfiguredYogaRules>();
+        // The Rule Engine is optional: composition replaces this when RuleEngine:BaseUrl is configured. Without it every
+        // yoga is Star's own, which is also what the section falls back to whenever the engine gives no answer.
+        services.TryAddScoped<IKundaliRuleEngine, UnconfiguredRuleEngine>();
+        services.AddScoped<KundaliYogaSourcing>();
+        // Hosts register real logging first (so this does nothing there); a bare container still resolves the logger.
+        services.TryAdd(ServiceDescriptor.Singleton(typeof(Microsoft.Extensions.Logging.ILogger<>),
+            typeof(Microsoft.Extensions.Logging.Abstractions.NullLogger<>)));
         services.TryAddScoped<IKundaliKpRules, UnconfiguredKpRules>();
         services.TryAddScoped<IKundaliSpecialPointsRules, UnconfiguredSpecialPointsRules>();
 
