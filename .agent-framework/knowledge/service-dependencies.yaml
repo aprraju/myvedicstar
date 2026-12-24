@@ -1,0 +1,15 @@
+# Public repositories only.
+version: 1
+services:
+  - name: star-api
+    repository: myvedicstar
+    provides:
+      - contract: "REST /api/v1"
+  - name: web
+    repository: myvedicstar-ui
+    consumes:
+      - service: star-api
+  - name: mobile
+    repository: myvedicstar-ui
+    consumes:
+      - service: star-api

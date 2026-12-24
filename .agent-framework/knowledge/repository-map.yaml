@@ -1,0 +1,19 @@
+# Public repositories only.
+version: 1
+repositories:
+  - name: myvedicstar
+    url: https://github.com/aprraju/myvedicstar
+    purpose: Star API host and its modules
+    stack: [dotnet, postgresql]
+    default_branch: main
+    owner_agent: backend-developer
+    notes: a push to main deploys to production
+  - name: myvedicstar-ui
+    url: https://github.com/aprraju/myvedicstar-ui
+    purpose: Web and mobile clients with shared TypeScript packages
+    stack: [react, typescript, expo]
+    default_branch: main
+    owner_agent: frontend-developer
+    commands:
+      check: npm run check
+      e2e: npm run web:e2e

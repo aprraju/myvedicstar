@@ -1,0 +1,34 @@
+{
+  "name": "myvedicstar",
+  "description": "Location-aware Vedic Panchang, Muhurta and Kundali platform with web and mobile clients.",
+  "providers": [
+    "claude",
+    "codex",
+    "copilot"
+  ],
+  "agents": [
+    "*"
+  ],
+  "architecture": {
+    "productName": "MyVedicStar",
+    "routePrefix": "api/v1",
+    "compositionRoots": [
+      "MyVedicStar.API"
+    ],
+    "database": "PostgreSQL"
+  },
+  "commands": {},
+  "references": [
+    "myvedicstar: .github/project-details.md",
+    "myvedicstar: .github/business-requirements/",
+    "myvedicstar: docs/hybrid-cache.md",
+    "myvedicstar: docs/kundali/",
+    "myvedicstar-ui: docs/architecture/"
+  ],
+  "repositoryRoot": "",
+  "githubAssignee": "aprraju",
+  "taskLedger": "",
+  "quality": {
+    "unitCoverage": 85
+  }
+}
