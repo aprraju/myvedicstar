@@ -110,7 +110,7 @@ public sealed class RuleEngineMappingTests
     }
 
     [Fact]
-    public void A_wire_finding_keeps_only_the_authored_formation_clauses_and_joins_its_interpretation_and_citations()
+    public void A_wire_finding_keeps_only_the_authored_formation_clauses_and_joins_its_interpretation()
     {
         var finding = new WireFinding("YOGA_HAMSA", "BS1884", "POLICY-M", "Indeterminate",
             ["a", "b", "c", "d"], ["BIRTH_TIME_UNKNOWN"], ["D1.PlanetHouse.Jupiter", "D1.Combust.Jupiter"]);
@@ -121,17 +121,12 @@ public sealed class RuleEngineMappingTests
             ["c"] = new("c", "Formation", "own-or-exaltation-sign.0", "True"),
             ["d"] = new("d", "Formation", "kendra-from-lagna", "Unknown"),
         };
-        var citation = new KundaliYogaCitation("The Brihat samhita", "chapter 69, verse 1");
-
-        var mapped = RuleEngineMapper.ToFinding(finding, evidence, new Dictionary<string, string>(),
-            new RuleEngineRuleMetadata(false, [citation]));
+        var mapped = RuleEngineMapper.ToFinding(finding, evidence, new Dictionary<string, string>());
 
         Assert.Equal([new KundaliRuleEngineClause("own-or-exaltation-sign", true)], mapped.Clauses);
         Assert.Equal(["birth-time-unknown"], mapped.ReasonCodes);
         Assert.Equal(["Jupiter's house", "Whether Jupiter is combust"], mapped.UnavailableCapabilities);
-        Assert.Equal([citation], mapped.Citations);
         Assert.Null(mapped.Interpretation);
-        Assert.False(mapped.Modern);
     }
 
     [Fact]
@@ -141,42 +136,45 @@ public sealed class RuleEngineMappingTests
             [new KundaliYogaCondition("A graha next to the Moon", false)], [], [], [], [], true, null, []);
         var gaja = new KundaliYogaAssessment("gaja-kesari", "Gaja Kesari Yoga", "natal", "satisfied",
             [new KundaliYogaCondition("Jupiter in a kendra from the Moon", true)], [], [], [], [], true, null, []);
-        var citation = new KundaliYogaCitation("The Brihat jataka", "chapter 13, verse 5-6");
         var outcome = KundaliRuleEngineOutcome.From("MVS-KB-TEST",
         [
-            new("YOGA_KEMADRUMA", "BJ1885", "Present", false, "Kemadruma yoga (Present): ...", [], [],
-                [new("second-from-moon-empty", true)], [citation]),
-            new("YOGA_HAMSA", "BS1884", "Indeterminate", false, null, ["birth-time-unknown"], ["Jupiter's house"], [], []),
-            new("DOSHA_KAAL_SARP", "MODERN", "Present", true, "Kaal Sarp ...", [], [], [], []),
-            new("YOGA_UNMAPPED", "X", "Present", false, "x", [], [], [], []),
-            new("YOGA_SASA", "BS1884", "NotApplicable", false, null, ["out-of-scope"], [], [], []),
+            new("YOGA_KEMADRUMA", "BJ1885", "Present", "Kemadruma yoga (Present): ...", [], [],
+                [new("second-from-moon-empty", true)]),
+            new("YOGA_HAMSA", "BS1884", "Indeterminate", null, ["birth-time-unknown"], ["Jupiter's house"], []),
+            new("DOSHA_KAAL_SARP", "MODERN", "Present", "Kaal Sarp ...", [], [], []),
+            new("DOSHA_MANGLIK", "MAN1904", "Cancelled", null, [], [], []),
+            new("YOGA_UNMAPPED", "X", "Present", "x", [], [], []),
+            new("YOGA_SASA", "BS1884", "NotApplicable", null, ["out-of-scope"], [], []),
         ]);
 
         var (evaluated, notEvaluated) = KundaliYogaSourceMerger.Merge([star, gaja], [], outcome);
 
         var kemadruma = evaluated.Single(a => a.Code == "kemadruma");
         Assert.Equal("satisfied", kemadruma.Status); // the engine's verdict replaces Star's
-        Assert.Equal(KundaliYogaSourceKinds.RuleEngine, kemadruma.Source!.Kind);
-        Assert.Equal(KundaliYogaSourceBases.Classical, kemadruma.Source.Basis);
-        Assert.Equal("MVS-KB-TEST", kemadruma.Source.Release);
-        Assert.Equal("Kemadruma yoga (Present): ...", kemadruma.Source.Interpretation);
-        Assert.Equal([citation], kemadruma.Source.Citations);
+        Assert.Equal("Kemadruma yoga (Present): ...", kemadruma.Interpretation);
+        Assert.Null(kemadruma.ReasonText);
         Assert.Equal([new KundaliYogaCondition("Second from moon empty", true)], kemadruma.Conditions);
 
-        Assert.Equal(KundaliYogaSourceKinds.Star, evaluated.Single(a => a.Code == "gaja-kesari").Source!.Kind);
-        Assert.Equal(KundaliYogaSourceBases.Modern, evaluated.Single(a => a.Code == "kaal-sarp").Source!.Basis);
+        Assert.Equal(gaja, evaluated.Single(a => a.Code == "gaja-kesari")); // Star's own, unchanged
+        Assert.Equal("Kaal Sarp ...", evaluated.Single(a => a.Code == "kaal-sarp").Interpretation);
+
+        var manglik = evaluated.Single(a => a.Code == "manglik");
+        Assert.Equal("not-satisfied", manglik.Status);
+        Assert.Equal([KundaliYogaSourceMessages.Cancelled], manglik.Cancellations);
+        Assert.Equal([new KundaliYogaCondition(KundaliYogaSourceMessages.Formation, true)], manglik.Conditions);
 
         var hamsa = Assert.Single(notEvaluated);
         Assert.Equal("hamsa", hamsa.Code);
         Assert.Equal("indeterminate", hamsa.Status);
-        Assert.Equal(KundaliYogaSourceMessages.Reasons["birth-time-unknown"], hamsa.Source!.Reason);
+        Assert.Equal(KundaliYogaSourceMessages.Reasons["birth-time-unknown"], hamsa.ReasonText);
+        Assert.Null(hamsa.Interpretation);
         Assert.Equal(["Jupiter's house: not available"], hamsa.UntestedComponents);
 
         Assert.DoesNotContain(evaluated.Concat(notEvaluated), a => a.Code is "sasa" || a.Name.Contains("UNMAPPED", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void With_no_engine_answer_the_merge_is_stars_own_assessments_labelled_as_stars()
+    public void With_no_engine_answer_the_merge_is_stars_own_assessments_unchanged()
     {
         var gaja = new KundaliYogaAssessment("gaja-kesari", "Gaja Kesari Yoga", "natal", "satisfied",
             [new KundaliYogaCondition("Jupiter in a kendra from the Moon", true)], [], [], [], [], true, null, []);
@@ -184,8 +182,22 @@ public sealed class RuleEngineMappingTests
         var (evaluated, notEvaluated) = KundaliYogaSourceMerger.Merge([gaja], [],
             KundaliRuleEngineOutcome.Unavailable(KundaliRuleEngineUnavailableReasons.CatalogUnavailable));
 
-        Assert.Equal([gaja with { Source = KundaliYogaSourceMerger.StarSource }], evaluated);
+        Assert.Equal([gaja], evaluated);
         Assert.Empty(notEvaluated);
+    }
+
+    [Fact]
+    public void No_star_wording_for_an_engine_verdict_refers_to_a_source()
+    {
+        var wording = KundaliYogaSourceMessages.Reasons.Values
+            .Append(KundaliYogaSourceMessages.UnknownReason)
+            .Append(KundaliYogaSourceMessages.Cancelled)
+            .Append(KundaliYogaSourceMessages.Formation);
+        foreach (var text in wording)
+        {
+            foreach (var word in new[] { "cited", "citation", "source", "classical", "modern", "text says", "page", "verse" })
+                Assert.DoesNotContain(word, text, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [Fact]

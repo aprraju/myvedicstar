@@ -41,9 +41,6 @@ public sealed class RuleEngineOptions : IValidatableObject
     /// <summary>How long the list of tradition policies of the active release is reused.</summary>
     public TimeSpan PolicyCacheDuration { get; set; } = TimeSpan.FromMinutes(5);
 
-    /// <summary>How long a release's citations are reused. A release's content never changes, so this can be long.</summary>
-    public TimeSpan CitationCacheDuration { get; set; } = TimeSpan.FromHours(12);
-
     /// <summary>Locale of the rendered interpretation.</summary>
     public string Locale { get; set; } = "en";
 
@@ -62,8 +59,8 @@ public sealed class RuleEngineOptions : IValidatableObject
             yield return new ValidationResult("RuleEngine:Timeout must be between 0 and 30 seconds.", [nameof(Timeout)]);
         if (FailureCooldown < TimeSpan.Zero || FailureCooldown > TimeSpan.FromMinutes(10))
             yield return new ValidationResult("RuleEngine:FailureCooldown must be between 0 and 10 minutes.", [nameof(FailureCooldown)]);
-        if (PolicyCacheDuration <= TimeSpan.Zero || CitationCacheDuration <= TimeSpan.Zero)
-            yield return new ValidationResult("RuleEngine cache durations must be positive.", [nameof(PolicyCacheDuration)]);
+        if (PolicyCacheDuration <= TimeSpan.Zero)
+            yield return new ValidationResult("RuleEngine:PolicyCacheDuration must be positive.", [nameof(PolicyCacheDuration)]);
         if (string.IsNullOrWhiteSpace(Locale))
             yield return new ValidationResult("RuleEngine:Locale is required.", [nameof(Locale)]);
     }

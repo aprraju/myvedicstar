@@ -11,9 +11,9 @@ using NSubstitute;
 namespace MyVedicStar.Kundali.Tests.Unit.RuleEngine;
 
 /// <summary>
-/// An in-process stand-in for the MyVedicStar Rule Engine's HTTP API: the catalog policy list, the per-policy natal
-/// evaluation and the per-rule catalog entry, in the engine's own response shapes (extra members included, so the
-/// client's lenient reading is exercised). The release and its content are synthetic.
+/// An in-process stand-in for the MyVedicStar Rule Engine's HTTP API: the catalog policy list and the per-policy natal
+/// evaluation, in the engine's own response shapes (extra members included, such as the findings' source ids, so the
+/// client's lenient reading is exercised). Any other route answers 404. The release and its content are synthetic.
 /// </summary>
 internal sealed class FakeRuleEngine : HttpMessageHandler
 {
@@ -32,29 +32,27 @@ internal sealed class FakeRuleEngine : HttpMessageHandler
 
     public List<JsonNode> EvaluationRequests { get; } = [];
 
-    private static readonly (string RuleId, string Variant, string Policy, string Category, string State,
-        string[] Reasons, string[] Unavailable, (string Clause, string Result)[] Clauses, string? Text, string Title,
-        string? Locator)[] Rules =
+    /// <summary>Method and path of every call, in order.</summary>
+    public List<string> Requests { get; } = [];
+
+    private static readonly (string RuleId, string Variant, string Policy, string State, string[] Reasons,
+        string[] Unavailable, (string Clause, string Result)[] Clauses, string? Text)[] Rules =
     [
-        ("YOGA_KEMADRUMA", "BJ1885", Lunar, "LunarYoga", "Present", [], [],
+        ("YOGA_KEMADRUMA", "BJ1885", Lunar, "Present", [], [],
             [("second-from-moon-empty", "True"), ("twelfth-from-moon-empty", "True")],
-            "Kemadruma yoga (Present): neither the second nor the twelfth sign from the Moon holds a planet.",
-            "The Brihat jataka of Varaha Mihira", "chapter 13, verse 5-6"),
-        ("YOGA_SUNAPHA", "BJ1885", Lunar, "LunarYoga", "Absent", [], [],
-            [("second-from-moon-occupied", "False")], null, "The Brihat jataka of Varaha Mihira", "chapter 13, verse 3"),
-        ("YOGA_HAMSA", "BS1884", Mahapurusha, "PanchaMahapurusha", "Indeterminate", ["BIRTH_TIME_UNKNOWN"],
-            ["D1.PlanetHouse.Jupiter"], [("own-or-exaltation-sign", "True"), ("kendra-from-lagna", "Unknown")], null,
-            "The Brihat samhita of Varaha Mihira", "chapter 69, verse 1"),
-        ("DOSHA_KAAL_SARP", "MODERN", Modern, "ModernNodalCombination", "Present", [], [], [],
-            "Kaal Sarp, Modern (not from classical texts) (Present): all seven planets lie on one side of the nodes.",
-            "MyVedicStar Kaal Sarp specification", null),
-        ("YOGA_NOT_YET_MAPPED", "BJ1885", Lunar, "LunarYoga", "Present", [], [], [], "Not mapped.",
-            "The Brihat jataka of Varaha Mihira", null),
+            "Kemadruma yoga (Present): neither the second nor the twelfth sign from the Moon holds a planet."),
+        ("YOGA_SUNAPHA", "BJ1885", Lunar, "Absent", [], [], [("second-from-moon-occupied", "False")], null),
+        ("YOGA_HAMSA", "BS1884", Mahapurusha, "Indeterminate", ["BIRTH_TIME_UNKNOWN"],
+            ["D1.PlanetHouse.Jupiter"], [("own-or-exaltation-sign", "True"), ("kendra-from-lagna", "Unknown")], null),
+        ("DOSHA_KAAL_SARP", "MODERN", Modern, "Present", [], [], [],
+            "Kaal Sarp yoga (Present): all seven planets lie on one side of the nodes."),
+        ("YOGA_NOT_YET_MAPPED", "BJ1885", Lunar, "Present", [], [], [], "Not mapped."),
     ];
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Calls++;
+        Requests.Add($"{request.Method} {request.RequestUri!.AbsolutePath}");
         if (Delay > TimeSpan.Zero)
             await Task.Delay(Delay, cancellationToken);
         if (FailWith is { } status)
@@ -70,8 +68,6 @@ internal sealed class FakeRuleEngine : HttpMessageHandler
             return Json(HttpStatusCode.OK, Evaluation(body["traditionPolicyId"]!.GetValue<string>()));
         }
 
-        if (request.Method == HttpMethod.Get && path.StartsWith("/api/v1/knowledge/catalog/Rule/", StringComparison.Ordinal))
-            return Json(HttpStatusCode.OK, RuleItem(Uri.UnescapeDataString(path["/api/v1/knowledge/catalog/Rule/".Length..])));
         return new HttpResponseMessage(HttpStatusCode.NotFound);
     }
 
@@ -183,25 +179,6 @@ internal sealed class FakeRuleEngine : HttpMessageHandler
         ["sourceIds"] = new JsonArray(),
         ["reasonCodes"] = new JsonArray(),
     };
-
-    private static JsonObject RuleItem(string ruleId)
-    {
-        var rule = Rules.Single(r => r.RuleId == ruleId);
-        return new JsonObject
-        {
-            ["key"] = new JsonObject { ["type"] = "Rule", ["itemId"] = rule.RuleId, ["variantId"] = rule.Variant },
-            ["releaseId"] = Release,
-            ["contentSha256"] = "00",
-            ["content"] = new JsonObject { ["ruleId"] = rule.RuleId, ["category"] = rule.Category },
-            ["sources"] = new JsonArray(new JsonObject
-            {
-                ["sourceId"] = "SRC-TEST",
-                ["title"] = rule.Title,
-                ["locator"] = rule.Locator,
-            }),
-            ["localeFallback"] = false,
-        };
-    }
 
     private static HttpResponseMessage Json(HttpStatusCode status, JsonNode body) => new(status)
     {

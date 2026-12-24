@@ -1130,15 +1130,11 @@ public sealed record KundaliDatedTransit(string Graha, string EventType, string 
 /// <para><paramref name="Evaluated"/> are finished claims about the chart. <paramref name="NotEvaluated"/> are an absence
 /// of a claim, enumerated individually: an empty satisfied list is never a clean bill of health.</para>
 /// </remarks>
-/// <param name="KnowledgeRelease">The Rule Engine knowledge release that decided some of the assessments (for example
-/// <c>MVS-KB-0001</c>), or null when every assessment came from Star's own rules (the engine is off, unreachable or
-/// has no eligible release).</param>
 public sealed record KundaliYogasSection(
     string RulesVersion,
     IReadOnlyList<KundaliYogaAssessment> Evaluated,
     IReadOnlyList<KundaliYogaAssessment> NotEvaluated,
-    IReadOnlyList<KundaliUnsupportedField> Unsupported,
-    string? KnowledgeRelease = null);
+    IReadOnlyList<KundaliUnsupportedField> Unsupported);
 
 /// <summary>
 /// One assessed combination, or one that was not assessed.
@@ -1148,7 +1144,9 @@ public sealed record KundaliYogasSection(
 /// <param name="Reason">Present only for <c>indeterminate</c>. A satisfied or failed assessment is explained by its
 /// conditions instead.</param>
 /// <param name="UntestedComponents">Named inputs this rule could not use. Never empty for an indeterminate result.</param>
-/// <param name="Source">Where the verdict came from (Rule Engine or Star), with the interpretation and citations.</param>
+/// <param name="Interpretation">The plain-language interpretation the Rule Engine rendered for a rule that is present;
+/// null otherwise. Content only: no source label, citation or release is carried with it.</param>
+/// <param name="ReasonText">Why a Rule Engine verdict could not be reached, in plain words (indeterminate only).</param>
 public sealed record KundaliYogaAssessment(
     string Code,
     string Name,
@@ -1162,44 +1160,11 @@ public sealed record KundaliYogaAssessment(
     bool Complete,
     string? Reason,
     IReadOnlyList<string> UntestedComponents,
-    KundaliYogaSource? Source = null);
+    string? Interpretation = null,
+    string? ReasonText = null);
 
 /// <summary>One condition inside a rule, with the fact it was tested against.</summary>
 public sealed record KundaliYogaCondition(string Text, bool Truth);
-
-/// <summary>
-/// Where an assessment's verdict came from: the Rule Engine's reviewed knowledge release, or Star's own yoga rules.
-/// </summary>
-/// <param name="Kind">One of <see cref="KundaliYogaSourceKinds"/>.</param>
-/// <param name="Basis">One of <see cref="KundaliYogaSourceBases"/>: whether the rule is taken from a classical text,
-/// is a modern definition, or is Star's own calculation. The UI words it.</param>
-/// <param name="Release">The knowledge release that decided it (Rule Engine only).</param>
-/// <param name="RuleId">The Rule Engine's rule id and variant, for example <c>YOGA_HAMSA/BS1884</c> (Rule Engine only).</param>
-/// <param name="Interpretation">The plain-language text rendered from the release's approved template. The engine renders
-/// it only for a rule that is present.</param>
-/// <param name="Reason">Why a verdict could not be reached, in plain words (indeterminate only).</param>
-/// <param name="Citations">The texts the rule is taken from, with chapter and verse where the release records them.</param>
-public sealed record KundaliYogaSource(
-    string Kind,
-    string Basis,
-    string? Release,
-    string? RuleId,
-    string? Interpretation,
-    string? Reason,
-    IReadOnlyList<KundaliYogaCitation> Citations);
-
-/// <summary>One cited text: the book's title and the locator (chapter, verse, page) when the release records one.</summary>
-public sealed record KundaliYogaCitation(string Title, string? Locator);
-
-/// <summary>Vocabulary of <see cref="KundaliYogaSource.Kind"/>.</summary>
-public static class KundaliYogaSourceKinds
-{
-    /// <summary>Decided by the MyVedicStar Rule Engine from a reviewed knowledge release.</summary>
-    public const string RuleEngine = "rule-engine";
-
-    /// <summary>Decided by Star's own yoga rules (the engine does not cover the rule, or is unavailable).</summary>
-    public const string Star = "star";
-}
 
 /// <summary>
 /// Plain-language wording for a Rule Engine verdict that could not be reached, and for the facts it was missing. Kept
@@ -1216,7 +1181,7 @@ public static class KundaliYogaSourceMessages
         ["unvalidated-reference"] = "A placement this rule needs has not passed its accuracy check yet.",
         ["uncertain-boundary"] = "A planet is too close to a sign or house boundary to decide.",
         ["convention-mismatch"] = "This rule uses a different house or calculation convention from this chart.",
-        ["cancellation-unknown"] = "Whether the cited text's cancellation applies cannot be decided for this chart.",
+        ["cancellation-unknown"] = "Whether a cancellation applies cannot be decided for this chart.",
         ["dependency-indeterminate"] = "Another rule this one depends on could not be decided.",
         ["partial-value"] = "A strength value this rule needs is only partly calculated.",
     };
@@ -1225,10 +1190,10 @@ public static class KundaliYogaSourceMessages
     public const string UnknownReason = "The rule could not be decided for this chart.";
 
     /// <summary>The cancellation line of a rule the engine reports as formed but cancelled.</summary>
-    public const string Cancelled = "Formed, but cancelled by the condition the cited text gives.";
+    public const string Cancelled = "Formed, but cancelled.";
 
     /// <summary>The single condition shown when the engine reports no named clause.</summary>
-    public const string FormationAsCited = "Formation as defined in the cited text";
+    public const string Formation = "The combination is formed";
 
     /// <summary>Unknown-condition text for one missing fact, for example "Mars's house: not available".</summary>
     public const string MissingFactFormat = "{0}: not available";
@@ -1255,17 +1220,4 @@ public static class KundaliYogaSourceMessages
     /// <summary>The wording for a reason code.</summary>
     public static string ReasonFor(string? code) =>
         code is not null && Reasons.TryGetValue(code, out var text) ? text : UnknownReason;
-}
-
-/// <summary>Vocabulary of <see cref="KundaliYogaSource.Basis"/>.</summary>
-public static class KundaliYogaSourceBases
-{
-    /// <summary>The rule is taken from a cited classical text.</summary>
-    public const string Classical = "classical";
-
-    /// <summary>A modern definition adopted by MyVedicStar; not from the classical texts (Kaal Sarp).</summary>
-    public const string Modern = "modern";
-
-    /// <summary>Star's built-in calculation; no citation is attached.</summary>
-    public const string Calculation = "calculation";
 }

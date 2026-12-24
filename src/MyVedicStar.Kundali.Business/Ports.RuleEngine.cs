@@ -1,5 +1,3 @@
-using MyVedicStar.Kundali.Shared;
-
 namespace MyVedicStar.Kundali.Business;
 
 /// <summary>
@@ -101,28 +99,24 @@ public static class KundaliRuleEngineUnavailableReasons
 }
 
 /// <summary>
-/// One rule outcome of the engine, already joined with what the page needs: the rendered interpretation, the cited
-/// texts and the tested clauses.
+/// One rule outcome of the engine, already joined with what the page needs: the rendered interpretation and the tested
+/// clauses. Content only: the engine's provenance (sources, citations, release lineage) stays in the engine.
 /// </summary>
 /// <param name="RuleId">Engine rule id, for example <c>YOGA_HAMSA</c>.</param>
 /// <param name="VariantId">Variant, for example <c>BS1884</c>.</param>
 /// <param name="State"><c>Present</c>, <c>Absent</c>, <c>Cancelled</c>, <c>Indeterminate</c> or <c>NotApplicable</c>.</param>
-/// <param name="Modern">True when the rule is a modern definition rather than a classical one (Kaal Sarp).</param>
 /// <param name="Interpretation">Rendered template text; the engine renders it for a present rule only.</param>
 /// <param name="ReasonCodes">Engine reason codes, for example <c>BIRTH_TIME_UNKNOWN</c>.</param>
 /// <param name="UnavailableCapabilities">Facts the rule needed and did not get, for example <c>D1.PlanetHouse.Mars</c>.</param>
 /// <param name="Clauses">The tested clauses with a decided truth value, in evaluation order.</param>
-/// <param name="Citations">Cited texts with locators.</param>
 public sealed record KundaliRuleEngineFinding(
     string RuleId,
     string VariantId,
     string State,
-    bool Modern,
     string? Interpretation,
     IReadOnlyList<string> ReasonCodes,
     IReadOnlyList<string> UnavailableCapabilities,
-    IReadOnlyList<KundaliRuleEngineClause> Clauses,
-    IReadOnlyList<KundaliYogaCitation> Citations);
+    IReadOnlyList<KundaliRuleEngineClause> Clauses);
 
 /// <summary>One tested clause: its authored id (for example <c>kendra-from-lagna</c>) and whether it held.</summary>
 public sealed record KundaliRuleEngineClause(string ClauseId, bool Truth);

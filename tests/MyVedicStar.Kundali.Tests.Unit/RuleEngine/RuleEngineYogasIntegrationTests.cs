@@ -67,46 +67,51 @@ public sealed class RuleEngineYogasIntegrationTests
     private static readonly string[] StarCodes = [.. KundaliYogaCatalogue.Codes];
 
     [Fact]
-    public async Task The_engine_decides_the_yogas_it_covers_with_interpretation_and_citation_and_star_keeps_the_rest()
+    public async Task The_engine_decides_the_yogas_it_covers_with_its_interpretation_and_star_keeps_the_rest()
     {
         var fake = new FakeRuleEngine();
 
         var section = await Facade(fake.Client()).GetYogasAsync(user, profileId, Token);
         var all = section.Evaluated.Concat(section.NotEvaluated).ToArray();
 
-        Assert.Equal(FakeRuleEngine.Release, section.KnowledgeRelease);
         // One evaluation per tradition policy, each carrying that policy.
         Assert.Equal([FakeRuleEngine.Mahapurusha, FakeRuleEngine.Modern, FakeRuleEngine.Lunar],
             fake.EvaluationRequests.Select(r => r["traditionPolicyId"]!.GetValue<string>()).Order(StringComparer.Ordinal));
 
         var kemadruma = all.Single(a => a.Code == "kemadruma");
         Assert.Equal("satisfied", kemadruma.Status);
-        Assert.Equal(KundaliYogaSourceKinds.RuleEngine, kemadruma.Source!.Kind);
-        Assert.StartsWith("Kemadruma yoga (Present)", kemadruma.Source.Interpretation);
-        Assert.Equal([new KundaliYogaCitation("The Brihat jataka of Varaha Mihira", "chapter 13, verse 5-6")],
-            kemadruma.Source.Citations);
+        Assert.StartsWith("Kemadruma yoga (Present)", kemadruma.Interpretation);
         Assert.Equal(["Second from moon empty", "Twelfth from moon empty"], kemadruma.Conditions.Select(c => c.Text));
 
         var hamsa = all.Single(a => a.Code == "hamsa");
         Assert.Equal("indeterminate", hamsa.Status);
-        Assert.Equal(KundaliYogaSourceMessages.Reasons["birth-time-unknown"], hamsa.Source!.Reason);
+        Assert.Equal(KundaliYogaSourceMessages.Reasons["birth-time-unknown"], hamsa.ReasonText);
         Assert.Equal(["Own or exaltation sign"], hamsa.Conditions.Select(c => c.Text)); // the undecided clause is not a condition
 
         var kaalSarp = all.Single(a => a.Code == "kaal-sarp");
-        Assert.Equal(KundaliYogaSourceBases.Modern, kaalSarp.Source!.Basis);
         Assert.Equal("satisfied", kaalSarp.Status);
 
         Assert.Equal("not-satisfied", all.Single(a => a.Code == "sunapha").Status);
         // Nothing Star showed before disappears: its yogas the engine does not cover are still there, as Star's.
         foreach (var code in StarCodes)
             Assert.Contains(all, a => a.Code == code);
-        Assert.Equal(KundaliYogaSourceKinds.Star, all.Single(a => a.Code == "gaja-kesari").Source!.Kind);
+        Assert.Null(all.Single(a => a.Code == "gaja-kesari").Interpretation);
         Assert.DoesNotContain(all, a => a.Code.Contains("not-yet", StringComparison.Ordinal));
 
         // The serialised section still parses against the UI's own schema (UI main, before and after the UI change).
         var json = JsonSerializer.Serialize(KundaliYogasResponse.From(section), ApiJson);
         UiContractConformanceTests.AssertUiSchemaAccepts("kundali-yogas.ts", "kundaliYogasSchema", json, "yogas-rule-engine");
-        Assert.Contains("\"ruleSetVersions\":[\"" + MyVedicStar.Kundali.Calculation.Yogas.RulesVersion + "\",\"" + FakeRuleEngine.Release + "\"]", json);
+        Assert.Contains("\"ruleSetVersions\":[\"" + MyVedicStar.Kundali.Calculation.Yogas.RulesVersion + "\"]", json);
+        Assert.Contains("\"interpretation\":\"Kemadruma yoga (Present)", json);
+        Assert.Contains("\"reason\":\"" + KundaliYogaSourceMessages.Reasons["birth-time-unknown"] + "\"", json);
+
+        // Content only: no provenance reaches the response, and none is fetched. A cold read is one policy list plus
+        // one evaluation per policy; the per-rule catalog entries (sources, citations) are never asked for.
+        foreach (var provenance in new[] { "\"source\"", "citation", "locator", "\"basis\"", "classical texts", "MVS-KB",
+                     "ruleId", "\"release\"", "SRC-", "BJ1885", "BS1884" })
+            Assert.DoesNotContain(provenance, json, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1 + 3, fake.Requests.Count);
+        Assert.DoesNotContain(fake.Requests, r => r.Contains("/knowledge/catalog/Rule/", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -173,9 +178,8 @@ public sealed class RuleEngineYogasIntegrationTests
     private static void AssertStarOnly(KundaliYogasSection section)
     {
         var all = section.Evaluated.Concat(section.NotEvaluated).ToArray();
-        Assert.Null(section.KnowledgeRelease);
         Assert.Equal(StarCodes.Order(StringComparer.Ordinal), all.Select(a => a.Code).Order(StringComparer.Ordinal));
-        Assert.All(all, a => Assert.Equal(KundaliYogaSourceKinds.Star, a.Source!.Kind));
+        Assert.All(all, a => Assert.Null(a.Interpretation));
     }
 
     [Fact]
