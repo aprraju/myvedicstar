@@ -1,0 +1,69 @@
+[
+  {
+    "id": "F3",
+    "case": "^KUNDALI-MUMBAI-1996-06-19-LAHIRI$",
+    "expected": [
+      "satisfied"
+    ],
+    "module": "kundali",
+    "key": "^yoga\\.kemadruma$",
+    "defect": true,
+    "class": "Incorrect rule",
+    "severity": "Medium",
+    "summary": "The built-in Kemadruma rule lets the Sun cancel the yoga.",
+    "cause": "Yogas.cs counts the Sun among the neighbours. Brihat Jataka 13 and the product's own rule-engine variant BJ1885 leave the Sun out. Users see the built-in answer only when the rule engine is unavailable.",
+    "needs": "Decision to align the fallback with the rule engine.",
+    "actual": [
+      "not-satisfied"
+    ]
+  },
+  {
+    "id": "F4",
+    "expected": [
+      1.5
+    ],
+    "module": "compatibility",
+    "key": "^koota\\.Tara$",
+    "defect": true,
+    "class": "Incorrect rule",
+    "severity": "Medium",
+    "summary": "Tara koota gives 1 instead of 1.5 when one of the two directions is favourable.",
+    "cause": "Ashtakoota.cs scores 0/1/3; the usual table is 0/1.5/3. Total guna score is 0.5 too low.",
+    "needs": "Astrologer confirmation of the table.",
+    "actual": [
+      1
+    ]
+  },
+  {
+    "id": "F5",
+    "expected": [
+      0.5
+    ],
+    "module": "compatibility",
+    "key": "^koota\\.GrahaMaitri$",
+    "defect": true,
+    "class": "Incorrect rule",
+    "severity": "Medium",
+    "summary": "Graha Maitri gives 0 instead of 0.5 when one Moon-sign lord is neutral and the other an enemy.",
+    "cause": "Ashtakoota.cs maps neutral-enemy to 0, the same as enemy-enemy.",
+    "needs": "Astrologer confirmation of the table.",
+    "actual": [
+      0
+    ]
+  },
+  {
+    "id": "C1",
+    "module": "kundali",
+    "case": "TROMSO",
+    "key": "^Ascendant\\.|\\.house$|^yoga\\.manglik$",
+    "defect": false,
+    "class": "Configuration mismatch",
+    "severity": "None",
+    "summary": "No ascendant, houses or Manglik verdict in Tromsø.",
+    "cause": "The product withholds the ascendant above latitude 64.15 by design. The Swiss Ephemeris values stay in the case for the day that limit is lifted.",
+    "actual": [
+      null,
+      "indeterminate"
+    ]
+  }
+]

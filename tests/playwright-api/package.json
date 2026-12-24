@@ -1,0 +1,25 @@
+{
+  "name": "myvedicstar-playwright-api",
+  "private": true,
+  "type": "module",
+  "description": "API tests for MyVedicStar. See README.md.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test:api": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:reference": "playwright test specs/reference.spec.ts",
+    "test:local": "node support/with-target.ts local",
+    "test:live": "node support/with-target.ts live",
+    "report": "playwright show-report",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@aprraju/api-test-kit": "0.1.0",
+    "@playwright/test": "1.63.0",
+    "@types/node": "24.19.0",
+    "prettier": "3.9.9",
+    "typescript": "6.0.3"
+  }
+}
