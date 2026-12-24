@@ -102,6 +102,9 @@ public sealed class RemediesPopulatedConformanceTests
                 $"populated remedy is missing required field '{field}'");
         }
 
+        // Findings without a remedy, and the internal reasons for that, are not published.
+        Assert.False(document.RootElement.TryGetProperty("unsupported", out _), "remedies must not publish `unsupported`");
+
         // Owner decision "I do not want any cited sources": the catalogue's reference never leaves Star.
         Assert.False(item.TryGetProperty("reference", out _), "a remedy item must not publish its reference");
     }

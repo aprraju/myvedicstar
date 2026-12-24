@@ -1311,9 +1311,8 @@ public sealed record KundaliAlertSubscriptionResponse(IReadOnlyList<string> Even
 /// <summary>KUN-10 yoga and dosha section, shaped for the UI contract (api#308).</summary>
 /// <remarks>
 /// <para>
-/// The UI validates this payload against <c>kundali-yogas.ts</c> before rendering and refuses to render on failure.
-/// The previous shape (rulesVersion / evaluated / notEvaluated / unsupported) failed that validation on every 200
-/// response, which is what "yogas fail to load" was. The shape below is the UI schema's, field for field.
+/// The UI validates this payload against <c>kundali-yogas.ts</c> before rendering and refuses to render on failure, so
+/// the shape below is the UI schema's, field for field.
 /// </para>
 /// <para>
 /// The engine still separates evaluated from never-evaluated; that distinction is carried by each assessment's
@@ -1325,215 +1324,45 @@ public sealed record KundaliYogasResponse(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? Reason,
     IReadOnlyList<KundaliYogaAssessmentResponse> Assessments,
-    IReadOnlyList<KundaliYogaFamilyResponse> Families,
     IReadOnlyList<string> RuleSetVersions)
 {
     public static KundaliYogasResponse From(MyVedicStar.Kundali.Shared.KundaliYogasSection value)
     {
-        var assessments = value.Evaluated.Concat(value.NotEvaluated)
-            .Select(a => KundaliYogaAssessmentResponse.From(a, value.RulesVersion))
-            .ToArray();
-
         // api#311: a section with unsupported entries AND no assessments is one the engine could not build. Emitting
         // "computed" here is the "empty array alone" shape the schema comment calls a day-one bug - the consumer
         // cannot tell it from a chart where no yoga applies. The reason names the cause; it is mapped onto the UI's
         // closed enum rather than passed through, because an unknown string fails safeParse.
         var unavailable = value.Evaluated.Count == 0 && value.NotEvaluated.Count == 0
             && value.Unsupported.Count > 0;
-        var availability = unavailable ? "unsupported" : "computed";
-        var reason = unavailable ? AvailabilityReason.From(value.Unsupported[0].Reason) : null;
 
         return new KundaliYogasResponse(
-            availability,
-            reason,
-            assessments,
-            KundaliYogaFamilyResponse.From(value),
+            unavailable ? "unsupported" : "computed",
+            unavailable ? AvailabilityReason.From(value.Unsupported[0].Reason) : null,
+            value.Evaluated.Concat(value.NotEvaluated).Select(KundaliYogaAssessmentResponse.From).ToArray(),
             [value.RulesVersion]);
     }
 }
 
 /// <summary>
-/// One assessed combination, in the UI's shape. Content only: <c>interpretation</c> is the plain-language text for a
-/// yoga that is present, and <c>reason</c> says in plain words why a yoga cannot be determined. Content is all it carries.
+/// One assessed combination, in the UI's shape: its name, its verdict and plain-language content only.
+/// <c>interpretation</c> is the text for a yoga that is present, and <c>reason</c> says why one cannot be determined.
 /// </summary>
+/// <remarks>How the verdict was reached (family, tested conditions, supporting and opposing placements, exceptions,
+/// cancellations) stays inside Star, in <see cref="MyVedicStar.Kundali.Shared.KundaliYogaAssessment"/>, and is never
+/// published.</remarks>
 public sealed record KundaliYogaAssessmentResponse(
     string Key,
-    string Family,
     string Code,
     string Name,
     string Scope,
     string Status,
-    IReadOnlyList<KundaliYogaConditionResponse> Conditions,
-    IReadOnlyList<KundaliYogaFactorResponse> Supporting,
-    IReadOnlyList<KundaliYogaFactorResponse> Opposing,
-    IReadOnlyList<KundaliYogaFactorResponse> Exceptions,
-    IReadOnlyList<KundaliYogaFactorResponse> Cancellations,
-    string RuleSetVersion,
-    IReadOnlyList<string> Families,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? Interpretation = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? Reason = null)
 {
-    public static KundaliYogaAssessmentResponse From(
-        MyVedicStar.Kundali.Shared.KundaliYogaAssessment value, string ruleSetVersion) => new(
-        value.Code,
-        FamilyOf(value.Code),
-        value.Code,
-        value.Name,
-        value.Scope,
-        value.Status,
-        ConditionsOf(value),
-        value.Supporting.Select(KundaliYogaFactorResponse.From).ToArray(),
-        value.Opposing.Select(KundaliYogaFactorResponse.From).ToArray(),
-        value.Exceptions.Select(KundaliYogaFactorResponse.From).ToArray(),
-        value.Cancellations.Select(KundaliYogaFactorResponse.From).ToArray(),
-        ruleSetVersion,
-        FamiliesOf(value.Code),
-        value.Interpretation,
-        value.ReasonText);
-
-    /// <summary>
-    /// The conditions to serialise. For an <c>indeterminate</c> assessment the engine reports no
-    /// <c>Conditions</c> but does report <c>UntestedComponents</c> - the inputs it could not use. The UI schema
-    /// requires at least one <c>truth:"unknown"</c> condition on an indeterminate verdict ("the user would see
-    /// 'cannot decide' with nothing to expand and no way to learn why", kundali-yogas.ts), so each untested
-    /// component becomes one unknown condition carrying the engine's own wording.
-    /// </summary>
-    /// <remarks>
-    /// Nothing is invented: the text is <c>UntestedComponents</c> verbatim. An indeterminate assessment with no
-    /// untested component cannot be explained honestly, and is refused rather than given filler - the schema would
-    /// reject it anyway, and failing here names the rule that broke.
-    /// </remarks>
-    private static IReadOnlyList<KundaliYogaConditionResponse> ConditionsOf(
-        MyVedicStar.Kundali.Shared.KundaliYogaAssessment value)
-    {
-        var conditions = value.Conditions.Select(KundaliYogaConditionResponse.From).ToList();
-
-        if (value.Status == "indeterminate" && conditions.All(c => c.Truth != "unknown"))
-        {
-            if (value.UntestedComponents.Count == 0)
-                throw new InvalidOperationException(
-                    $"yoga '{value.Code}' is indeterminate but reports no untested component, so the reason it " +
-                    "could not be decided cannot be stated. The explanation must come from the engine, not filler.");
-
-            foreach (var component in value.UntestedComponents)
-                conditions.Add(new KundaliYogaConditionResponse(component, component, "unknown"));
-        }
-
-        return conditions;
-    }
-
-    /// <summary>
-    /// The single <c>family</c> field: the first (primary) family of <see cref="FamiliesOf"/>, so a yoga is never
-    /// labelled a family the classical references do not support.
-    /// </summary>
-    /// <remarks>
-    /// api#325 (owner decision on api#310): ui#181 widened the UI enum with <c>arishta</c> and <c>graha-samyoga</c>
-    /// (ui main <c>e1696b3</c>), so all three corrected classifications are sent as the single family as well -
-    /// <c>kemadruma</c> -&gt; <c>arishta</c>, <c>chandra-mangala</c> -&gt; <c>dhana</c>, <c>budha-aditya</c> -&gt;
-    /// <c>graha-samyoga</c>. The earlier raja fallback is deleted; the classical basis is in
-    /// <c>docs/kundali/yoga-family-classification.md</c>.
-    /// </remarks>
-    internal static string FamilyOf(string code) => FamiliesOf(code)[0];
-
-    /// <summary>
-    /// Every family a code belongs to. Additive alongside the single <c>family</c>: a yoga may carry more than one
-    /// family where the classical references justify it, and this list is never truncated to one member.
-    /// </summary>
-    /// <remarks>
-    /// api#325: the three corrected codes carry their corrected family here (<c>arishta</c>, <c>dhana</c>,
-    /// <c>graha-samyoga</c>) instead of the raja inflation they had before. The classical basis for each mapping is
-    /// recorded in <c>docs/kundali/yoga-family-classification.md</c>; a yoga may carry more than one family, so this
-    /// returns a list and is never truncated to one member.
-    /// </remarks>
-    internal static IReadOnlyList<string> FamiliesOf(string code) => code switch
-    {
-        "gaja-kesari" => ["gaja-kesari"],
-        "manglik" => ["manglik"],
-        "kaal-sarp" => ["kaal-sarp"],
-        "kemadruma" => ["arishta"],
-        "chandra-mangala" => ["dhana"],
-        "budha-aditya" => ["graha-samyoga"],
-        // Rule Engine yogas (MVS-KB-0001). The five Mahapurusha yogas are their own family. The four lunar yogas of
-        // Brihat Jataka ch. 13 have no family of their own in the UI enum yet; they are filed by the results the text
-        // gives them (docs/kundali/yoga-family-classification.md).
-        "hamsa" or "malavya" or "ruchaka" or "bhadra" or "sasa" => ["panch-mahapurusha"],
-        "sunapha" or "anapha" or "durudhara" => ["dhana"],
-        "adhi" => ["raja"],
-        _ => throw new InvalidOperationException($"yoga code '{code}' has no family mapping"),
-    };
-
-    /// <summary>
-    /// Whether a code has a family member at all (api#310): the family enum is closed and the combination codes are
-    /// not yoga families, so callers that enumerate owned families ask this rather than treating a throw as a signal
-    /// about the whole catalogue.
-    /// </summary>
-    internal static bool HasFamily(string code) => code is "gaja-kesari" or "manglik" or "kaal-sarp"
-        or "kemadruma" or "chandra-mangala" or "budha-aditya" or "hamsa" or "malavya" or "ruchaka" or "bhadra"
-        or "sasa" or "sunapha" or "anapha" or "durudhara" or "adhi";
-}
-
-/// <summary>Coverage per owned family: which the payload can speak to, and why not when it cannot.</summary>
-public sealed record KundaliYogaFamilyResponse(
-    string Family,
-    bool Available,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string? Reason)
-{
-    /// <summary>
-    /// api#317: the families this payload emits, derived from the published rule catalogue rather than a hand-kept
-    /// list. A family is owned only when the catalogue has at least one code that maps to it, so a family with no
-    /// rule cannot appear available by accident - and a code added to the catalogue with no family mapping throws
-    /// here, on the coverage path itself, instead of silently vanishing from the list.
-    /// </summary>
-    /// <remarks>
-    /// The catalogue is read from <c>KundaliYogaCatalogue.Codes</c> (Shared) because the API layer cannot reference
-    /// the engine project directly; a calculation-side test asserts the two lists agree, so a rule code added in
-    /// the engine cannot drift from the coverage list without a red test.
-    /// </remarks>
-    internal static IReadOnlyList<string> OwnedFamilies() =>
-        MyVedicStar.Kundali.Shared.KundaliYogaCatalogue.Codes
-            .Select(KundaliYogaAssessmentResponse.FamilyOf)
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(f => f, StringComparer.Ordinal)
-            .ToArray();
-    public static IReadOnlyList<KundaliYogaFamilyResponse> From(
-        MyVedicStar.Kundali.Shared.KundaliYogasSection value)
-    {
-        // Families of the Rule Engine's yogas are owned only when the engine actually answered for this chart.
-        var families = OwnedFamilies()
-            .Union(value.Evaluated.Concat(value.NotEvaluated).Select(a => KundaliYogaAssessmentResponse.FamilyOf(a.Code)),
-                StringComparer.Ordinal)
-            .OrderBy(f => f, StringComparer.Ordinal)
-            .ToArray();
-
-        // api#325: the coverage rows are the enum-compatible family names this payload can emit (FamilyOf), the same
-        // names the assessments carry in their `family` field. An unmapped code still throws, so a catalogue code
-        // without a mapping cannot silently vanish from the coverage list.
-        var evaluatedFamilies = value.Evaluated.Concat(value.NotEvaluated)
-            .Select(a => KundaliYogaAssessmentResponse.FamilyOf(a.Code))
-            .ToHashSet(StringComparer.Ordinal);
-
-        return families
-            .Select(f => evaluatedFamilies.Contains(f)
-                ? new KundaliYogaFamilyResponse(f, true, null)
-                : new KundaliYogaFamilyResponse(f, false, "rule-not-implemented"))
-            .ToArray();
-    }
-}
-
-/// <summary>A supporting/opposing/exception/cancellation factor: stable code plus rule-set text.</summary>
-public sealed record KundaliYogaFactorResponse(string Code, string Text)
-{
-    public static KundaliYogaFactorResponse From(string text) => new(text, text);
-}
-
-/// <summary>One condition, with the fact it was tested against.</summary>
-public sealed record KundaliYogaConditionResponse(string Code, string Text, string Truth)
-{
-    public static KundaliYogaConditionResponse From(MyVedicStar.Kundali.Shared.KundaliYogaCondition value) =>
-        new(value.Text, value.Text, value.Truth ? "true" : "false");
+    public static KundaliYogaAssessmentResponse From(MyVedicStar.Kundali.Shared.KundaliYogaAssessment value) => new(
+        value.Code, value.Code, value.Name, value.Scope, value.Status, value.Interpretation, value.ReasonText);
 }
 
 /// <summary>KUN-17 report request as it arrives. `Sections` is validated against the published closed set, so an
@@ -1592,17 +1421,13 @@ public sealed record KundaliReportFailureResponse(string Section, string Code, s
 }
 
 /// <summary>KUN-16 remedies (api#128). Every item is bound to the finding it addresses, with that finding's status.
-/// Only <c>evaluated</c> findings are ever emitted with a remedy; suppressed findings appear in <c>unsupported</c>
-/// with a reason code, so an omission is attributable rather than silent.</summary>
-public sealed record KundaliRemediesResponse(
-    string CatalogVersion,
-    IReadOnlyList<KundaliRemedyResponse> Items,
-    IReadOnlyList<KundaliUnsupportedResponse> Unsupported)
+/// Only <c>evaluated</c> findings are ever emitted with a remedy. Findings without one, and Star's internal reasons for
+/// that, are not published.</summary>
+public sealed record KundaliRemediesResponse(string CatalogVersion, IReadOnlyList<KundaliRemedyResponse> Items)
 {
     public static KundaliRemediesResponse From(MyVedicStar.Kundali.Shared.KundaliRemediesSection value) => new(
         value.CatalogVersion,
-        value.Items.Select(KundaliRemedyResponse.From).ToArray(),
-        value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray());
+        value.Items.Select(KundaliRemedyResponse.From).ToArray());
 }
 
 /// <summary>One remedy. <paramref name="FindingStatus"/> is the status the remedy was emitted under. Content only:
