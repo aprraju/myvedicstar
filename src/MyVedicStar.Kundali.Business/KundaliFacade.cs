@@ -14,6 +14,7 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
     IKundaliAshtakootaRules ashtakootaRules,
     IKundaliShadbalaRules shadbalaRules,
     IKundaliYogaRules yogaRules,
+    KundaliYogaSourcing yogaSourcing,
     IKundaliInterpretationNarrator interpreter,
     TimeProvider clock,
     IKundaliResultCache cache,
@@ -206,11 +207,13 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
             unsupported.Add(new KundaliUnsupportedField(nameof(KundaliYogasSection.NotEvaluated),
                 KundaliUnsupportedReasons.UnvalidatedReference));
 
-        return new KundaliYogasSection(
-            evaluation.RulesVersion,
-            evaluation.Evaluated.Select(MapYoga).ToArray(),
-            evaluation.NotEvaluated.Select(MapYoga).ToArray(),
-            unsupported);
+        // The Rule Engine's verdict replaces Star's for every yoga it decides; Star's own verdicts stay for the rest, and
+        // are the whole answer when the engine is off or unavailable.
+        var (evaluated, notEvaluated, release) = await yogaSourcing.ResolveAsync(
+            evaluation.Evaluated.Select(MapYoga).ToArray(), evaluation.NotEvaluated.Select(MapYoga).ToArray(),
+            engine, metadata, display.BirthTimeMode, token);
+
+        return new KundaliYogasSection(evaluation.RulesVersion, evaluated, notEvaluated, unsupported, release);
     }
 
     private static KundaliYogaAssessment MapYoga(KundaliYogaResult result) => new(

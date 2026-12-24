@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../MyVedicStar.Kundali.Shared/MyVedicStar.Kundali.Shared.csproj" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.12" />
     <InternalsVisibleTo Include="MyVedicStar.Kundali.Tests.Unit" />
     <InternalsVisibleTo Include="MyVedicStar.Kundali.Tests.Integration" />
   </ItemGroup>
