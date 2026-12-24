@@ -1330,11 +1330,8 @@ public sealed record KundaliYogasResponse(
 {
     public static KundaliYogasResponse From(MyVedicStar.Kundali.Shared.KundaliYogasSection value)
     {
-        // An assessment the Rule Engine decided carries the knowledge release as its rule-set version; Star's own keep
-        // Star's catalogue version, so a mixed payload states which rule set decided each row.
         var assessments = value.Evaluated.Concat(value.NotEvaluated)
-            .Select(a => KundaliYogaAssessmentResponse.From(a,
-                a.Source?.Release ?? value.RulesVersion))
+            .Select(a => KundaliYogaAssessmentResponse.From(a, value.RulesVersion))
             .ToArray();
 
         // api#311: a section with unsupported entries AND no assessments is one the engine could not build. Emitting
@@ -1351,11 +1348,15 @@ public sealed record KundaliYogasResponse(
             reason,
             assessments,
             KundaliYogaFamilyResponse.From(value),
-            value.KnowledgeRelease is { } release ? [value.RulesVersion, release] : [value.RulesVersion]);
+            [value.RulesVersion]);
     }
 }
 
-/// <summary>One assessed combination, in the UI's shape.</summary>
+/// <summary>
+/// One assessed combination, in the UI's shape. Content only: <c>interpretation</c> is the plain-language text for a
+/// yoga that is present, and <c>reason</c> says in plain words why a yoga cannot be determined. Neither carries, and the
+/// assessment never adds, a source label, citation, book, page or release.
+/// </summary>
 public sealed record KundaliYogaAssessmentResponse(
     string Key,
     string Family,
@@ -1371,7 +1372,9 @@ public sealed record KundaliYogaAssessmentResponse(
     string RuleSetVersion,
     IReadOnlyList<string> Families,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    KundaliYogaSourceResponse? Source = null)
+    string? Interpretation = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Reason = null)
 {
     public static KundaliYogaAssessmentResponse From(
         MyVedicStar.Kundali.Shared.KundaliYogaAssessment value, string ruleSetVersion) => new(
@@ -1388,7 +1391,8 @@ public sealed record KundaliYogaAssessmentResponse(
         value.Cancellations.Select(KundaliYogaFactorResponse.From).ToArray(),
         ruleSetVersion,
         FamiliesOf(value.Code),
-        KundaliYogaSourceResponse.From(value.Source));
+        value.Interpretation,
+        value.ReasonText);
 
     /// <summary>
     /// The conditions to serialise. For an <c>indeterminate</c> assessment the engine reports no
@@ -1519,39 +1523,6 @@ public sealed record KundaliYogaFamilyResponse(
             .ToArray();
     }
 }
-
-/// <summary>
-/// Where an assessment's verdict came from (additive; older clients ignore it). <c>kind</c> is <c>rule-engine</c> or
-/// <c>star</c>; <c>basis</c> is <c>classical</c>, <c>modern</c> (a modern definition, not from the classical texts) or
-/// <c>calculation</c> (Star's own rules). <c>interpretation</c> is the plain-language text of the release's approved
-/// template (present rules only), <c>reason</c> says why a rule could not be decided, and <c>citations</c> name the
-/// book and chapter/verse.
-/// </summary>
-public sealed record KundaliYogaSourceResponse(
-    string Kind,
-    string Basis,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string? Release,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string? RuleId,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string? Interpretation,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string? Reason,
-    IReadOnlyList<KundaliYogaCitationResponse> Citations)
-{
-    public static KundaliYogaSourceResponse? From(MyVedicStar.Kundali.Shared.KundaliYogaSource? value) =>
-        value is null
-            ? null
-            : new(value.Kind, value.Basis, value.Release, value.RuleId, value.Interpretation, value.Reason,
-                value.Citations.Select(c => new KundaliYogaCitationResponse(c.Title, c.Locator)).ToArray());
-}
-
-/// <summary>One cited text: title, and the chapter/verse/page locator when the release records one.</summary>
-public sealed record KundaliYogaCitationResponse(
-    string Title,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string? Locator);
 
 /// <summary>A supporting/opposing/exception/cancellation factor: stable code plus rule-set text.</summary>
 public sealed record KundaliYogaFactorResponse(string Code, string Text)

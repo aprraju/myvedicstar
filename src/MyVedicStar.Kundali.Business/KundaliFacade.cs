@@ -209,11 +209,11 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
 
         // The Rule Engine's verdict replaces Star's for every yoga it decides; Star's own verdicts stay for the rest, and
         // are the whole answer when the engine is off or unavailable.
-        var (evaluated, notEvaluated, release) = await yogaSourcing.ResolveAsync(
+        var (evaluated, notEvaluated) = await yogaSourcing.ResolveAsync(
             evaluation.Evaluated.Select(MapYoga).ToArray(), evaluation.NotEvaluated.Select(MapYoga).ToArray(),
             engine, metadata, display.BirthTimeMode, token);
 
-        return new KundaliYogasSection(evaluation.RulesVersion, evaluated, notEvaluated, unsupported, release);
+        return new KundaliYogasSection(evaluation.RulesVersion, evaluated, notEvaluated, unsupported);
     }
 
     private static KundaliYogaAssessment MapYoga(KundaliYogaResult result) => new(

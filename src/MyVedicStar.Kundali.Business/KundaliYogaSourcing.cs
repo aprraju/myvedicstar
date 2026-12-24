@@ -12,14 +12,13 @@ namespace MyVedicStar.Kundali.Business;
 internal sealed partial class KundaliYogaSourcing(IKundaliRuleEngine ruleEngine, IKundaliDignityRules dignity,
     KundaliEngineVersions versions, ILogger<KundaliYogaSourcing> logger)
 {
-    public async Task<(IReadOnlyList<KundaliYogaAssessment> Evaluated, IReadOnlyList<KundaliYogaAssessment> NotEvaluated,
-        string? Release)> ResolveAsync(IReadOnlyList<KundaliYogaAssessment> starEvaluated,
+    public async Task<(IReadOnlyList<KundaliYogaAssessment> Evaluated, IReadOnlyList<KundaliYogaAssessment> NotEvaluated)>
+        ResolveAsync(IReadOnlyList<KundaliYogaAssessment> starEvaluated,
         IReadOnlyList<KundaliYogaAssessment> starNotEvaluated, KundaliEngineResult engine,
         KundaliAstronomyMetadata metadata, BirthTimeMode birthTimeMode, CancellationToken token)
     {
         var outcome = await EvaluateAsync(engine, metadata, birthTimeMode, token);
-        var (evaluated, notEvaluated) = KundaliYogaSourceMerger.Merge(starEvaluated, starNotEvaluated, outcome);
-        return (evaluated, notEvaluated, outcome.IsAvailable ? outcome.Release : null);
+        return KundaliYogaSourceMerger.Merge(starEvaluated, starNotEvaluated, outcome);
     }
 
     /// <summary>The port promises not to throw; this guard keeps that promise for the page even if an adapter breaks

@@ -15,8 +15,10 @@ namespace MyVedicStar.Kundali.Integration.RuleEngine;
 /// <list type="number">
 /// <item>reads the tradition policies of the active release (cached briefly);</item>
 /// <item>evaluates the chart once per policy, in parallel (the engine evaluates one policy per call);</item>
-/// <item>joins each finding with its rendered template and its citations (cached per release).</item>
+/// <item>joins each finding with its rendered template text.</item>
 /// </list>
+/// Only content is read: the rules' sources and citations are never fetched or forwarded (the engine keeps its
+/// provenance for audit), so a cold read costs one catalog call (cached) plus one evaluation per policy.
 /// Every failure becomes <see cref="KundaliRuleEngineOutcome.Unavailable"/>, logged once here as a warning, and opens a
 /// short cooldown so an outage does not slow every page. Only the caller's own cancellation propagates.
 /// </summary>
@@ -30,7 +32,6 @@ internal sealed partial class RuleEngineClient(
     ILogger<RuleEngineClient> logger) : IKundaliRuleEngine
 {
     private const string PoliciesKey = "kundali:rule-engine:policies:v1";
-    private const string CitationsKeyPrefix = "kundali:rule-engine:rules:v1:";
 
     public async Task<KundaliRuleEngineOutcome> EvaluateNatalAsync(KundaliRuleEngineChart chart, CancellationToken token)
     {
@@ -87,13 +88,10 @@ internal sealed partial class RuleEngineClient(
                 .Where(f => f.TraditionPolicyId == policies[index])
                 .Select(f => (Finding: f, Response: response)))
             .ToArray();
-        var metadata = await RuleMetadataAsync(release, own.Select(o => o.Finding).ToArray(), options, token);
-
         var findings = own.Select(o => RuleEngineMapper.ToFinding(
                 o.Finding,
                 (o.Response.Evidence ?? []).GroupBy(e => e.EvidenceId).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal),
-                (o.Response.Rendered ?? []).GroupBy(r => r.SectionKey).ToDictionary(g => g.Key, g => g.First().Text, StringComparer.Ordinal),
-                metadata.GetValueOrDefault(RuleKey(o.Finding.RuleId, o.Finding.VariantId))))
+                (o.Response.Rendered ?? []).GroupBy(r => r.SectionKey).ToDictionary(g => g.Key, g => g.First().Text, StringComparer.Ordinal)))
             .ToArray();
 
         foreach (var unmapped in findings.Where(f => !KundaliYogaCatalogue.RuleEngineRules.ContainsKey(f.RuleId))
@@ -137,64 +135,6 @@ internal sealed partial class RuleEngineClient(
         }
     }
 
-    /// <summary>Citations and the modern flag for each rule, read once per release and then reused.</summary>
-    private async Task<IReadOnlyDictionary<string, RuleEngineRuleMetadata>> RuleMetadataAsync(string release,
-        IReadOnlyList<WireFinding> findings, RuleEngineOptions options, CancellationToken token)
-    {
-        var key = CitationsKeyPrefix + release;
-        var known = (await TryCacheGetAsync<CachedRuleMetadata>(key, token))?.Rules
-                    ?? new Dictionary<string, RuleEngineRuleMetadata>(StringComparer.Ordinal);
-        var missing = findings.Select(f => (f.RuleId, f.VariantId)).Distinct()
-            .Where(r => !known.ContainsKey(RuleKey(r.RuleId, r.VariantId))).ToArray();
-        if (missing.Length == 0)
-            return known;
-
-        var read = await Task.WhenAll(missing.Select(async rule => (rule, item: await TryReadRuleAsync(rule.RuleId, rule.VariantId, token))));
-        var merged = new Dictionary<string, RuleEngineRuleMetadata>(known, StringComparer.Ordinal);
-        foreach (var (rule, item) in read.Where(r => r.item is not null && r.item.ReleaseId == release))
-            merged[RuleKey(rule.RuleId, rule.VariantId)] = Metadata(item!);
-
-        if (merged.Count > known.Count)
-            await TryCacheSetAsync(key, new CachedRuleMetadata(merged), clock.GetUtcNow() + options.CitationCacheDuration, token);
-        return merged;
-    }
-
-    /// <summary>One rule's catalog entry. A failure here costs only that rule's citation line, never the verdicts.</summary>
-    private async Task<WirePublishedItem?> TryReadRuleAsync(string ruleId, string variantId, CancellationToken token)
-    {
-        try
-        {
-            return await SendAsync<WirePublishedItem>(new HttpRequestMessage(HttpMethod.Get,
-                $"api/v1/knowledge/catalog/Rule/{Uri.EscapeDataString(ruleId)}?variant={Uri.EscapeDataString(variantId)}"), token);
-        }
-        catch (RuleEngineUnavailableException exception)
-        {
-            LogCitationUnavailable(logger, ruleId, exception.Status);
-            return null;
-        }
-    }
-
-    private static RuleEngineRuleMetadata Metadata(WirePublishedItem item)
-    {
-        var category = Category(item.Content);
-        var modern = category?.StartsWith("Modern", StringComparison.Ordinal) == true;
-        var citations = (item.Sources ?? [])
-            .Select(source => new KundaliYogaCitation(source.Title.Trim(), source.Locator))
-            .Distinct()
-            .ToArray();
-        return new RuleEngineRuleMetadata(modern, citations);
-    }
-
-    /// <summary>The rule's category, whether the stored content is the definition itself or its artifact envelope.</summary>
-    private static string? Category(JsonElement content)
-    {
-        if (content.ValueKind != JsonValueKind.Object)
-            return null;
-        if (content.TryGetProperty("category", out var category) && category.ValueKind == JsonValueKind.String)
-            return category.GetString();
-        return content.TryGetProperty("payload", out var payload) ? Category(payload) : null;
-    }
-
     private async Task<T> SendAsync<T>(HttpRequestMessage request, CancellationToken token)
     {
         using (request)
@@ -211,8 +151,6 @@ internal sealed partial class RuleEngineClient(
                    ?? throw new RuleEngineUnavailableException(KundaliRuleEngineUnavailableReasons.Unreachable, (int)response.StatusCode);
         }
     }
-
-    private static string RuleKey(string ruleId, string variantId) => ruleId + "/" + variantId;
 
     private async Task<T?> TryCacheGetAsync<T>(string key, CancellationToken token) where T : class
     {
@@ -269,10 +207,6 @@ internal sealed partial class RuleEngineClient(
     [LoggerMessage(EventId = 7304, Level = LogLevel.Warning,
         Message = "Rule engine rule {RuleId} has no Star mapping and is not shown; add it to KundaliYogaCatalogue.RuleEngineRules")]
     private static partial void LogUnmapped(ILogger logger, string ruleId);
-
-    [LoggerMessage(EventId = 7305, Level = LogLevel.Warning,
-        Message = "Rule engine citation read for {RuleId} failed (status {Status}); the verdict is shown without it")]
-    private static partial void LogCitationUnavailable(ILogger logger, string ruleId, int? status);
 }
 
 /// <summary>A failed engine call, carrying the Star reason and the HTTP status when there was one.</summary>
@@ -300,6 +234,3 @@ internal sealed class RuleEngineCircuit(IOptions<RuleEngineOptions> settings, Ti
 
 /// <summary>Cached policy ids of the active release.</summary>
 internal sealed record CachedPolicies(IReadOnlyList<string> Ids);
-
-/// <summary>Cached rule metadata of one release, by <c>ruleId/variantId</c>.</summary>
-internal sealed record CachedRuleMetadata(Dictionary<string, RuleEngineRuleMetadata> Rules);

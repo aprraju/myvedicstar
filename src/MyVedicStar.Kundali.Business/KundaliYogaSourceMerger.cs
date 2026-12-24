@@ -5,8 +5,9 @@ namespace MyVedicStar.Kundali.Business;
 
 /// <summary>
 /// Combines Star's own yoga verdicts with the Rule Engine's. Where both decide the same yoga, the engine's verdict
-/// replaces Star's (it carries a cited, reviewed rule); a yoga only Star decides is kept, so nothing disappears from the
-/// page; a yoga only the engine decides is added.
+/// replaces Star's (it comes from a reviewed rule); a yoga only Star decides is kept, so nothing disappears from the
+/// page; a yoga only the engine decides is added. Only content is carried: name, verdict, conditions, the
+/// interpretation and the plain-language reason; never where the rule came from.
 /// </summary>
 internal static class KundaliYogaSourceMerger
 {
@@ -18,11 +19,7 @@ internal static class KundaliYogaSourceMerger
     private static readonly System.Text.CompositeFormat MissingFact =
         System.Text.CompositeFormat.Parse(KundaliYogaSourceMessages.MissingFactFormat);
 
-    /// <summary>The source attached to every assessment Star decided itself.</summary>
-    internal static readonly KundaliYogaSource StarSource =
-        new(KundaliYogaSourceKinds.Star, KundaliYogaSourceBases.Calculation, null, null, null, null, []);
-
-    /// <summary>Merges. With no engine answer the result is Star's own assessments, each labelled as Star's.</summary>
+    /// <summary>Merges. With no engine answer the result is Star's own assessments, unchanged.</summary>
     public static (IReadOnlyList<KundaliYogaAssessment> Evaluated, IReadOnlyList<KundaliYogaAssessment> NotEvaluated)
         Merge(IReadOnlyList<KundaliYogaAssessment> starEvaluated, IReadOnlyList<KundaliYogaAssessment> starNotEvaluated,
             KundaliRuleEngineOutcome engine)
@@ -30,13 +27,13 @@ internal static class KundaliYogaSourceMerger
         var byCode = new Dictionary<string, KundaliYogaAssessment>(StringComparer.Ordinal);
         var order = new List<string>();
         foreach (var assessment in starEvaluated.Concat(starNotEvaluated))
-            Put(byCode, order, assessment with { Source = StarSource });
+            Put(byCode, order, assessment);
 
         if (engine.IsAvailable)
         {
             foreach (var finding in engine.Findings)
             {
-                if (FromEngine(finding, engine.Release!) is { } assessment)
+                if (FromEngine(finding) is { } assessment)
                     Put(byCode, order, assessment);
             }
         }
@@ -55,7 +52,7 @@ internal static class KundaliYogaSourceMerger
     }
 
     /// <summary>One engine finding as an assessment; null for a rule Star has no mapping for, or one outside scope.</summary>
-    internal static KundaliYogaAssessment? FromEngine(KundaliRuleEngineFinding finding, string release)
+    internal static KundaliYogaAssessment? FromEngine(KundaliRuleEngineFinding finding)
     {
         if (!KundaliYogaCatalogue.RuleEngineRules.TryGetValue(finding.RuleId, out var rule))
             return null;
@@ -72,15 +69,6 @@ internal static class KundaliYogaSourceMerger
 
         var reasonCode = finding.ReasonCodes.Count > 0 ? finding.ReasonCodes[0] : null;
         var reason = status == Indeterminate ? KundaliYogaSourceMessages.ReasonFor(reasonCode) : null;
-        var source = new KundaliYogaSource(
-            KundaliYogaSourceKinds.RuleEngine,
-            finding.Modern ? KundaliYogaSourceBases.Modern : KundaliYogaSourceBases.Classical,
-            release,
-            $"{finding.RuleId}/{finding.VariantId}",
-            finding.Interpretation,
-            reason,
-            finding.Citations);
-
         return new KundaliYogaAssessment(
             rule.Code,
             rule.Name,
@@ -94,7 +82,8 @@ internal static class KundaliYogaSourceMerger
             status != Indeterminate,
             reasonCode,
             status == Indeterminate ? Untested(finding, reason!) : [],
-            source);
+            finding.Interpretation,
+            reason);
     }
 
     /// <summary>The decided clauses in the rule's own words. A rule with no named clause shows one line for its
@@ -105,8 +94,8 @@ internal static class KundaliYogaSourceMerger
             return finding.Clauses.Select(clause => new KundaliYogaCondition(Humanize(clause.ClauseId), clause.Truth)).ToArray();
         return finding.State switch
         {
-            "Present" or "Cancelled" => [new KundaliYogaCondition(KundaliYogaSourceMessages.FormationAsCited, true)],
-            "Absent" => [new KundaliYogaCondition(KundaliYogaSourceMessages.FormationAsCited, false)],
+            "Present" or "Cancelled" => [new KundaliYogaCondition(KundaliYogaSourceMessages.Formation, true)],
+            "Absent" => [new KundaliYogaCondition(KundaliYogaSourceMessages.Formation, false)],
             _ => [],
         };
     }

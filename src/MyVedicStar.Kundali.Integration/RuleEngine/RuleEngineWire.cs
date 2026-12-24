@@ -81,7 +81,3 @@ internal sealed record WireRendered(string SectionKey, string Text);
 internal sealed record WireCatalogPage(IReadOnlyList<WireCatalogItem>? Items, string? ReleaseId);
 
 internal sealed record WireCatalogItem(string Type, string ItemId);
-
-internal sealed record WirePublishedItem(string ReleaseId, JsonElement Content, IReadOnlyList<WireSource>? Sources);
-
-internal sealed record WireSource(string SourceId, string Title, string? Locator);

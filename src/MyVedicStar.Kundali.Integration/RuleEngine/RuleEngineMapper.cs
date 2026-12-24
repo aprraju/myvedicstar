@@ -76,11 +76,12 @@ internal static class RuleEngineMapper
         engineReason.Replace('_', '-').ToLowerInvariant();
 
     /// <summary>
-    /// One engine finding joined with its rendered interpretation, its decided formation clauses and the release's
-    /// citations. Only clauses the rule author named are shown; the engine's derived sub-clause ids contain a dot.
+    /// One engine finding joined with its rendered interpretation and its decided formation clauses. Only clauses the
+    /// rule author named are shown; the engine's derived sub-clause ids contain a dot. The finding's source ids are not
+    /// read: Star forwards content only.
     /// </summary>
     public static KundaliRuleEngineFinding ToFinding(WireFinding finding, IReadOnlyDictionary<string, WireEvidence> evidence,
-        IReadOnlyDictionary<string, string> renderedBySection, RuleEngineRuleMetadata? metadata)
+        IReadOnlyDictionary<string, string> renderedBySection)
     {
         var clauses = (finding.EvidenceIds ?? [])
             .Select(id => evidence.GetValueOrDefault(id))
@@ -94,12 +95,10 @@ internal static class RuleEngineMapper
             finding.RuleId,
             finding.VariantId,
             finding.State,
-            metadata?.Modern ?? string.Equals(finding.VariantId, "MODERN", StringComparison.OrdinalIgnoreCase),
             renderedBySection.GetValueOrDefault($"finding:{finding.RuleId}/{finding.VariantId}"),
             (finding.ReasonCodes ?? []).Select(StarReason).ToArray(),
             (finding.UnavailableCapabilities ?? []).Select(FactLabel).Distinct(StringComparer.Ordinal).ToArray(),
-            clauses,
-            metadata?.Citations ?? []);
+            clauses);
     }
 
     /// <summary><c>D1.PlanetHouse.Mars</c> to "Mars's house".</summary>
@@ -123,7 +122,3 @@ internal static class RuleEngineMapper
 
     private static int SignOf(double longitude) => (int)Math.Floor(Normalize(longitude) / 30.0) % 12;
 }
-
-/// <summary>What a release says about one rule that the evaluation response does not: its citations, and whether it
-/// is a modern definition.</summary>
-internal sealed record RuleEngineRuleMetadata(bool Modern, IReadOnlyList<KundaliYogaCitation> Citations);
