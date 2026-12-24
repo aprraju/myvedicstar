@@ -1605,15 +1605,15 @@ public sealed record KundaliRemediesResponse(
         value.Unsupported.Select(KundaliUnsupportedResponse.From).ToArray());
 }
 
-/// <summary>One remedy. <paramref name="FindingStatus"/> is the status the remedy was emitted under.</summary>
+/// <summary>One remedy. <paramref name="FindingStatus"/> is the status the remedy was emitted under. Content only:
+/// the catalogue's own attribution stays inside Star and is never published.</summary>
 public sealed record KundaliRemedyResponse(
     string FindingCode,
     string FindingStatus,
     string Category,
     string Suggestion,
-    string Tradition,
-    string Reference)
+    string Tradition)
 {
     public static KundaliRemedyResponse From(MyVedicStar.Kundali.Shared.KundaliRemedy value) => new(
-        value.FindingCode, value.FindingStatus, value.Category, value.Suggestion, value.Tradition, value.Reference);
+        value.FindingCode, value.FindingStatus, value.Category, value.Suggestion, value.Tradition);
 }
