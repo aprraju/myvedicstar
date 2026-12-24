@@ -4,7 +4,6 @@ import { test } from '@playwright/test';
 /** Faults in the product that were found by these tests and are not fixed yet. */
 export const knownBugs = {
   S1: 'Retrying a Kundali while one is waiting answers 500 instead of 409.',
-  S2: 'Deleting a Vedic profile answers 500 and the profile stays.',
   S3: 'Answers leave out empty values that the OpenAPI document calls required.',
   S4: 'Two birth times in basic-details do not have the format that the OpenAPI document gives.',
 } as const;

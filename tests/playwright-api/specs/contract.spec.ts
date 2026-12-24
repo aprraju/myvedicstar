@@ -8,7 +8,6 @@ import { samples } from '../support/samples.ts';
 
 const bugs: Readonly<Record<string, Bug>> = {
   'POST /api/v1/kundali/{profileId}/retry': 'S1',
-  'DELETE /api/v1/vedic-profiles/{id}': 'S2',
 };
 
 test('the manifest lists every route of the API, and each has a sample', async ({ anonymous }) => {

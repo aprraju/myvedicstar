@@ -67,6 +67,7 @@ public static class KundaliBusinessRegistration
         // CanProduceBytes false, so the honest renderer-unavailable answer is unchanged on such a host. NoByteProducer
         // stays available for a host that wants the refusal explicitly.
         services.TryAddScoped<IKundaliReportDocumentStore, UnconfiguredReportDocumentStore>();
+        services.TryAddScoped<IKundaliProfileDeletion, KundaliProfileDeletion>();
         services.TryAddScoped<KundaliReportPdfBytes, KundaliStoredPdfReportBytes>();
         services.TryAddScoped<KundaliShortReportRenderer>();
         services.TryAddScoped<KundaliDetailedReportRenderer>();

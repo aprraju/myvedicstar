@@ -102,16 +102,6 @@ internal sealed partial class KundaliFacade
         return KundaliReportDownload.Ready(document, DownloadFileName(stored));
     }
 
-    /// <summary>Removes every report of this profile, documents first, so a deleted profile leaves no rendered birth
-    /// details behind. A document that cannot be removed fails the deletion rather than orphaning it.</summary>
-    private async Task DeleteReportsAsync(Guid accountId, Guid profileId, CancellationToken token)
-    {
-        var reports = await reportStore.ListAsync(accountId, profileId, token) ?? [];
-        foreach (var reference in reports.Select(report => report.DownloadUrl).OfType<string>())
-            await reportDocuments.DeleteAsync(reference, token);
-        await reportStore.DeleteForProfileAsync(accountId, profileId, token);
-    }
-
     /// <summary>
     /// Runs the renderer and settles the record. Every failure is a value from the closed
     /// <see cref="KundaliReportFailureCodes"/> set - never an exception message - so nothing a renderer says can reach

@@ -1,6 +1,5 @@
 import type { Problem, Profile, View } from '../support/answers.ts';
 import { answer, birth, expect, helper, ok, test } from '../support/fixtures.ts';
-import { expectBug } from '../support/known-bugs.ts';
 import { report } from '../support/samples.ts';
 
 const PROFILES = '/api/v1/vedic-profiles';
@@ -70,7 +69,6 @@ test('a deleted profile is gone, with everything calculated from it', async ({ u
   ]);
 
   const response = await user.api.request('DELETE', `${PROFILES}/${id}`);
-  expectBug('S2', response);
   expect(response.status).toBe(204);
   await answer(404, user.api.get(`${PROFILES}/${id}`));
   await answer(404, user.api.get(kundali));

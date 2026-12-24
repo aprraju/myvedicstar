@@ -51,15 +51,13 @@ In the reference cases, a difference listed in `known-differences.json` is repor
 
 ## Known bugs
 
-Found by these tests, in `support/known-bugs.ts`. A test for S1 or S2 states the right behaviour and is expected to fail with a 500. After any other answer it fails and asks to remove its `expectBug` line. S5 was found with S2 fixed in a private copy; the test for S2 fails on it as soon as S2 is fixed. For S3 and S4 only the listed fields and formats are excused.
+Found by these tests, in `support/known-bugs.ts`. A test for S1 states the right behaviour and is expected to fail with a 500. After any other answer it fails and asks to remove its `expectBug` line. For S3 and S4 only the listed fields and formats are excused.
 
-|     | Bug                                                                                                                 | Where                                                                                     |
-| --- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| S1  | Retrying a Kundali answers 500 instead of 409 while a generation is waiting, which it always is                     | `KundaliConflictException` has no status                                                  |
-| S2  | Deleting a Vedic profile always answers 500, and the profile stays                                                  | `KundaliRepository.DeleteForProfileAsync` starts a transaction outside the retry strategy |
-| S3  | Answers leave out empty values that the OpenAPI document calls required                                             | `JsonIgnore` on required properties                                                       |
-| S4  | `birth.time` and `birth.localMeanTime` in `basic-details` do not have the documented format                         |                                                                                           |
-| S5  | Once S2 is fixed, a deleted profile still leaves its reports, comparisons, alerts and yearly charts in the database | `KundaliRepository.DeleteForProfileAsync` does not remove them                            |
+|     | Bug                                                                                             | Where                                    |
+| --- | ----------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| S1  | Retrying a Kundali answers 500 instead of 409 while a generation is waiting, which it always is | `KundaliConflictException` has no status |
+| S3  | Answers leave out empty values that the OpenAPI document calls required                         | `JsonIgnore` on required properties      |
+| S4  | `birth.time` and `birth.localMeanTime` in `basic-details` do not have the documented format     |                                          |
 
 ## Not covered
 
