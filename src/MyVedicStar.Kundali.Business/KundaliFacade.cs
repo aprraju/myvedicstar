@@ -78,7 +78,7 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
 
         // Retry re-uses the snapshot; only a failure is retryable. Success or in-flight work is not silently redone.
         if (current.CurrentRevision is not { Status: KundaliGenerationStatus.Failed })
-            throw new KundaliConflictException(KundaliErrors.AlreadyRunning);
+            throw new KundaliConflictException(KundaliErrors.NotRetryable);
 
         return Stamped(await repository.AddRevisionAsync(accountId, profileId, current.Aggregate.Revision, snapshot,
             provenance, token), accountId, snapshot.ProfileRevision, ashtakavargaRules.RulesVersion, shadbalaRules.RulesVersion, yogaRules.RulesVersion);

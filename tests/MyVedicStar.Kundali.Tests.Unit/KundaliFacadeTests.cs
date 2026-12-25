@@ -203,7 +203,9 @@ public sealed class KundaliFacadeTests : IDisposable
             .Returns(new KundaliView(new KundaliAggregate(aggregateId, profileId, revisionId, 1,
                 DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch), succeeded));
 
-        await Assert.ThrowsAsync<KundaliConflictException>(() => facade.RetryAsync(user, profileId, Token));
+        var conflict = await Assert.ThrowsAsync<KundaliConflictException>(
+            () => facade.RetryAsync(user, profileId, Token));
+        Assert.Equal(KundaliErrors.NotRetryable, conflict.PublicMessage);
     }
 
     [Fact]

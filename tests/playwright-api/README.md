@@ -51,13 +51,12 @@ In the reference cases, a difference listed in `known-differences.json` is repor
 
 ## Known bugs
 
-Found by these tests, in `support/known-bugs.ts`. A test for S1 states the right behaviour and is expected to fail with a 500. After any other answer it fails and asks to remove its `expectBug` line. For S3 and S4 only the listed fields and formats are excused.
+Found by these tests, in `support/known-bugs.ts`. Only the listed fields and formats are excused.
 
-|     | Bug                                                                                             | Where                                    |
-| --- | ----------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| S1  | Retrying a Kundali answers 500 instead of 409 while a generation is waiting, which it always is | `KundaliConflictException` has no status |
-| S3  | Answers leave out empty values that the OpenAPI document calls required                         | `JsonIgnore` on required properties      |
-| S4  | `birth.time` and `birth.localMeanTime` in `basic-details` do not have the documented format     |                                          |
+|     | Bug                                                                                         | Where                               |
+| --- | ------------------------------------------------------------------------------------------- | ----------------------------------- |
+| S3  | Answers leave out empty values that the OpenAPI document calls required                     | `JsonIgnore` on required properties |
+| S4  | `birth.time` and `birth.localMeanTime` in `basic-details` do not have the documented format |                                     |
 
 ## Not covered
 

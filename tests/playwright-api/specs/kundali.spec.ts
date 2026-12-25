@@ -1,6 +1,5 @@
 import type { Comparison, Problem, View } from '../support/answers.ts';
 import { answer, expect, ok, test, User } from '../support/fixtures.ts';
-import { expectBug } from '../support/known-bugs.ts';
 import { report } from '../support/samples.ts';
 
 const KUNDALI = '/api/v1/kundali';
@@ -21,9 +20,9 @@ test('generating twice starts one calculation', async ({ user }) => {
 
 test('retrying while a generation is waiting is a conflict', async ({ user }) => {
   const { id } = await user.kundali();
-  const response = await user.api.request('POST', `${KUNDALI}/${id}/retry`);
-  expectBug('S1', response);
-  expect(response.status).toBe(409);
+  expect(await answer(409, user.api.request('POST', `${KUNDALI}/${id}/retry`))).toMatchObject({
+    detail: 'Only a failed Kundali generation can be retried.',
+  });
 });
 
 test.describe('periods', () => {
@@ -116,6 +115,7 @@ test.describe('alerts and chart style', () => {
     await answer(400, put('West', 0));
     await answer(400, put('East', 7));
     await ok(put('East', 0));
+    await answer(409, put('South', 0));
     expect(await ok(user.api.get(path))).toMatchObject({ chartStyle: 'East', revision: 1 });
   });
 });

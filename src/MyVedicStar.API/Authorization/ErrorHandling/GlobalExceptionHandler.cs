@@ -55,6 +55,7 @@ internal sealed partial class GlobalExceptionHandler : IExceptionHandler
         AccountInactiveException e => (StatusCodes.Status403Forbidden, "Account inactive", e.PublicMessage),
         ResourceNotFoundException e => (StatusCodes.Status404NotFound, "Not found", e.PublicMessage),
         MyVedicStar.VedicProfiles.Shared.VedicProfileConflictException e => (StatusCodes.Status409Conflict, "Conflict", e.PublicMessage),
+        MyVedicStar.Kundali.Shared.KundaliConflictException e => (StatusCodes.Status409Conflict, "Conflict", e.PublicMessage),
         IntegrationException or DataAccessException => (StatusCodes.Status503ServiceUnavailable, ProblemDetailsPolicy.DependencyTitle, null),
         _ => (StatusCodes.Status500InternalServerError, ProblemDetailsPolicy.UnexpectedTitle, null),
     };
