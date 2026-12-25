@@ -102,22 +102,35 @@ internal sealed partial class KundaliFacade
         return KundaliReportDownload.Ready(document, DownloadFileName(stored));
     }
 
-    /// <summary>Removes every report of this profile, documents first, so a deleted profile leaves no rendered birth
-    /// details behind. A document that cannot be removed fails the deletion rather than orphaning it.</summary>
-    private async Task DeleteReportsAsync(Guid accountId, Guid profileId, CancellationToken token)
-    {
-        var reports = await reportStore.ListAsync(accountId, profileId, token) ?? [];
-        foreach (var reference in reports.Select(report => report.DownloadUrl).OfType<string>())
-            await reportDocuments.DeleteAsync(reference, token);
-        await reportStore.DeleteForProfileAsync(accountId, profileId, token);
-    }
-
     /// <summary>
     /// Runs the renderer and settles the record. Every failure is a value from the closed
     /// <see cref="KundaliReportFailureCodes"/> set - never an exception message - so nothing a renderer says can reach
     /// a user as server prose.
     /// </summary>
     private async Task<KundaliReport> ProduceAsync(ClaimsPrincipal user, Guid accountId, KundaliReport queued,
+        CancellationToken token)
+    {
+        try
+        {
+            return await RenderAndSettleAsync(user, accountId, queued, token);
+        }
+        catch (Exception)
+        {
+            // Only deleting the profile removes a record. If that happened meanwhile, the document that was just written
+            // would outlive the profile (KUN-17). The request's token may be the reason for being here, so it cannot
+            // stop the clean-up. Only this report's document goes: if the deletion failed half-way, the profile is still
+            // there and may already have a newer report.
+            if (await reportStore.FindAsync(accountId, queued.ProfileId, queued.ReportId, CancellationToken.None)
+                is not null)
+                throw;
+            await reportDocuments.DeleteAsync(KundaliStoredPdfReportBytes.ReferenceFor(accountId, queued.ProfileId,
+                queued.ReportId), CancellationToken.None);
+            token.ThrowIfCancellationRequested();
+            throw new ResourceNotFoundException(KundaliErrors.ReportNotFound);
+        }
+    }
+
+    private async Task<KundaliReport> RenderAndSettleAsync(ClaimsPrincipal user, Guid accountId, KundaliReport queued,
         CancellationToken token)
     {
         if (!reportRenderer.IsAvailable)

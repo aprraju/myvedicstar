@@ -1,7 +1,6 @@
 import { routes } from '../endpoints.manifest.ts';
 import type { Location, Profile } from '../support/answers.ts';
 import { badToken, birth, expect, ok, target, test, User, type BadToken } from '../support/fixtures.ts';
-import { expectBug } from '../support/known-bugs.ts';
 import { addLocation, place, report } from '../support/samples.ts';
 
 const NOBODY = '00000000-0000-4000-8000-000000000000';
@@ -91,7 +90,6 @@ test.describe("another user's data", () => {
       });
       expect(await ok(user.api.get('/api/v1/settings/locations'))).toHaveLength(1);
 
-      if (method === 'DELETE' && path === '/api/v1/vedic-profiles/{id}') expectBug('S2', response);
       expect(response.status, response.text.slice(0, 300)).toBe(silent[`${method} ${path}`] ?? 404);
     });
 

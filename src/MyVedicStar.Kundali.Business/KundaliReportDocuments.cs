@@ -33,6 +33,10 @@ public interface IKundaliReportDocumentStore
 
     /// <summary>Removes the document if it exists. Deleting a missing document is not an error.</summary>
     Task DeleteAsync(string reference, CancellationToken token);
+
+    /// <summary>Removes every document in <paramref name="folder"/>, which ends with a slash. An empty folder is not an
+    /// error.</summary>
+    Task DeleteFolderAsync(string folder, CancellationToken token);
 }
 
 /// <summary>The fallback when composition supplies no document storage: stores nothing, and says so.</summary>
@@ -49,6 +53,8 @@ internal sealed class UnconfiguredReportDocumentStore : IKundaliReportDocumentSt
 
     // Nothing was ever stored here, so there is nothing to remove.
     public Task DeleteAsync(string reference, CancellationToken token) => Task.CompletedTask;
+
+    public Task DeleteFolderAsync(string folder, CancellationToken token) => Task.CompletedTask;
 }
 
 /// <summary>
@@ -102,12 +108,17 @@ public sealed class KundaliStoredPdfReportBytes : KundaliReportPdfBytes
     /// </summary>
     internal static string DocumentReferenceFor(KundaliShortReportPlan plan)
     {
-        var name = plan.Context?.ReportId is { } reportId && reportId != Guid.Empty
-            ? reportId.ToString("N", CultureInfo.InvariantCulture)
-            : Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
-        return string.Create(CultureInfo.InvariantCulture,
-            $"kundali-reports/{plan.AccountId:N}/{plan.ProfileId:N}/{name}.{LayoutVersion}.pdf");
+        var name = plan.Context?.ReportId is { } reportId && reportId != Guid.Empty ? reportId : Guid.NewGuid();
+        return ReferenceFor(plan.AccountId, plan.ProfileId, name);
     }
+
+    /// <summary>The document that is written for this report.</summary>
+    internal static string ReferenceFor(Guid accountId, Guid profileId, Guid reportId) =>
+        string.Create(CultureInfo.InvariantCulture, $"{FolderFor(accountId, profileId)}{reportId:N}.{LayoutVersion}.pdf");
+
+    /// <summary>The folder with every document of one profile, whatever its layout version.</summary>
+    internal static string FolderFor(Guid accountId, Guid profileId) =>
+        string.Create(CultureInfo.InvariantCulture, $"kundali-reports/{accountId:N}/{profileId:N}/");
 }
 
 /// <summary>One printable line of a report section. <paramref name="Depth"/> is the indentation level.</summary>

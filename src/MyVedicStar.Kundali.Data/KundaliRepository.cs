@@ -217,25 +217,39 @@ internal sealed class KundaliRepository(KundaliDbContext context, TimeProvider c
 
     public async Task<int> DeleteForProfileAsync(Guid accountId, Guid profileId, CancellationToken token)
     {
-        // Ordered children-first. The aggregate row is removed last so that a partially-applied delete can never leave
-        // a profile looking alive while its revisions are gone - the reverse order would.
-        await using var transaction = await context.Database.BeginTransactionAsync(token);
+        // The context retries transient failures, and such a context refuses a transaction that the caller opens on its
+        // own: the strategy has to own the whole unit so that it can run it again. Running it twice is safe, because
+        // every statement deletes whatever is there.
+        var strategy = context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async cancellation =>
+        {
+            await using var transaction = await context.Database.BeginTransactionAsync(cancellation);
 
-        var revisions = await context.Revisions
-            .Where(x => x.UserId == accountId && x.ProfileId == profileId).ExecuteDeleteAsync(token);
-        await context.InputSnapshots
-            .Where(x => x.UserId == accountId && x.ProfileId == profileId).ExecuteDeleteAsync(token);
-        await context.Preferences
-            .Where(x => x.UserId == accountId && x.ProfileId == profileId).ExecuteDeleteAsync(token);
-        var aggregates = await context.Aggregates
-            .Where(x => x.UserId == accountId && x.ProfileId == profileId).ExecuteDeleteAsync(token);
+            await context.Interpretations
+                .Where(x => x.UserId == accountId && x.ProfileId == profileId).ExecuteDeleteAsync(cancellation);
+            await context.Varshaphal
+                .Where(x => x.UserId == accountId && x.ProfileId == profileId).ExecuteDeleteAsync(cancellation);
+            // The pair is stored in sorted order, so the profile can be on either side.
+            await context.Comparisons
+                .Where(x => x.UserId == accountId && (x.ProfileAId == profileId || x.ProfileBId == profileId))
+                .ExecuteDeleteAsync(cancellation);
+            await context.AlertPreferences
+                .Where(x => x.UserId == accountId && x.ProfileId == profileId).ExecuteDeleteAsync(cancellation);
+            await context.Revisions
+                .Where(x => x.UserId == accountId && x.ProfileId == profileId).ExecuteDeleteAsync(cancellation);
+            await context.InputSnapshots
+                .Where(x => x.UserId == accountId && x.ProfileId == profileId).ExecuteDeleteAsync(cancellation);
+            await context.Preferences
+                .Where(x => x.UserId == accountId && x.ProfileId == profileId).ExecuteDeleteAsync(cancellation);
 
-        await transaction.CommitAsync(token);
+            // Last, so that a partially applied delete can never leave a profile looking alive while its revisions are
+            // gone. Only this count is reported: it alone tells a caller whether the profile had Kundali data at all.
+            var aggregates = await context.Aggregates
+                .Where(x => x.UserId == accountId && x.ProfileId == profileId).ExecuteDeleteAsync(cancellation);
 
-        // Revision count is not reported: only aggregates tell a caller whether the profile had Kundali data at all,
-        // and mixing the two would make the number mean two different things depending on the profile's history.
-        _ = revisions;
-        return aggregates;
+            await transaction.CommitAsync(cancellation);
+            return aggregates;
+        }, token);
     }
     public async Task<KundaliStoredSections?> GetSectionsAsync(Guid accountId, Guid profileId, Guid revisionId,
         CancellationToken token)

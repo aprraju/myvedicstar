@@ -271,17 +271,95 @@ public sealed class KundaliReportDownloadTests
     [Fact]
     public async Task Deleting_a_profile_removes_its_report_documents_and_records()
     {
-        var first = Report(Guid.NewGuid(), reference: "kundali-reports/a.pdf");
-        var second = Report(Guid.NewGuid(), KundaliReportStatus.Failed, reference: null);
-        reportStore.ListAsync(accountId, profileId, Token).Returns([first, second]);
-        documents.Put("kundali-reports/a.pdf", "%PDF");
-        documents.Put("kundali-reports/other.pdf", "%PDF");
+        // No record points at the second one, as after a cancelled request or a failed second attempt.
+        var folder = $"kundali-reports/{accountId:N}/{profileId:N}/";
+        var other = $"kundali-reports/{accountId:N}/{Guid.NewGuid():N}/a.pdf";
+        documents.Put(folder + "a.v2.pdf", "%PDF");
+        documents.Put(folder + "forgotten.pdf", "%PDF");
+        documents.Put(other, "%PDF");
 
         await Facade().DeleteForProfileAsync(user, profileId, Token);
 
-        Assert.False(documents.Contains("kundali-reports/a.pdf"));
-        Assert.True(documents.Contains("kundali-reports/other.pdf"));
+        Assert.False(documents.Contains(folder + "a.v2.pdf"));
+        Assert.False(documents.Contains(folder + "forgotten.pdf"));
+        Assert.True(documents.Contains(other));
         await reportStore.Received(1).DeleteForProfileAsync(accountId, profileId, Token);
+    }
+
+    /// <summary>The profile is deleted while its report is being made: the document is saved after the deletion looked
+    /// for documents, so the request itself has to remove it.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task A_report_whose_profile_was_deleted_meanwhile_leaves_no_document(bool cancelled, bool renderFails)
+    {
+        var reportId = Guid.NewGuid();
+        var saved = $"kundali-reports/{accountId:N}/{profileId:N}/{reportId:N}.v2.pdf";
+        using var request = new CancellationTokenSource();
+        var newer = $"kundali-reports/{accountId:N}/{profileId:N}/{Guid.NewGuid():N}.v2.pdf";
+        documents.Put(newer, "%PDF");
+        var wasSaved = false;
+        ArrangeReport(reportId, () =>
+        {
+            documents.Put(saved, "%PDF");
+            wasSaved = true;
+            if (cancelled) request.Cancel();
+            if (renderFails) throw new InvalidOperationException("render failed");
+            return new KundaliReportRenderResult(true, saved, [], null);
+        });
+        reportStore.FindAsync(accountId, profileId, reportId, Arg.Any<CancellationToken>()).Returns((KundaliReport?)null);
+
+        var call = () => Facade().RequestReportAsync(user, profileId,
+            new KundaliReportRequest(KundaliReportVariants.Short, [KundaliSections.Overview]), request.Token);
+
+        if (cancelled) await Assert.ThrowsAnyAsync<OperationCanceledException>(call);
+        else await Assert.ThrowsAsync<ResourceNotFoundException>(call);
+        Assert.True(wasSaved);
+        Assert.False(documents.Contains(saved));
+        Assert.True(documents.Contains(newer));
+    }
+
+    [Fact]
+    public async Task A_failure_while_the_record_still_exists_keeps_the_document_and_the_error()
+    {
+        var reportId = Guid.NewGuid();
+        var saved = $"kundali-reports/{accountId:N}/{profileId:N}/{reportId:N}.v2.pdf";
+        ArrangeReport(reportId, () =>
+        {
+            documents.Put(saved, "%PDF");
+            return new KundaliReportRenderResult(true, saved, [], null);
+        });
+        reportStore.FindAsync(accountId, profileId, reportId, Arg.Any<CancellationToken>())
+            .Returns(Report(reportId, KundaliReportStatus.Queued, reference: null));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Facade().RequestReportAsync(user, profileId,
+            new KundaliReportRequest(KundaliReportVariants.Short, [KundaliSections.Overview]), Token));
+
+        Assert.True(documents.Contains(saved));
+    }
+
+    /// <summary>A queued report whose record cannot be settled any more.</summary>
+    private void ArrangeReport(Guid reportId, Func<KundaliReportRenderResult> render)
+    {
+        profiles.GetRegisteredAccountIdAsync(user, Arg.Any<CancellationToken>()).Returns(accountId);
+        profiles.GetSnapshotAsync(user, profileId, Arg.Any<CancellationToken>()).Returns(
+            new KundaliInputSnapshot(new DateOnly(1990, 4, 12), BirthTimeMode.Known, new TimeOnly(6, 15, 0),
+                new TimeOnly(6, 15, 0), new TimeOnly(6, 15, 0), 13.0827m, 80.2707m, "Asia/Kolkata", 3));
+        profiles.GetDisplayAsync(user, profileId, Arg.Any<CancellationToken>()).Returns(new KundaliProfileDisplay("Asha",
+            new DateOnly(1990, 4, 12), BirthTimeMode.Known, new TimeOnly(6, 15, 0), new TimeOnly(6, 15, 0),
+            new TimeOnly(6, 15, 0), "Chennai", 13.0827m, 80.2707m, "Asia/Kolkata"));
+        reportStore.EnqueueAsync(default, default, default!, default, default!, default)
+            .ReturnsForAnyArgs(Report(reportId, KundaliReportStatus.Queued, reference: null));
+        reportRenderer.IsAvailable.Returns(true);
+        reportRenderer.RenderAsync(default, default, default!, default, default, default)
+            .ReturnsForAnyArgs(_ => Task.FromResult(render()));
+        reportStore.SettleAsync(default, default, default, default!, default, default, default!, default!, default)
+            .ReturnsForAnyArgs(call =>
+            {
+                call.Arg<CancellationToken>().ThrowIfCancellationRequested();
+                return Task.FromException<KundaliReport>(new InvalidOperationException("Report disappeared"));
+            });
     }
 
     // ----------------------------------------------------------------------------------------- byte production
@@ -501,6 +579,13 @@ public sealed class KundaliReportDownloadTests
         public Task DeleteAsync(string reference, CancellationToken token)
         {
             _documents.Remove(reference);
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteFolderAsync(string folder, CancellationToken token)
+        {
+            foreach (var reference in _documents.Keys.Where(x => x.StartsWith(folder, StringComparison.Ordinal)).ToArray())
+                _documents.Remove(reference);
             return Task.CompletedTask;
         }
     }

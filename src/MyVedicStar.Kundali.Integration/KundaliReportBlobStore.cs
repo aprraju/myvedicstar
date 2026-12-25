@@ -129,6 +129,26 @@ internal sealed partial class KundaliReportBlobStore(BlobContainerClient contain
         }
     }
 
+    public async Task DeleteFolderAsync(string folder, CancellationToken token)
+    {
+        // An empty prefix would match every document of every account.
+        if (string.IsNullOrWhiteSpace(folder) || !folder.EndsWith('/'))
+            throw new ArgumentException("A folder ends with a slash.", nameof(folder));
+        var started = Stopwatch.GetTimestamp();
+        try
+        {
+            await foreach (var blob in container.GetBlobsAsync(BlobTraits.None, BlobStates.None, folder, token))
+                await container.GetBlobClient(blob.Name).DeleteIfExistsAsync(DeleteSnapshotsOption.IncludeSnapshots,
+                    cancellationToken: token);
+            LogOutcome(logger, "delete-folder", "succeeded", Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        }
+        catch (RequestFailedException exception)
+        {
+            LogOutcome(logger, "delete-folder", "failed " + exception.Status, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            throw new IntegrationException("Report document storage is unavailable.", "Blob storage request failed.", exception);
+        }
+    }
+
     [LoggerMessage(Level = LogLevel.Information,
         Message = "Kundali report document {Operation} via azure-blob {Outcome} in {DurationMs:0} ms")]
     private static partial void LogOutcome(ILogger logger, string operation, string outcome, double durationMs);

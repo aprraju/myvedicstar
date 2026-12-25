@@ -42,7 +42,7 @@ public sealed class ProfileDeletionParticipantTests
     }
 
     [Fact]
-    public async Task Every_participant_is_asked_to_remove_before_the_profile_row_is_deleted()
+    public async Task Every_participant_is_asked_to_remove_before_and_after_the_profile_row_is_deleted()
     {
         var first = Substitute.For<IVedicProfileDeletionParticipant>();
         var second = Substitute.For<IVedicProfileDeletionParticipant>();
@@ -50,16 +50,50 @@ public sealed class ProfileDeletionParticipantTests
 
         await Facade(first, second).DeleteAsync(user, profileId, Token);
 
-        await first.Received(1).RemoveAsync(accountId, profileId, Token);
-        await second.Received(1).RemoveAsync(accountId, profileId, Token);
-
-        // The ordering claim, asserted rather than assumed: participants first, profile row last.
+        // The ordering claim, asserted rather than assumed: participants, the profile row, and the participants again for
+        // what a request that was already running wrote in between.
         Received.InOrder(() =>
         {
             first.RemoveAsync(accountId, profileId, Token);
             second.RemoveAsync(accountId, profileId, Token);
             repository.DeleteAsync(accountId, profileId, Token);
+            first.RemoveAsync(accountId, profileId, Token);
+            second.RemoveAsync(accountId, profileId, Token);
         });
+        await first.Received(2).RemoveAsync(accountId, profileId, Token);
+    }
+
+    [Fact]
+    public async Task A_failure_after_the_profile_is_gone_is_reported_and_a_repeat_cleans_up()
+    {
+        var participant = Substitute.For<IVedicProfileDeletionParticipant>();
+        participant.RemoveAsync(accountId, profileId, Token).Returns(Task.CompletedTask,
+            Task.FromException(new InvalidOperationException("module cleanup failed")), Task.CompletedTask);
+        repository.DeleteAsync(accountId, profileId, Token).Returns(true, false);
+        var facade = Facade(participant);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => facade.DeleteAsync(user, profileId, Token));
+        await Assert.ThrowsAsync<ResourceNotFoundException>(() => facade.DeleteAsync(user, profileId, Token));
+
+        await participant.Received(3).RemoveAsync(accountId, profileId, Token);
+    }
+
+    [Fact]
+    public async Task A_caller_who_disconnects_after_the_profile_is_gone_does_not_stop_the_second_pass()
+    {
+        using var request = new CancellationTokenSource();
+        var participant = Substitute.For<IVedicProfileDeletionParticipant>();
+        var facade = Facade(participant);
+        accounts.GetRegisteredAccountIdAsync(user, request.Token).Returns(accountId);
+        repository.DeleteAsync(accountId, profileId, request.Token).Returns(_ =>
+        {
+            request.Cancel();
+            return true;
+        });
+
+        await facade.DeleteAsync(user, profileId, request.Token);
+
+        await participant.Received(1).RemoveAsync(accountId, profileId, CancellationToken.None);
     }
 
     [Fact]

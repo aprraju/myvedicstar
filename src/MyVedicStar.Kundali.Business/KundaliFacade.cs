@@ -22,6 +22,7 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
     IKundaliReportRenderer reportRenderer,
     IKundaliVarshaphalStore varshaphalStore,
     IKundaliReportDocumentStore reportDocuments,
+    IKundaliProfileDeletion deletion,
     IKundaliDetailsFacade details,
     IKundaliSystemsFacade systems) : IKundaliFacade
 {
@@ -1534,9 +1535,7 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
         // No ownership pre-read: the delete is account-scoped, so a foreign profile deletes nothing and reports zero -
         // which is the same answer as a profile that never existed. A pre-read would add a round trip and a timing
         // difference between "exists but not yours" and "does not exist".
-        // Reports first: their documents carry rendered birth details and must not outlive the profile (KUN-17).
-        await DeleteReportsAsync(accountId, profileId, token);
-        return await repository.DeleteForProfileAsync(accountId, profileId, token);
+        return await deletion.DeleteAsync(accountId, profileId, token);
     }
 
 
