@@ -54,8 +54,9 @@ internal sealed class VedicProfilesFacade(IVedicProfileAccountReader accounts, I
 
         // Again, now that no new request can find the profile: a request that had already read it may have written since
         // the first pass. If this fails, the caller gets the error and repeating the deletion runs the participants.
+        // A caller who disconnects now would never know, so their token no longer stops it.
         foreach (var participant in deletionParticipants)
-            await participant.RemoveAsync(accountId, id, token);
+            await participant.RemoveAsync(accountId, id, CancellationToken.None);
     }
 
     private async Task<VedicProfile> ReadOwnedAsync(Guid accountId, Guid id, CancellationToken token) =>

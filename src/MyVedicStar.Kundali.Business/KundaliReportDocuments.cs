@@ -108,12 +108,13 @@ public sealed class KundaliStoredPdfReportBytes : KundaliReportPdfBytes
     /// </summary>
     internal static string DocumentReferenceFor(KundaliShortReportPlan plan)
     {
-        var name = plan.Context?.ReportId is { } reportId && reportId != Guid.Empty
-            ? reportId.ToString("N", CultureInfo.InvariantCulture)
-            : Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
-        return string.Create(CultureInfo.InvariantCulture,
-            $"{FolderFor(plan.AccountId, plan.ProfileId)}{name}.{LayoutVersion}.pdf");
+        var name = plan.Context?.ReportId is { } reportId && reportId != Guid.Empty ? reportId : Guid.NewGuid();
+        return ReferenceFor(plan.AccountId, plan.ProfileId, name);
     }
+
+    /// <summary>The document that is written for this report.</summary>
+    internal static string ReferenceFor(Guid accountId, Guid profileId, Guid reportId) =>
+        string.Create(CultureInfo.InvariantCulture, $"{FolderFor(accountId, profileId)}{reportId:N}.{LayoutVersion}.pdf");
 
     /// <summary>The folder with every document of one profile, whatever its layout version.</summary>
     internal static string FolderFor(Guid accountId, Guid profileId) =>

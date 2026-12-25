@@ -297,6 +297,8 @@ public sealed class KundaliReportDownloadTests
         var reportId = Guid.NewGuid();
         var saved = $"kundali-reports/{accountId:N}/{profileId:N}/{reportId:N}.v2.pdf";
         using var request = new CancellationTokenSource();
+        var newer = $"kundali-reports/{accountId:N}/{profileId:N}/{Guid.NewGuid():N}.v2.pdf";
+        documents.Put(newer, "%PDF");
         var wasSaved = false;
         ArrangeReport(reportId, () =>
         {
@@ -315,6 +317,7 @@ public sealed class KundaliReportDownloadTests
         else await Assert.ThrowsAsync<ResourceNotFoundException>(call);
         Assert.True(wasSaved);
         Assert.False(documents.Contains(saved));
+        Assert.True(documents.Contains(newer));
     }
 
     [Fact]

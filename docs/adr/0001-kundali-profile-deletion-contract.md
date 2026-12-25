@@ -27,7 +27,7 @@ Business logic stays behind a public module contract, and no internal class beco
 ## Consequences
 
 - The storage identity needs permission to list and delete blobs. A storage failure fails the deletion, which can be repeated.
-- A request that writes after the second pass can still leave rows of a deleted profile. No endpoint shows them.
+- A request that writes after the second pass can still leave rows of a deleted profile. Only a leftover report record can still be read, and only by its owner.
 - Cached results are not removed. They expire.
 - Azure keeps a deleted PDF as an old version until the storage retention period ends.
 

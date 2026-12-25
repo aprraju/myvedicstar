@@ -118,12 +118,13 @@ internal sealed partial class KundaliFacade
         {
             // Only deleting the profile removes a record. If that happened meanwhile, the document that was just written
             // would outlive the profile (KUN-17). The request's token may be the reason for being here, so it cannot
-            // stop the clean-up.
+            // stop the clean-up. Only this report's document goes: if the deletion failed half-way, the profile is still
+            // there and may already have a newer report.
             if (await reportStore.FindAsync(accountId, queued.ProfileId, queued.ReportId, CancellationToken.None)
                 is not null)
                 throw;
-            await reportDocuments.DeleteFolderAsync(
-                KundaliStoredPdfReportBytes.FolderFor(accountId, queued.ProfileId), CancellationToken.None);
+            await reportDocuments.DeleteAsync(KundaliStoredPdfReportBytes.ReferenceFor(accountId, queued.ProfileId,
+                queued.ReportId), CancellationToken.None);
             token.ThrowIfCancellationRequested();
             throw new ResourceNotFoundException(KundaliErrors.ReportNotFound);
         }

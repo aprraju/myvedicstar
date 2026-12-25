@@ -79,6 +79,24 @@ public sealed class ProfileDeletionParticipantTests
     }
 
     [Fact]
+    public async Task A_caller_who_disconnects_after_the_profile_is_gone_does_not_stop_the_second_pass()
+    {
+        using var request = new CancellationTokenSource();
+        var participant = Substitute.For<IVedicProfileDeletionParticipant>();
+        var facade = Facade(participant);
+        accounts.GetRegisteredAccountIdAsync(user, request.Token).Returns(accountId);
+        repository.DeleteAsync(accountId, profileId, request.Token).Returns(_ =>
+        {
+            request.Cancel();
+            return true;
+        });
+
+        await facade.DeleteAsync(user, profileId, request.Token);
+
+        await participant.Received(1).RemoveAsync(accountId, profileId, CancellationToken.None);
+    }
+
+    [Fact]
     public async Task A_failing_participant_aborts_the_deletion_so_the_profile_is_not_orphaned()
     {
         var failing = Substitute.For<IVedicProfileDeletionParticipant>();
