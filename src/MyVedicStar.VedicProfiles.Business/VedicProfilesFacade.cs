@@ -51,6 +51,11 @@ internal sealed class VedicProfilesFacade(IVedicProfileAccountReader accounts, I
 
         if (!await repository.DeleteAsync(accountId, id, token))
             throw new ResourceNotFoundException(VedicProfileErrors.NotFound);
+
+        // Again, now that no new request can find the profile: a request that had already read it may have written since
+        // the first pass. If this fails, the caller gets the error and repeating the deletion runs the participants.
+        foreach (var participant in deletionParticipants)
+            await participant.RemoveAsync(accountId, id, token);
     }
 
     private async Task<VedicProfile> ReadOwnedAsync(Guid accountId, Guid id, CancellationToken token) =>

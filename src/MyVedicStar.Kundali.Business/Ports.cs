@@ -61,8 +61,8 @@ public interface IKundaliRepository
     /// <summary>
     /// KUN-23: deletes every Kundali row owned by this account for this profile - interpretations, annual charts,
     /// comparisons with it on either side, alert consents, preferences, revisions, snapshots and the aggregate - in one
-    /// transaction, and reports how many aggregates were removed. Reports are not included: their documents have to go
-    /// first, see <see cref="IKundaliProfileDeletion"/>. The invalidation log stays: it holds ids and revisions only.
+    /// transaction, and reports how many aggregates were removed. Reports are not included: they have
+    /// documents too, see <see cref="IKundaliProfileDeletion"/>. The invalidation log stays: it holds ids and revisions only.
     /// </summary>
     /// <remarks>
     /// <para>Deliberately a single ordered delete rather than a database cascade. A cascade fires the moment the

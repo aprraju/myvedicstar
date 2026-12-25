@@ -110,6 +110,28 @@ internal sealed partial class KundaliFacade
     private async Task<KundaliReport> ProduceAsync(ClaimsPrincipal user, Guid accountId, KundaliReport queued,
         CancellationToken token)
     {
+        try
+        {
+            return await RenderAndSettleAsync(user, accountId, queued, token);
+        }
+        catch (Exception)
+        {
+            // Only deleting the profile removes a record. If that happened meanwhile, the document that was just written
+            // would outlive the profile (KUN-17). The request's token may be the reason for being here, so it cannot
+            // stop the clean-up.
+            if (await reportStore.FindAsync(accountId, queued.ProfileId, queued.ReportId, CancellationToken.None)
+                is not null)
+                throw;
+            await reportDocuments.DeleteFolderAsync(
+                KundaliStoredPdfReportBytes.FolderFor(accountId, queued.ProfileId), CancellationToken.None);
+            token.ThrowIfCancellationRequested();
+            throw new ResourceNotFoundException(KundaliErrors.ReportNotFound);
+        }
+    }
+
+    private async Task<KundaliReport> RenderAndSettleAsync(ClaimsPrincipal user, Guid accountId, KundaliReport queued,
+        CancellationToken token)
+    {
         if (!reportRenderer.IsAvailable)
             return await SettleFailedAsync(accountId, queued, KundaliReportFailureCodes.RendererUnavailable, token);
 

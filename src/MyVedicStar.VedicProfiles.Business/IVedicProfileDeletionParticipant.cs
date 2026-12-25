@@ -12,8 +12,9 @@ namespace MyVedicStar.VedicProfiles.Business;
 /// </remarks>
 public interface IVedicProfileDeletionParticipant
 {
-    /// <summary>Removes this module's data for the profile. Called inside the deletion flow, before the profile row is
-    /// removed, so a failure aborts the deletion rather than orphaning data.</summary>
+    /// <summary>Removes this module's data for the profile. Called before the profile row is removed, so a failure
+    /// aborts the deletion rather than orphaning data, and again afterwards, for what a request that was already running
+    /// wrote in between.</summary>
     Task RemoveAsync(Guid accountId, Guid profileId, CancellationToken token);
 }
 

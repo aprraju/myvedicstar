@@ -1,9 +1,7 @@
 using MyVedicStar.Kundali.Business;
 using MyVedicStar.Kundali.Integration;
-using MyVedicStar.Kundali.Shared;
 using MyVedicStar.Shared.Exceptions;
 using NSubstitute;
-using NSubstitute.ExceptionExtensions;
 using Xunit;
 
 namespace MyVedicStar.Kundali.Tests.Unit;
@@ -21,38 +19,33 @@ public sealed class KundaliProfileDeletionTests
     private KundaliProfileDeletionParticipant Participant() =>
         new(new KundaliProfileDeletion(repository, reports, documents));
 
-    private KundaliReport Report(string? reference) =>
-        new(Guid.NewGuid(), profileId, KundaliReportVariants.Short, [KundaliSections.Overview],
-            reference is null ? KundaliReportStatus.Failed : KundaliReportStatus.Ready, 3, DateTimeOffset.UnixEpoch,
-            DateTimeOffset.UnixEpoch, reference, null, []);
+    private string Folder => $"kundali-reports/{accountId:N}/{profileId:N}/";
 
     [Fact]
-    public async Task Documents_go_first_then_their_records_then_the_rows()
+    public async Task Records_go_first_then_all_documents_then_the_rows()
     {
-        reports.ListAsync(accountId, profileId, Token).Returns([Report("a.pdf"), Report(null), Report("b.pdf")]);
-
         await Participant().RemoveAsync(accountId, profileId, Token);
 
         Received.InOrder(() =>
         {
-            reports.ListAsync(accountId, profileId, Token);
-            documents.DeleteAsync("a.pdf", Token);
-            documents.DeleteAsync("b.pdf", Token);
             reports.DeleteForProfileAsync(accountId, profileId, Token);
+            documents.DeleteFolderAsync(Folder, Token);
             repository.DeleteForProfileAsync(accountId, profileId, Token);
         });
     }
 
     [Fact]
-    public async Task A_document_that_cannot_be_removed_fails_the_deletion_and_keeps_its_record()
+    public async Task Documents_that_cannot_be_removed_fail_the_deletion_and_a_repeat_finds_them()
     {
-        reports.ListAsync(accountId, profileId, Token).Returns([Report("a.pdf")]);
-        documents.DeleteAsync("a.pdf", Token).ThrowsAsync(new IntegrationException("Storage is unavailable.", "test"));
+        documents.DeleteFolderAsync(Folder, Token).Returns(
+            Task.FromException(new IntegrationException("Storage is unavailable.", "test")), Task.CompletedTask);
 
         await Assert.ThrowsAsync<IntegrationException>(() => Participant().RemoveAsync(accountId, profileId, Token));
-
-        // The record is the only thing that says where the document is, so that a retry can find it.
-        await reports.DidNotReceiveWithAnyArgs().DeleteForProfileAsync(default, default, default);
         await repository.DidNotReceiveWithAnyArgs().DeleteForProfileAsync(default, default, default);
+
+        // The records are gone by now; the folder does not need them.
+        await Participant().RemoveAsync(accountId, profileId, Token);
+        await documents.Received(2).DeleteFolderAsync(Folder, Token);
+        await repository.Received(1).DeleteForProfileAsync(accountId, profileId, Token);
     }
 }
