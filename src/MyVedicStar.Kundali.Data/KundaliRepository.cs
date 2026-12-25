@@ -197,19 +197,19 @@ internal sealed class KundaliRepository(KundaliDbContext context, TimeProvider c
         else
         {
             if (entity.Revision != revision || revision == long.MaxValue)
-                throw new KundaliConflictException(KundaliErrors.StaleSnapshot);
+                throw new KundaliConflictException(KundaliErrors.StalePreferences);
             entity.ChartStyle = chartStyle;
             entity.Revision = revision + 1;
             entity.UpdatedAtUtc = now;
         }
 
         try { await context.SaveChangesAsync(token); }
-        catch (DbUpdateConcurrencyException) { throw new KundaliConflictException(KundaliErrors.StaleSnapshot); }
+        catch (DbUpdateConcurrencyException) { throw new KundaliConflictException(KundaliErrors.StalePreferences); }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
             // Two first-time preference writes raced; the loser reports a conflict and the client re-reads.
             context.ChangeTracker.Clear();
-            throw new KundaliConflictException(KundaliErrors.StaleSnapshot);
+            throw new KundaliConflictException(KundaliErrors.StalePreferences);
         }
         return new KundaliPreferences(entity.ChartStyle, entity.Revision, entity.UpdatedAtUtc);
     }

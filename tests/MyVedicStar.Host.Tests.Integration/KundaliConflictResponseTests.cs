@@ -34,10 +34,10 @@ public sealed class KundaliConflictResponseTests
     public async Task Saving_preferences_from_an_old_copy_is_a_conflict()
     {
         facade.SavePreferencesAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<long>(),
-            Arg.Any<CancellationToken>()).ThrowsAsync(new KundaliConflictException(KundaliErrors.StaleSnapshot));
+            Arg.Any<CancellationToken>()).ThrowsAsync(new KundaliConflictException(KundaliErrors.StalePreferences));
 
         await AssertConflict(client => client.PutAsJsonAsync($"/api/v1/kundali/{Guid.NewGuid()}/preferences",
-            new { chartStyle = "East", revision = 1 }), KundaliErrors.StaleSnapshot);
+            new { chartStyle = "East", revision = 1 }), KundaliErrors.StalePreferences);
     }
 
     private async Task AssertConflict(Func<HttpClient, Task<HttpResponseMessage>> send, string message)

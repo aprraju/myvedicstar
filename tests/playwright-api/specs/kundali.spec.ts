@@ -115,7 +115,9 @@ test.describe('alerts and chart style', () => {
     await answer(400, put('West', 0));
     await answer(400, put('East', 7));
     await ok(put('East', 0));
-    await answer(409, put('South', 0));
+    expect(await answer(409, put('South', 0))).toMatchObject({
+      detail: 'The preferences were changed elsewhere. Reload and try again.',
+    });
     expect(await ok(user.api.get(path))).toMatchObject({ chartStyle: 'East', revision: 1 });
   });
 });
