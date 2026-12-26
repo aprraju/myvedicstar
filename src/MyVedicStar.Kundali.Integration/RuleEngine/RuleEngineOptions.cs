@@ -38,6 +38,10 @@ public sealed class RuleEngineOptions : IValidatableObject
     /// <summary>After a failure the engine is skipped for this long, so an outage does not slow every page.</summary>
     public TimeSpan FailureCooldown { get; set; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>New charts one account may have evaluated a minute; a chart already evaluated is reused and not counted.
+    /// Each costs one call per policy (5) of the 120 a minute the engine allows all of Star.</summary>
+    public int NewChartsPerAccountPerMinute { get; set; } = 8;
+
     /// <summary>How long the list of tradition policies of the active release is reused.</summary>
     public TimeSpan PolicyCacheDuration { get; set; } = TimeSpan.FromMinutes(5);
 
@@ -59,6 +63,8 @@ public sealed class RuleEngineOptions : IValidatableObject
             yield return new ValidationResult("RuleEngine:Timeout must be between 0 and 30 seconds.", [nameof(Timeout)]);
         if (FailureCooldown < TimeSpan.Zero || FailureCooldown > TimeSpan.FromMinutes(10))
             yield return new ValidationResult("RuleEngine:FailureCooldown must be between 0 and 10 minutes.", [nameof(FailureCooldown)]);
+        if (NewChartsPerAccountPerMinute < 1)
+            yield return new ValidationResult("RuleEngine:NewChartsPerAccountPerMinute must be at least 1.", [nameof(NewChartsPerAccountPerMinute)]);
         if (PolicyCacheDuration <= TimeSpan.Zero)
             yield return new ValidationResult("RuleEngine:PolicyCacheDuration must be positive.", [nameof(PolicyCacheDuration)]);
         if (string.IsNullOrWhiteSpace(Locale))

@@ -13,23 +13,23 @@ internal sealed partial class KundaliYogaSourcing(IKundaliRuleEngine ruleEngine,
     KundaliEngineVersions versions, ILogger<KundaliYogaSourcing> logger)
 {
     public async Task<(IReadOnlyList<KundaliYogaAssessment> Evaluated, IReadOnlyList<KundaliYogaAssessment> NotEvaluated)>
-        ResolveAsync(IReadOnlyList<KundaliYogaAssessment> starEvaluated,
+        ResolveAsync(Guid accountId, IReadOnlyList<KundaliYogaAssessment> starEvaluated,
         IReadOnlyList<KundaliYogaAssessment> starNotEvaluated, KundaliEngineResult engine,
         KundaliAstronomyMetadata metadata, BirthTimeMode birthTimeMode, CancellationToken token)
     {
-        var outcome = await EvaluateAsync(engine, metadata, birthTimeMode, token);
+        var outcome = await EvaluateAsync(accountId, engine, metadata, birthTimeMode, token);
         return KundaliYogaSourceMerger.Merge(starEvaluated, starNotEvaluated, outcome);
     }
 
     /// <summary>The port promises not to throw; this guard keeps that promise for the page even if an adapter breaks
     /// it, so a defect in the engine path can never take the yogas section down.</summary>
-    private async Task<KundaliRuleEngineOutcome> EvaluateAsync(KundaliEngineResult engine,
+    private async Task<KundaliRuleEngineOutcome> EvaluateAsync(Guid accountId, KundaliEngineResult engine,
         KundaliAstronomyMetadata metadata, BirthTimeMode birthTimeMode, CancellationToken token)
     {
         try
         {
             var chart = KundaliRuleEngineChartBuilder.Build(engine, metadata, birthTimeMode, versions.Engine, dignity);
-            return await ruleEngine.EvaluateNatalAsync(chart, token);
+            return await ruleEngine.EvaluateNatalAsync(accountId, chart, token);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
         {
@@ -46,6 +46,6 @@ internal sealed partial class KundaliYogaSourcing(IKundaliRuleEngine ruleEngine,
 /// <summary>The default port: no engine on this host, so every yoga is Star's own. Logs nothing.</summary>
 internal sealed class UnconfiguredRuleEngine : IKundaliRuleEngine
 {
-    public Task<KundaliRuleEngineOutcome> EvaluateNatalAsync(KundaliRuleEngineChart chart, CancellationToken token) =>
+    public Task<KundaliRuleEngineOutcome> EvaluateNatalAsync(Guid accountId, KundaliRuleEngineChart chart, CancellationToken token) =>
         Task.FromResult(KundaliRuleEngineOutcome.Unavailable(KundaliRuleEngineUnavailableReasons.NotConfigured));
 }

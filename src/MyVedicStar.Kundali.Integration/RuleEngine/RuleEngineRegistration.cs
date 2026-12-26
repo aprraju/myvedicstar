@@ -59,6 +59,7 @@ public static class RuleEngineRegistration
                 : new DefaultAzureCredential());
         });
         services.AddSingleton<RuleEngineCircuit>();
+        services.AddSingleton<RuleEngineAccountBudget>();
         services.AddTransient<RuleEngineAuthorizationHandler>();
         services.AddHttpClient<IKundaliRuleEngine, RuleEngineClient>((provider, client) =>
             {

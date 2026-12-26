@@ -13,7 +13,11 @@ namespace MyVedicStar.Kundali.Business;
 public interface IKundaliRuleEngine
 {
     /// <summary>Evaluates every natal rule of the active release against <paramref name="chart"/>.</summary>
-    Task<KundaliRuleEngineOutcome> EvaluateNatalAsync(KundaliRuleEngineChart chart, CancellationToken token);
+    /// <param name="accountId">Who asks. Never sent to the engine: all of Star shares one allowance there, so each
+    /// account may use only a part of it.</param>
+    /// <param name="chart">The chart to evaluate.</param>
+    /// <param name="token">Cancels the caller's own request.</param>
+    Task<KundaliRuleEngineOutcome> EvaluateNatalAsync(Guid accountId, KundaliRuleEngineChart chart, CancellationToken token);
 }
 
 /// <summary>
@@ -93,6 +97,9 @@ public static class KundaliRuleEngineUnavailableReasons
 
     /// <summary>The engine did not answer in time, could not be reached, or refused the call.</summary>
     public const string Unreachable = "unreachable";
+
+    /// <summary>This account asked for too many new charts within a minute. Other accounts are not affected.</summary>
+    public const string AccountLimit = "account-limit";
 
     /// <summary>Recent calls failed, so the engine is skipped for a short while.</summary>
     public const string CircuitOpen = "circuit-open";

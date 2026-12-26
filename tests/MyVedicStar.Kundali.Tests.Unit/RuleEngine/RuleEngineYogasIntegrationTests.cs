@@ -154,7 +154,7 @@ public sealed class RuleEngineYogasIntegrationTests
     public async Task A_throwing_adapter_never_fails_the_section()
     {
         var broken = Substitute.For<IKundaliRuleEngine>();
-        broken.EvaluateNatalAsync(Arg.Any<KundaliRuleEngineChart>(), Arg.Any<CancellationToken>())
+        broken.EvaluateNatalAsync(Arg.Any<Guid>(), Arg.Any<KundaliRuleEngineChart>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("adapter defect"));
 
         AssertStarOnly(await Facade(broken).GetYogasAsync(user, profileId, Token));
