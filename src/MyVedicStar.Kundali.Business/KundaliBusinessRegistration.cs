@@ -15,6 +15,7 @@ public static class KundaliBusinessRegistration
         services.TryAddSingleton(KundaliEngineVersions.Foundation);
         services.AddScoped<KundaliValidator>();
         services.AddScoped<IKundaliFacade, KundaliFacade>();
+        services.AddScoped<IKundaliWarmup, KundaliWarmup>();
         services.AddScoped<IKundaliSystemsFacade, KundaliSystemsFacade>();
         services.AddScoped<IKundaliDetailsFacade, KundaliDetailsFacade>();
         services.TryAddScoped<IKundaliDetailsRules, UnconfiguredDetailsRules>();

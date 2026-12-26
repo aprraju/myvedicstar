@@ -26,6 +26,9 @@ internal sealed partial class DatabaseWarmupHostedService(IServiceScopeFactory s
                 .Where(user => user.Issuer == string.Empty && user.ExternalId == string.Empty)
                 .Select(user => user.Id)
                 .FirstOrDefaultAsync(stoppingToken);
+            // Every module's EF model, so its first request does not build it.
+            foreach (var module in scope.ServiceProvider.GetServices<DbContextOptions>())
+                _ = ((DbContext)scope.ServiceProvider.GetRequiredService(module.ContextType)).Model;
             await dataSource.OpenMinimumAsync(stoppingToken);
             var duration = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             LogWarmedUp(logger, duration);
