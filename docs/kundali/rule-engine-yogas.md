@@ -15,12 +15,16 @@ whole answer whenever the engine is off or gives no answer.
    sent as `Missing` with a reason (`UNVALIDATED_REFERENCE`, or `BIRTH_TIME_UNKNOWN` for houses
    without an exact birth time). No name, date, time, place or profile id is sent.
 3. `IKundaliRuleEngine` (Business port) is implemented by `RuleEngineClient` (Integration):
+   - `GET api/v1/knowledge/releases/active` on every read. Findings of the same chart, locale and release
+     (id and manifest hash) are reused for up to 2 hours, so a warm read is this one call. A withdrawn
+     release stops being served at once, because the engine then no longer names it as active. A fix to
+     the engine's own code under the same release can take up to 2 hours to show.
    - `GET api/v1/knowledge/catalog?type=Policy` lists the active release's tradition policies
-     (cached 5 minutes); the engine evaluates one policy per call.
+     (cached 5 minutes per release); the engine evaluates one policy per call.
    - `POST api/v1/evaluations` once per policy, in parallel (contract version `1.0`, scope `Natal`).
    - Nothing else. The per-rule catalog entries (`knowledge/catalog/Rule/{id}`: sources, citations,
      category) are not read, and the findings' `sourceIds` are ignored. A cold read is therefore one
-     catalog call plus one evaluation per policy.
+     release call, one catalog call and one evaluation per policy.
 4. `KundaliYogaSourceMerger` merges: **where both decide a yoga, the engine's verdict wins**; Star's
    yogas the engine does not cover stay; engine-only yogas are added. Engine rule ids are mapped to
    Star codes in `KundaliYogaCatalogue.RuleEngineRules`; a rule a later release adds without a
