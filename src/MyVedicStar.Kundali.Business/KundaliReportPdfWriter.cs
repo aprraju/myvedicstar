@@ -13,8 +13,8 @@ namespace MyVedicStar.Kundali.Business;
 /// header and every page a page number. Every entry in <see cref="KundaliShortReportPlan.WithheldSections"/> is stated
 /// on the title page, and a selected section that had no content is printed with an explicit "no content" sentence
 /// rather than omitted.</para>
-/// <para><b>Drawing.</b> Text, filled and stroked rectangles and lines only: tables, label and value pairs, and sign
-/// charts in the South Indian layout are built from those.</para>
+/// <para><b>Drawing.</b> Text, filled shapes and lines only: tables, label and value pairs, and sign charts in the
+/// account's style (<see cref="KundaliReportChartLayout"/>) are built from those.</para>
 /// <para><b>Fonts.</b> Only the standard Type 1 fonts Helvetica and Helvetica-Bold with WinAnsi encoding, which every
 /// conforming reader provides, so nothing is embedded. Characters outside Latin-1 are transliterated (diacritics removed)
 /// or replaced, never dropped silently.</para>
@@ -52,7 +52,7 @@ public static class KundaliReportPdfWriter
         [KundaliSections.Ashtakavarga] = "Ashtakavarga",
         [KundaliSections.Bala] = "Shadbala and Bhava Bala",
         [KundaliSections.Transits] = "Transits",
-        [KundaliSections.Interpretations] = "Interpretations",
+        [KundaliSections.Interpretations] = "AI predictions and remedies",
     };
 
     /// <summary>The title a section is printed under.</summary>
@@ -79,7 +79,7 @@ public static class KundaliReportPdfWriter
             else if (!first) body.Space(18f);
             first = false;
             chapterPages.Add(body.PageIndex);
-            DrawChapter(body, chapter);
+            DrawChapter(body, chapter, plan.Context?.ChartStyle ?? KundaliReportChartLayout.SouthIndian);
         }
 
         // The front matter's length does not depend on the page numbers it prints, so it is laid out once to count its
@@ -137,14 +137,23 @@ public static class KundaliReportPdfWriter
         DrawParagraph(canvas, "Traditional Vedic astrology calculations, for information only. Nothing in this "
             + "report is a guarantee of any outcome or a substitute for professional advice.", Regular, 8.5f, Muted);
 
-        if (plan.WithheldSections.Count > 0)
+        // Predictions are not in the full report either, so they are announced rather than listed as left out.
+        var withheldSections = plan.WithheldSections
+            .Where(withheld => withheld.Section != KundaliSections.Interpretations).ToArray();
+        if (withheldSections.Length > 0)
         {
             canvas.Space(8f);
             DrawSubheading(canvas, "Not included in this report");
-            DrawParagraph(canvas, string.Join(", ", plan.WithheldSections.Select(withheld => TitleOf(withheld.Section)))
+            DrawParagraph(canvas, string.Join(", ", withheldSections.Select(withheld => TitleOf(withheld.Section)))
                 + (plan.Variant == KundaliReportVariants.Short
                     ? ". These are part of the full Kundali report."
                     : "."), Regular, 9f, Ink);
+        }
+
+        if (withheldSections.Length < plan.WithheldSections.Count)
+        {
+            canvas.Space(4f);
+            DrawParagraph(canvas, KundaliReportComposer.ComingSoonText, Regular, 9f, Ink);
         }
 
         canvas.Space(14f);
@@ -174,7 +183,7 @@ public static class KundaliReportPdfWriter
 
     // ------------------------------------------------------------------------------------------------ blocks
 
-    private static void DrawChapter(Canvas canvas, KundaliReportChapter chapter)
+    private static void DrawChapter(Canvas canvas, KundaliReportChapter chapter, string chartStyle)
     {
         canvas.Ensure(70f);
         canvas.Text(Margin, canvas.Y - 17f, Bold, 16f, Accent, chapter.Title);
@@ -208,7 +217,7 @@ public static class KundaliReportPdfWriter
                     canvas.Space(10f);
                     break;
                 case KundaliReportCharts charts:
-                    DrawCharts(canvas, charts.Charts);
+                    DrawCharts(canvas, charts.Charts, chartStyle);
                     canvas.Space(6f);
                     break;
             }
@@ -217,7 +226,7 @@ public static class KundaliReportPdfWriter
 
     private static void DrawSubheading(Canvas canvas, string text)
     {
-        canvas.Ensure(40f);
+        canvas.Ensure(70f); // Room for the first rows of what it introduces.
         canvas.Text(Margin, canvas.Y - 11f, Bold, 11f, Accent, text);
         canvas.Space(17f);
     }
@@ -320,120 +329,179 @@ public static class KundaliReportPdfWriter
         }
     }
 
-    /// <summary>The South Indian chart: the signs fixed in the twelve outer cells of a 4 by 4 grid, Pisces top left.</summary>
-    private static readonly (int Row, int Column)[] SignCells =
-    [
-        (0, 1), (0, 2), (0, 3), (1, 3), (2, 3), (3, 3), (3, 2), (3, 1), (3, 0), (2, 0), (1, 0), (0, 0)
-    ];
+    private const float ChartGap = 25f;
+    private const float ChartSize = (ContentWidth - ChartGap) / 2f;
 
-    private static readonly string[] SignShort =
-        ["Ar", "Ta", "Ge", "Cn", "Le", "Vi", "Li", "Sc", "Sg", "Cp", "Aq", "Pi"];
-
-    private static void DrawCharts(Canvas canvas, IReadOnlyList<KundaliReportChart> charts)
+    /// <summary>Charts two to a row, each with its title and caption above it.</summary>
+    private static void DrawCharts(Canvas canvas, IReadOnlyList<KundaliReportChart> charts, string style)
     {
-        const float gap = 25f;
-        const float size = (ContentWidth - gap) / 2f;
+        const float titleLeading = 12f;
+        const float captionLeading = 9.5f;
         for (var index = 0; index < charts.Count; index += 2)
         {
-            var row = charts.Skip(index).Take(2).ToArray();
-            canvas.Ensure(size + 8f);
+            var row = charts.Skip(index).Take(2).Select(chart => (Chart: chart,
+                Title: Wrap(chart.Title, Bold, 9.5f, ChartSize).ToArray(),
+                Caption: Wrap(chart.Caption ?? string.Empty, Regular, 7.5f, ChartSize).ToArray())).ToArray();
+            var heading = row.Max(item => (item.Title.Length * titleLeading) + (item.Caption.Length * captionLeading))
+                + 4f;
+            canvas.Ensure(heading + ChartSize + 4f);
             var top = canvas.Y;
-            var x = row.Length == 1 ? Margin + ((ContentWidth - size) / 2f) : Margin;
-            foreach (var chart in row)
+            var x = row.Length == 1 ? Margin + ((ContentWidth - ChartSize) / 2f) : Margin;
+            foreach (var (chart, title, caption) in row)
             {
-                DrawChart(canvas, chart, x, top - size, size);
-                x += size + gap;
-            }
-
-            canvas.Space(size + 12f);
-        }
-    }
-
-    private static void DrawChart(Canvas canvas, KundaliReportChart chart, float x, float y, float size)
-    {
-        var cell = size / 4f;
-        canvas.FillRect(x + cell, y + cell, 2 * cell, 2 * cell, Zebra);
-        canvas.StrokeRect(x, y, size, size, Accent, 1f);
-        canvas.Line(x, y + cell, x + size, y + cell, Accent, 0.6f);
-        canvas.Line(x, y + (3 * cell), x + size, y + (3 * cell), Accent, 0.6f);
-        canvas.Line(x + cell, y, x + cell, y + size, Accent, 0.6f);
-        canvas.Line(x + (3 * cell), y, x + (3 * cell), y + size, Accent, 0.6f);
-        canvas.Line(x, y + (2 * cell), x + cell, y + (2 * cell), Accent, 0.6f);
-        canvas.Line(x + (3 * cell), y + (2 * cell), x + size, y + (2 * cell), Accent, 0.6f);
-        canvas.Line(x + (2 * cell), y, x + (2 * cell), y + cell, Accent, 0.6f);
-        canvas.Line(x + (2 * cell), y + (3 * cell), x + (2 * cell), y + size, Accent, 0.6f);
-
-        var titleLines = Wrap(chart.Title, Bold, 10f, (2 * cell) - 12f).ToArray();
-        var titleTop = y + (2 * cell) + (titleLines.Length * 6.5f);
-        for (var line = 0; line < titleLines.Length; line++)
-        {
-            var width = Measure(titleLines[line], Bold, 10f);
-            canvas.Text(x + (2 * cell) - (width / 2f), titleTop - 10f - (line * 13f), Bold, 10f, Accent,
-                titleLines[line]);
-        }
-
-        var signs = KundaliSigns.All;
-        for (var sign = 0; sign < 12; sign++)
-        {
-            var (row, column) = SignCells[sign];
-            var left = x + (column * cell);
-            var top = y + size - (row * cell);
-            var label = SignShort[sign];
-            canvas.Text(left + cell - 3f - Measure(label, Regular, 6.5f), top - 8f, Regular, 6.5f, Muted, label);
-
-            var labels = new List<(string Text, string Font, Rgb Color)>();
-            if (string.Equals(chart.AscendantSign, signs[sign], StringComparison.Ordinal))
-            {
-                canvas.Line(left, top - 13f, left + 13f, top, Accent, 0.8f);
-                labels.Add(("Asc", Bold, Accent));
-            }
-
-            labels.AddRange((chart.Labels.GetValueOrDefault(signs[sign]) ?? [])
-                .Select(text => (text, Regular, Ink)));
-            DrawCellLabels(canvas, labels, left, top, cell);
-        }
-    }
-
-    private static void DrawCellLabels(Canvas canvas, List<(string Text, string Font, Rgb Color)> labels, float left,
-        float top, float cell)
-    {
-        if (labels.Count == 0) return;
-        var available = cell - 8f;
-        foreach (var size in new[] { 8f, 7f, 6f, 5f })
-        {
-            // Pack labels into lines that fit the cell width, then check the lines fit its height.
-            var lines = new List<List<(string Text, string Font, Rgb Color)>> { new() };
-            var width = 0f;
-            foreach (var label in labels)
-            {
-                var labelWidth = Measure(label.Text, label.Font, size);
-                if (lines[^1].Count > 0 && width + (size * 0.6f) + labelWidth > available)
+                var y = top;
+                foreach (var line in title)
                 {
-                    lines.Add([]);
-                    width = 0f;
+                    canvas.Text(x, y - 9.5f, Bold, 9.5f, Accent, line);
+                    y -= titleLeading;
                 }
 
-                width += (lines[^1].Count > 0 ? size * 0.6f : 0f) + labelWidth;
-                lines[^1].Add(label);
+                foreach (var line in caption)
+                {
+                    canvas.Text(x, y - 7.5f, Regular, 7.5f, Muted, line);
+                    y -= captionLeading;
+                }
+
+                DrawChart(canvas, chart, style, x, top - heading);
+                x += ChartSize + ChartGap;
             }
 
+            canvas.Space(heading + ChartSize + 12f);
+        }
+    }
+
+    private readonly record struct ChartLine(float Offset, string Font, float Scale, Rgb Color,
+        IReadOnlyList<KundaliReportChartLabel> Labels);
+
+    private static void DrawChart(Canvas canvas, KundaliReportChart chart, string style, float x, float top)
+    {
+        var signs = KundaliSigns.All.ToList();
+        var first = chart.AscendantSign is { } ascendant ? signs.IndexOf(ascendant) : -1;
+        var byHouse = chart.Houses is not null;
+        var layout = byHouse ? KundaliReportChartLayout.NorthIndian
+            : chart.FixedSigns ? KundaliReportChartLayout.SouthIndian : style;
+        foreach (var cell in KundaliReportChartLayout.For(layout))
+        {
+            string heading;
+            string? marker;
+            IReadOnlyList<KundaliReportChartLabel> labels;
+            if (byHouse)
+            {
+                var house = chart.Houses!.ElementAtOrDefault(cell.Number - 1);
+                heading = house?.Heading ?? string.Empty;
+                marker = cell.Number.ToString(CultureInfo.InvariantCulture);
+                labels = house?.Labels ?? [];
+            }
+            else
+            {
+                // North Indian cells are houses, counted from the marked sign; the other layouts fix the signs.
+                var sign = layout == KundaliReportChartLayout.NorthIndian
+                    ? (Math.Max(first, 0) + cell.Number - 1) % 12
+                    : cell.Number - 1;
+                heading = signs[sign] + (chart.Numbered && first >= 0
+                    ? string.Create(CultureInfo.InvariantCulture, $" {((sign - first + 12) % 12) + 1}")
+                    : string.Empty);
+                marker = sign == first ? chart.Marker : null;
+                labels = chart.Labels.GetValueOrDefault(signs[sign]) ?? [];
+                if (sign == first) canvas.FillPolygon(Place(cell.Points), AccentSoft);
+            }
+
+            canvas.StrokePolygon(Place(cell.Points), Accent, 0.6f);
+            DrawCell(canvas, cell, marker, heading, labels, x, top);
+        }
+
+        (float X, float Y)[] Place(IReadOnlyList<(float X, float Y)> points) =>
+            points.Select(point => (x + (point.X * ChartSize / 100f), top - (point.Y * ChartSize / 100f))).ToArray();
+    }
+
+    /// <summary>
+    /// The marker, the sign and the planets of one cell, centred. The largest text that stays inside the cell's outline
+    /// is used, moving the block towards the wide side of a triangle when it is crowded.
+    /// </summary>
+    private static void DrawCell(Canvas canvas, KundaliReportChartLayout.Cell cell, string? marker, string heading,
+        IReadOnlyList<KundaliReportChartLabel> labels, float x, float top)
+    {
+        const float unit = ChartSize / 100f;
+        var chosen = (Lines: Lines(5f, 3), Size: 5f, Shift: 0f);
+        foreach (var size in new[] { 8f, 7.5f, 7f, 6.5f, 6f, 5.5f, 5f, 4.5f })
+        {
+            var found = false;
+            foreach (var perLine in new[] { 2, 3 })
+            {
+                var lines = Lines(size, perLine);
+                var shifts = Enumerable.Range(0, 25).Select(step => (step % 2 == 0 ? 1 : -1) * ((step + 1) / 2) * 1f);
+                foreach (var shift in shifts.Where(shift => lines.All(line => Fits(line, size, shift))))
+                {
+                    chosen = (lines, size, shift);
+                    found = true;
+                    break;
+                }
+
+                if (found) break;
+            }
+
+            if (found) break;
+        }
+
+        foreach (var line in chosen.Lines)
+        {
+            var size = chosen.Size * line.Scale;
+            var cursor = x + (cell.X * unit) - (Width(line, chosen.Size) / 2f);
+            var baseline = top - ((cell.Y + chosen.Shift) * unit) - line.Offset;
+            foreach (var label in line.Labels)
+            {
+                canvas.Text(cursor, baseline, line.Font, size, line.Color, label.Text);
+                cursor += Measure(label.Text, line.Font, size);
+                canvas.Text(cursor + 0.4f, baseline + (size * 0.35f), line.Font, size * 0.68f, Accent, label.Note);
+                cursor += NoteWidth(label, line.Font, size) + (size * 0.45f);
+            }
+        }
+
+        // Offsets are points below the cell's anchor, where the sign is written.
+        List<ChartLine> Lines(float size, int perLine)
+        {
             var leading = size + 1.6f;
-            if (lines.Count * leading > cell - 14f && size > 5f) continue;
-            var baseline = top - 12f - size;
-            foreach (var line in lines)
-            {
-                var x = left + 4f;
-                foreach (var (text, font, color) in line)
-                {
-                    canvas.Text(x, baseline, font, size, color, text);
-                    x += Measure(text, font, size) + (size * 0.6f);
-                }
+            var lines = new List<ChartLine>();
+            if (marker is not null)
+                lines.Add(new ChartLine(-leading, Bold, 0.9f, Accent, [new KundaliReportChartLabel(marker)]));
+            lines.Add(new ChartLine(0f, Regular, 0.85f, Muted, [new KundaliReportChartLabel(heading)]));
+            lines.AddRange(labels.Chunk(perLine)
+                .Select((chunk, row) => new ChartLine((row + 1) * leading, Regular, 1f, Ink, chunk)));
+            return lines;
+        }
 
-                baseline -= leading;
+        bool Fits(ChartLine line, float size, float shift)
+        {
+            var half = (Width(line, size) / 2f / unit) + 0.7f;
+            var baseline = cell.Y + shift + (line.Offset / unit);
+            return Inside(cell.X - half, baseline + 0.6f) && Inside(cell.X + half, baseline + 0.6f)
+                && Inside(cell.X - half, baseline - (size * 0.8f / unit))
+                && Inside(cell.X + half, baseline - (size * 0.8f / unit));
+        }
+
+        // The cells are convex: a point is inside when it lies on the same side of every edge.
+        bool Inside(float px, float py)
+        {
+            var positive = false;
+            var negative = false;
+            for (var index = 0; index < cell.Points.Count; index++)
+            {
+                var (ax, ay) = cell.Points[index];
+                var (bx, by) = cell.Points[(index + 1) % cell.Points.Count];
+                var side = ((bx - ax) * (py - ay)) - ((by - ay) * (px - ax));
+                positive |= side > 0;
+                negative |= side < 0;
             }
 
-            return;
+            return !(positive && negative);
         }
+
+        static float NoteWidth(KundaliReportChartLabel label, string font, float size) =>
+            label.Note.Length == 0 ? 0f : Measure(label.Note, font, size * 0.68f) + 0.4f;
+
+        static float Width(ChartLine line, float size) => line.Labels.Sum(label =>
+                Measure(label.Text, line.Font, size * line.Scale) + NoteWidth(label, line.Font, size * line.Scale))
+            + ((line.Labels.Count - 1) * size * line.Scale * 0.45f);
     }
 
     // ---------------------------------------------------------------------------------------------- text
@@ -637,6 +705,8 @@ public static class KundaliReportPdfWriter
                 '\u201C' or '\u201D' => "\"",
                 '\u2022' => "*",
                 '\u2026' => "...",
+                '\u2032' => "'",
+                '\u2033' => "\"",
                 '\t' or '\n' or '\r' => " ",
                 _ => null
             };
@@ -700,9 +770,16 @@ public static class KundaliReportPdfWriter
             Pages[^1].Add(string.Create(CultureInfo.InvariantCulture,
                 $"q {color.Fill} {x:0.##} {y:0.##} {width:0.##} {height:0.##} re f Q\n"));
 
-        public void StrokeRect(float x, float y, float width, float height, Rgb color, float lineWidth) =>
+        public void FillPolygon(IReadOnlyList<(float X, float Y)> points, Rgb color) =>
+            Pages[^1].Add($"q {color.Fill} {Path(points)} h f Q\n");
+
+        public void StrokePolygon(IReadOnlyList<(float X, float Y)> points, Rgb color, float lineWidth) =>
             Pages[^1].Add(string.Create(CultureInfo.InvariantCulture,
-                $"q {color.Stroke} {lineWidth:0.##} w {x:0.##} {y:0.##} {width:0.##} {height:0.##} re S Q\n"));
+                $"q {color.Stroke} {lineWidth:0.##} w {Path(points)} h S Q\n"));
+
+        private static string Path(IReadOnlyList<(float X, float Y)> points) => string.Join(' ', points.Select(
+            (point, index) => string.Create(CultureInfo.InvariantCulture,
+                $"{point.X:0.##} {point.Y:0.##} {(index == 0 ? "m" : "l")}")));
 
         public void Line(float x1, float y1, float x2, float y2, Rgb color, float lineWidth) =>
             Pages[^1].Add(string.Create(CultureInfo.InvariantCulture,

@@ -38,14 +38,38 @@ public sealed record KundaliReportTable(
     IReadOnlyList<IReadOnlyList<string>> Rows,
     IReadOnlyList<float>? Widths = null) : KundaliReportBlock;
 
-/// <summary>Charts drawn in the South Indian style, two to a row.</summary>
+/// <summary>Charts drawn in the account's chart style, two to a row.</summary>
 public sealed record KundaliReportCharts(IReadOnlyList<KundaliReportChart> Charts) : KundaliReportBlock;
 
+/// <summary>A planet in a chart, with its small raised note: the degree, R for retrograde, C for combust.</summary>
+public sealed record KundaliReportChartLabel(string Text, string Note = "");
+
+/// <summary>One house of a chart drawn by house rather than by sign: its heading and what stands in it.</summary>
+public sealed record KundaliReportChartHouse(string Heading, IReadOnlyList<KundaliReportChartLabel> Labels);
+
 /// <summary>
-/// One sign chart: the labels to print in each sign's cell (keyed by English sign name) and the sign the Lagna falls
-/// in, which is marked.
+/// One sign chart: the labels to print in each sign's cell (keyed by English sign name) and the sign the first house
+/// falls in, which is marked and from which the North Indian layout counts.
 /// </summary>
 public sealed record KundaliReportChart(
     string Title,
-    IReadOnlyDictionary<string, IReadOnlyList<string>> Labels,
-    string? AscendantSign);
+    IReadOnlyDictionary<string, IReadOnlyList<KundaliReportChartLabel>> Labels,
+    string? AscendantSign)
+{
+    /// <summary>The line under the title.</summary>
+    public string? Caption { get; init; }
+
+    /// <summary>What marks the first house: the ascendant, or the Moon in a chart counted from the Moon.</summary>
+    public string Marker { get; init; } = "Asc";
+
+    /// <summary>Prints the house number beside each sign.</summary>
+    public bool Numbered { get; init; }
+
+    /// <summary>Draws the chart by fixed signs (South Indian) whatever the account's chart style is, as the page does:
+    /// the values belong to signs and there is no first house to count from.</summary>
+    public bool FixedSigns { get; init; }
+
+    /// <summary>When set, the chart is drawn by house 1 to 12, always in the North Indian layout, and the sign labels
+    /// are not used: a house here is not a whole sign.</summary>
+    public IReadOnlyList<KundaliReportChartHouse>? Houses { get; init; }
+}
