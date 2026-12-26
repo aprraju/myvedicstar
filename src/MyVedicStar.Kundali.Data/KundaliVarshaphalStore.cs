@@ -81,6 +81,13 @@ internal sealed class KundaliVarshaphalStore(KundaliDbContext context, TimeProvi
                     "A unique violation was raised but the existing annual chart could not be read back.", exception);
             return ToContract(winner);
         }
+        catch
+        {
+            // The context is shared by the whole request. A row left tracked here would be written again by the next
+            // save, so a failed annual chart would also fail the report that only wanted to print it.
+            context.Entry(entity).State = EntityState.Detached;
+            throw;
+        }
 
         return ToContract(entity);
     }
