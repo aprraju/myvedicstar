@@ -20,7 +20,7 @@ internal sealed class VedicProfileEntity
     public decimal Longitude { get; set; }
     public string TimezoneId { get; set; } = "";
     public string Gender { get; set; } = "";
-    public string Occupation { get; set; } = "";
+    public string? Occupation { get; set; }
     public Relationship Relationship { get; set; }
     public string? CustomRelationship { get; set; }
     public long Revision { get; set; }
@@ -74,7 +74,7 @@ internal sealed class VedicProfilesDbContext(DbContextOptions<VedicProfilesDbCon
             b.Property(x => x.Longitude).HasPrecision(9, 6);
             b.Property(x => x.TimezoneId).HasMaxLength(128).IsRequired();
             b.Property(x => x.Gender).HasMaxLength(128).IsRequired();
-            b.Property(x => x.Occupation).HasMaxLength(256).IsRequired();
+            b.Property(x => x.Occupation).HasMaxLength(256);
             b.Property(x => x.CustomRelationship).HasMaxLength(256);
             b.Property(x => x.Revision).IsConcurrencyToken();
             b.HasOne<AccountReference>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);

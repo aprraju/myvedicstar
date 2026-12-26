@@ -3,6 +3,7 @@ export interface Profile {
   id: string;
   name: string;
   dateOfBirth: string;
+  occupation: string | null;
   revision: number;
 }
 

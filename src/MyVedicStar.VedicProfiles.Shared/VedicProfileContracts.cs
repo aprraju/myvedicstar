@@ -10,7 +10,7 @@ public sealed record VedicProfileDetails(
     string? Name, DateOnly DateOfBirth, BirthTimeMode BirthTimeMode,
     TimeOnly? BirthTime, TimeOnly? BirthTimeFrom, TimeOnly? BirthTimeTo,
     string? TimeAccuracyNote, string LocationName, decimal Latitude, decimal Longitude,
-    string TimezoneId, string Gender, string Occupation, Relationship Relationship,
+    string TimezoneId, string Gender, string? Occupation, Relationship Relationship,
     string? CustomRelationship);
 
 /// <summary>Immutable owned resource; account identifiers are deliberately not exposed.</summary>
