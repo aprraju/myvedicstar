@@ -42,7 +42,7 @@ export const routes: readonly Route[] = [
   calculate(`${kundali}/overview`),
   read(`${kundali}/preferences`),
   put(`${kundali}/preferences`),
-  post(`${kundali}/reports`),
+  route('POST', 'write', EXPENSIVE)(`${kundali}/reports`),
   unproven(`${kundali}/reports/{reportId}`),
   unproven(`${kundali}/reports/{reportId}/download`),
   ...[

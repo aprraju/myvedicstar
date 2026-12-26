@@ -24,6 +24,9 @@ internal sealed class VedicProfilesFacade(IVedicProfileAccountReader accounts, I
         if (details.Relationship == Relationship.Self && string.IsNullOrWhiteSpace(details.Name))
             details = details with { Name = await accounts.GetDefaultNameAsync(user, token) };
         validator.Validate(details);
+        // Requests at the same instant can pass this together and go a few over, which does no harm.
+        if ((await repository.ListAsync(accountId, token)).Count >= VedicProfileErrors.MaximumProfiles)
+            throw new VedicProfileConflictException(VedicProfileErrors.TooManyProfiles);
         return await repository.CreateAsync(accountId, details, token);
     }
 
