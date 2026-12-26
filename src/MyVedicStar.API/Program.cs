@@ -12,6 +12,7 @@ builder.Services.AddExceptionHandler<MyVedicStar.API.Authorization.ErrorHandling
 builder.Services.AddApiResponseCompression(builder.Configuration);
 
 var app = builder.Build();
+app.UseGatewayOnly();
 app.UseApiResponseCompression();
 app.UseUnpublishedApiDocumentation();
 app.UseApiInfrastructure();

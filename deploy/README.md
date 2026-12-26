@@ -193,6 +193,11 @@ Vulnerable packages no longer fail the build. Watch the code-scan summary, and a
       -RegistryName crmyvedicstarprodxw4t -ImageTag $tag
   ```
 - **Secret rotation**: update the secret in Key Vault, then redeploy the current tag so the container reloads it.
+- **Requests that bypass the gateway**: the gateway adds the Key Vault secret `apim-origin-verify` to every request, and
+  the API checks it (`Security__GatewayCheck`: `Off`, `Report` or `Enforce`). `Report` only logs a warning, "did not come
+  through the gateway". Change it to `Enforce` once normal use of the site no longer causes that warning. After rotating
+  the secret, redeploy at once: under `Enforce` a different value refuses every request, while the health checks and so
+  the smoke test still pass.
 - **API documentation**: `/swagger`, with the OpenAPI document at `/openapi/v1.json`, on a local or test host. Prod answers 404 (`ApiDocumentation__Published`).
 - **Version**: the image reports `<Version from the .csproj>+<commit SHA>` in telemetry (`service.version`).
 
@@ -202,7 +207,7 @@ Vulnerable packages no longer fail the build. Watch the code-scan summary, and a
   and the vault still holds the secret. Neither is used any more; remove them when convenient
   (`az containerapp secret remove ... --secret-names graph-client-secret`).
 - **Terraform variables the app does not read yet**: `Authentication__Authority`/`Authentication__Audience`
-  (the app reads `Authentication__EntraExternalId__*`, set by `prod.json`), `KeyVault__Uri`, `Storage__BlobEndpoint` and `Security__OriginVerify*`.
+  (the app reads `Authentication__EntraExternalId__*`, set by `prod.json`), `KeyVault__Uri`, `Storage__BlobEndpoint` and `Security__OriginVerifySecretName`.
   User persistence is enabled (`FeatureFlags__UserPersistence=true`). Before deploying, provide the existing
   PostgreSQL settings `Database__Host`, `Database__Name`, `Database__Username`, and `Database__SslMode` are
   used with `Database__UseManagedIdentity=true`. The assigned identity is selected using `AZURE_CLIENT_ID`
