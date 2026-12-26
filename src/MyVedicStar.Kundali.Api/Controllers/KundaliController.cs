@@ -84,7 +84,7 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
     /// <para>Same profile twice is a 400. A profile the caller does not own is a 404, identical to a missing one, so
     /// this endpoint cannot be used to probe for another account's profiles.</para>
     /// </remarks>
-    [HttpGet("comparisons/{profileA:guid}/{profileB:guid}"), ProducesResponseType<KundaliAshtakootaComparisonResponse>(200)]
+    [HttpGet("comparisons/{profileA:guid}/{profileB:guid}"), EnableRateLimiting(KundaliRateLimitPolicies.Heavy), ProducesResponseType<KundaliAshtakootaComparisonResponse>(200)]
     /// <param name="bride">Which of the two profiles is the bride; Varna and Vashya are scored bride-to-groom and are
     /// reported unscored without it. A value naming neither profile is a 400.</param>
     public async Task<ActionResult<KundaliAshtakootaComparisonResponse>> Compare(Guid profileA, Guid profileB,
@@ -141,12 +141,12 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
     /// <summary>Gochar: all nine transiting grahas at <c>at</c> (server now when omitted) read against the natal Lagna
     /// and Moon, with the natal Ashtakavarga bindus of each transited sign, and the transit Moon's Tarabala and
     /// Chandrabala.</summary>
-    [HttpGet("{profileId:guid}/sections/gochar"), ProducesResponseType<KundaliGocharResponse>(200)]
+    [HttpGet("{profileId:guid}/sections/gochar"), EnableRateLimiting(KundaliRateLimitPolicies.Heavy), OrdinaryWithoutParameters, ProducesResponseType<KundaliGocharResponse>(200)]
     public async Task<ActionResult<KundaliGocharResponse>> Gochar(Guid profileId, [FromQuery] DateTimeOffset? at,
         CancellationToken token) =>
         Ok(KundaliGocharResponse.From(await facade.GetGocharAsync(User, profileId, at, token)));
 
-    [HttpGet("{profileId:guid}/sections/transits"), ProducesResponseType<KundaliTransitsSectionResponse>(200)]
+    [HttpGet("{profileId:guid}/sections/transits"), EnableRateLimiting(KundaliRateLimitPolicies.Heavy), OrdinaryWithoutParameters, ProducesResponseType<KundaliTransitsSectionResponse>(200)]
     public async Task<ActionResult<KundaliTransitsSectionResponse>> Transits(Guid profileId,
         [FromQuery] DateTimeOffset? at, [FromQuery] string? tz, CancellationToken token) =>
         Ok(KundaliTransitsSectionResponse.From(
@@ -217,7 +217,7 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
     /// omitted it is the Varsha year running now. A year at or before the birth year, or more than 150 years after it, is
     /// a 400. A foreign profile id is a 404, exactly as for the other sections, so this route is not a membership
     /// oracle.</summary>
-    [HttpGet("{profileId:guid}/sections/varshaphal")]
+    [HttpGet("{profileId:guid}/sections/varshaphal"), EnableRateLimiting(KundaliRateLimitPolicies.Heavy), OrdinaryWithoutParameters]
     [ProducesResponseType<KundaliVarshaphalResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<KundaliVarshaphalResponse>> Varshaphal(Guid profileId, [FromQuery] int? year,
         CancellationToken token) =>
@@ -257,7 +257,7 @@ public sealed class KundaliController(IKundaliFacade facade) : ControllerBase
     /// generation failure is a 202 with <c>status: failed</c>, not a 500 - it is a fact about the report, and the
     /// caller's next action is to read why.
     /// </remarks>
-    [HttpPost("{profileId:guid}/reports"), RevisionCacheHeaders,
+    [HttpPost("{profileId:guid}/reports"), EnableRateLimiting(KundaliRateLimitPolicies.Heavy), RevisionCacheHeaders,
      ProducesResponseType<KundaliReportResponse>(StatusCodes.Status202Accepted),
      ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json"),
      ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]

@@ -29,6 +29,8 @@ public static class MyVedicStarApiModule
                 {
                     PermitLimit = 5, Window = TimeSpan.FromMinutes(5), SegmentsPerWindow = 5, QueueLimit = 0,
                 })));
+        services.AddOptions<HeavyRequestOptions>().Bind(configuration.GetSection(HeavyRequestOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddRateLimiter(options => options.AddHeavyRequestPolicy());
         // The combined host supports public email POSTs; the standalone Day host keeps its existing CORS policy.
         services.PostConfigure<Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions>(options =>
         {

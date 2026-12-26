@@ -62,6 +62,8 @@ export default async function globalSetup(config: FullConfig) {
                 (policy) => [`ApiProtection__RateLimiting__${policy}__PermitLimit`, '100000'],
               ),
             ),
+            // The suite's workers share one user.
+            HeavyRequests__ConcurrentPerUser: '1000',
             Database__ConnectionString: postgres.createDatabase(name, 'prepared'),
             Database__ApplyMigrationsOnStartup: 'false',
             // Empty is off, so that settings of your shell never reach a rule engine or real storage.

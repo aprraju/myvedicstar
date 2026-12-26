@@ -13,6 +13,7 @@ builder.Services.AddApiResponseCompression(builder.Configuration);
 
 var app = builder.Build();
 app.UseApiResponseCompression();
+app.UseUnpublishedApiDocumentation();
 app.UseApiInfrastructure();
 app.Run();
 

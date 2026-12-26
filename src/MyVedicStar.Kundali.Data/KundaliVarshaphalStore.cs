@@ -18,6 +18,12 @@ internal sealed class KundaliVarshaphalStore(KundaliDbContext context, TimeProvi
 {
     private const string UniqueViolation = "23505";
 
+    /// <summary>
+    /// Annual charts kept per profile, the newest ones. A stored chart only saves finding the return again, so a
+    /// dropped year is still answered.
+    /// </summary>
+    internal const int MaximumYears = 20;
+
     public async Task<KundaliVarshaphal?> FindAsync(Guid accountId, Guid profileId, long sourceRevision, int year,
         CancellationToken token)
     {
@@ -48,6 +54,10 @@ internal sealed class KundaliVarshaphalStore(KundaliDbContext context, TimeProvi
             .FirstOrDefaultAsync(x => x.UserId == accountId && x.ProfileId == profileId
                 && x.SourceRevision == chart.SourceRevision && x.Year == chart.Year, token);
         if (existing is not null) return ToContract(existing);
+
+        await context.Varshaphal.Where(x => x.UserId == accountId && x.ProfileId == profileId)
+            .OrderByDescending(x => x.ComputedAtUtc).ThenBy(x => x.Id).Skip(MaximumYears - 1)
+            .ExecuteDeleteAsync(token);
 
         var entity = new KundaliVarshaphalEntity
         {

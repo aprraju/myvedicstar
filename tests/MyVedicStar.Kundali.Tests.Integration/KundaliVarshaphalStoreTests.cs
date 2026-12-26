@@ -144,6 +144,27 @@ public sealed class KundaliVarshaphalStoreTests(PostgresDatabaseFixture database
     }
 
     [SkippableFact]
+    public async Task Only_the_newest_annual_charts_of_a_profile_are_kept()
+    {
+        var account = await AccountAsync();
+        var profile = Guid.NewGuid();
+        var other = Guid.NewGuid();
+
+        await using var context = await ContextAsync();
+        var store = new KundaliVarshaphalStore(context, TimeProvider.System);
+        await store.SaveAsync(account, other, Ready(2000), default);
+        for (var i = 0; i < KundaliVarshaphalStore.MaximumYears + 3; i++)
+            await store.SaveAsync(account, profile, Ready(2000 + i) with
+            {
+                ComputedAtUtc = DateTimeOffset.UnixEpoch.AddMinutes(i),
+            }, default);
+
+        var kept = await store.ListAsync(account, profile, 7, default);
+        Assert.Equal(Enumerable.Range(2003, KundaliVarshaphalStore.MaximumYears).Reverse(), kept.Select(x => x.Year));
+        Assert.Single(await store.ListAsync(account, other, 7, default));
+    }
+
+    [SkippableFact]
     public async Task The_database_rejects_a_status_or_reason_outside_the_closed_sets()
     {
         var account = await AccountAsync();

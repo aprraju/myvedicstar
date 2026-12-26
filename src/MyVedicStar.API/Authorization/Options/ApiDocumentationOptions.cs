@@ -2,10 +2,15 @@ using System.ComponentModel.DataAnnotations;
 
 namespace MyVedicStar.API.Authorization.Options;
 
-/// <summary>OpenAPI document and Swagger UI settings. Documentation is published in every environment.</summary>
+/// <summary>OpenAPI document and Swagger UI settings.</summary>
 public sealed class ApiDocumentationOptions
 {
     public const string SectionName = "ApiDocumentation";
+
+    /// <summary>
+    /// Whether the document and Swagger UI answer. Off in production, where they would list every operation to anyone.
+    /// </summary>
+    public bool Published { get; set; } = true;
 
     /// <summary>Route pattern for the OpenAPI document, for example <c>/openapi/{documentName}.json</c>.</summary>
     [Required]

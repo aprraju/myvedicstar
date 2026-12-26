@@ -13,6 +13,10 @@ internal sealed class KundaliRepository(KundaliDbContext context, TimeProvider c
 {
     private const string UniqueViolation = "23505";
 
+    /// <summary>Comparisons kept per account, the newest ones: any two profiles can be compared, in three ways. A dropped
+    /// comparison is calculated again when asked for.</summary>
+    internal const int MaximumComparisons = 200;
+
     public async Task<KundaliView?> GetAsync(Guid accountId, Guid profileId, long? currentProfileRevision,
         CancellationToken token)
     {
@@ -308,6 +312,10 @@ internal sealed class KundaliRepository(KundaliDbContext context, TimeProvider c
             x.UserId == accountId && x.PairKey == comparison.PairKey && x.RevisionA == first.RevisionA
             && x.RevisionB == first.RevisionB && x.RulesVersion == comparison.RulesVersion, token);
         if (exists) return;
+
+        await context.Comparisons.Where(x => x.UserId == accountId)
+            .OrderByDescending(x => x.CreatedAtUtc).ThenBy(x => x.Id).Skip(MaximumComparisons - 1)
+            .ExecuteDeleteAsync(token);
 
         context.Comparisons.Add(new KundaliAshtakootaComparisonEntity
         {

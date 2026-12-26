@@ -17,6 +17,10 @@ public static class VedicProfileErrors
     public const string NotFound = "Vedic profile was not found.";
     public const string StaleRevision = "The Vedic profile has changed. Reload it and try again.";
     public const string DuplicateSelf = "An account may have only one Self Vedic profile.";
+    /// <summary>Profiles one account may keep. Far above a family's needs; it only stops an account filling the database.</summary>
+    public const int MaximumProfiles = 100;
+    public static readonly string TooManyProfiles =
+        $"An account may have at most {MaximumProfiles} Vedic profiles. Delete one you no longer need first.";
 }
 
 /// <summary>Map centrally to HTTP 409; no persistence details or personal input are included.</summary>
