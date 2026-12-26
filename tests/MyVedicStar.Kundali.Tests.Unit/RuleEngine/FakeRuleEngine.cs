@@ -34,6 +34,12 @@ internal sealed class FakeRuleEngine : HttpMessageHandler
     /// <summary>The release evaluations answer under; the active one unless a test makes them differ.</summary>
     public string? EvaluatedRelease { get; set; }
 
+    /// <summary>The release the policy list belongs to; the active one unless a test makes them differ.</summary>
+    public string? CatalogRelease { get; set; }
+
+    /// <summary>The policies the catalog lists.</summary>
+    public string[] Policies { get; set; } = [Lunar, Mahapurusha, Modern];
+
     public int Calls { get; private set; }
 
     public List<JsonNode> EvaluationRequests { get; } = [];
@@ -79,15 +85,15 @@ internal sealed class FakeRuleEngine : HttpMessageHandler
         return new HttpResponseMessage(HttpStatusCode.NotFound);
     }
 
-    private static JsonObject PolicyPage() => new()
+    private JsonObject PolicyPage() => new()
     {
-        ["items"] = new JsonArray([.. new[] { Lunar, Mahapurusha, Modern }.Select(id => (JsonNode)new JsonObject
+        ["items"] = new JsonArray([.. Policies.Select(id => (JsonNode)new JsonObject
         {
             ["type"] = "Policy", ["itemId"] = id, ["variantId"] = null, ["version"] = "1.0.0", ["locale"] = null,
             ["contentSha256"] = "00",
         })]),
         ["nextCursor"] = null,
-        ["releaseId"] = Release,
+        ["releaseId"] = CatalogRelease ?? ActiveRelease,
     };
 
     private JsonObject Evaluation(string policy)

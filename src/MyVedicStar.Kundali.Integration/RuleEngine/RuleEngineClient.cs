@@ -35,10 +35,11 @@ internal sealed partial class RuleEngineClient(
     TimeProvider clock,
     ILogger<RuleEngineClient> logger) : IKundaliRuleEngine
 {
-    private const string PoliciesKey = "kundali:rule-engine:policies:v1";
-
-    /// <summary>Backstop only: the key holds every input of an evaluation, so a changed chart or release is a new key.</summary>
-    private static readonly TimeSpan FindingsLifetime = TimeSpan.FromHours(12);
+    /// <summary>
+    /// Backstop only: the key holds every input of an evaluation, so a changed chart or release is a new key. It is
+    /// the lifetime of the default cache policy, which would cut a longer one short.
+    /// </summary>
+    private static readonly TimeSpan FindingsLifetime = TimeSpan.FromHours(2);
 
     public async Task<KundaliRuleEngineOutcome> EvaluateNatalAsync(KundaliRuleEngineChart chart, CancellationToken token)
     {
@@ -53,9 +54,9 @@ internal sealed partial class RuleEngineClient(
         budget.CancelAfter(options.Timeout);
         try
         {
-            var outcome = await EvaluateAsync(chart, options, budget.Token);
+            var (outcome, reused) = await EvaluateAsync(chart, options, budget.Token);
             circuit.Close();
-            LogEvaluated(logger, outcome.Release, outcome.Findings.Count,
+            LogAnswered(logger, reused ? "reused" : "evaluated", outcome.Release, outcome.Findings.Count,
                 outcome.Findings.Count(f => f.State == "Present"), Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             return outcome;
         }
@@ -80,7 +81,7 @@ internal sealed partial class RuleEngineClient(
         return KundaliRuleEngineOutcome.Unavailable(reason);
     }
 
-    private async Task<KundaliRuleEngineOutcome> EvaluateAsync(KundaliRuleEngineChart chart, RuleEngineOptions options,
+    private async Task<(KundaliRuleEngineOutcome Outcome, bool Reused)> EvaluateAsync(KundaliRuleEngineChart chart, RuleEngineOptions options,
         CancellationToken token)
     {
         var active = await SendAsync<WireActiveRelease>(
@@ -90,11 +91,12 @@ internal sealed partial class RuleEngineClient(
 
         var key = FindingsKey(active, chart, options.Locale);
         if (await TryCacheGetAsync<CachedFindings>(key, token) is { } cached)
-            return KundaliRuleEngineOutcome.From(activeRelease, cached.Findings);
+            return (KundaliRuleEngineOutcome.From(activeRelease, cached.Findings), true);
 
-        var policies = await PoliciesAsync(options, token);
+        var policiesKey = PoliciesKey(active);
+        var (policies, policiesAreCurrent) = await PoliciesAsync(policiesKey, activeRelease, options, token);
         var responses = await Task.WhenAll(policies.Select(policy =>
-            EvaluatePolicyAsync(RuleEngineMapper.ToRequest(chart, policy, options.Locale), token)));
+            EvaluatePolicyAsync(RuleEngineMapper.ToRequest(chart, policy, options.Locale), policiesKey, token)));
 
         var release = responses[0].KnowledgeBaseRelease;
         // The engine reports every rule in each call and marks other policies' rules NotApplicable, so each rule's
@@ -115,10 +117,10 @@ internal sealed partial class RuleEngineClient(
             LogUnmapped(logger, unmapped);
 
         // A release activated between the calls answers under another id; such findings are shown but not kept.
-        if (responses.All(response => response.KnowledgeBaseRelease == activeRelease))
+        if (policiesAreCurrent && responses.All(response => response.KnowledgeBaseRelease == activeRelease))
             await TryCacheSetAsync(key, new CachedFindings(findings), clock.GetUtcNow() + FindingsLifetime, token);
 
-        return KundaliRuleEngineOutcome.From(release, findings);
+        return (KundaliRuleEngineOutcome.From(release, findings), false);
     }
 
     /// <summary>Hashed, so no chart fact appears in a key. The chart holds no name, date, place or profile id.</summary>
@@ -126,11 +128,20 @@ internal sealed partial class RuleEngineClient(
         "kundali:rule-engine:findings:v1:" + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
             new { active.ReleaseId, active.ManifestSha256, locale, chart })));
 
-    /// <summary>The policy ids of the active release. An empty catalog means no eligible release.</summary>
-    private async Task<string[]> PoliciesAsync(RuleEngineOptions options, CancellationToken token)
+    /// <summary>Per release, so a new release never evaluates with the policy list of the one before.</summary>
+    private static string PoliciesKey(WireActiveRelease active) =>
+        "kundali:rule-engine:policies:v2:" + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
+            new { active.ReleaseId, active.ManifestSha256 })));
+
+    /// <summary>
+    /// The policy ids, and whether they are those of <paramref name="activeRelease"/>: a release activated since then
+    /// answers with its own list, which is used but not kept. An empty catalog means no eligible release.
+    /// </summary>
+    private async Task<(string[] Ids, bool AreCurrent)> PoliciesAsync(string key, string activeRelease,
+        RuleEngineOptions options, CancellationToken token)
     {
-        if (await TryCacheGetAsync<CachedPolicies>(PoliciesKey, token) is { Ids.Count: > 0 } cached)
-            return [.. cached.Ids];
+        if (await TryCacheGetAsync<CachedPolicies>(key, token) is { Ids.Count: > 0 } cached)
+            return ([.. cached.Ids], true);
 
         var page = await SendAsync<WireCatalogPage>(
             new HttpRequestMessage(HttpMethod.Get, "api/v1/knowledge/catalog?type=Policy&pageSize=100"), token);
@@ -139,11 +150,15 @@ internal sealed partial class RuleEngineClient(
         if (page.ReleaseId is null || ids.Length == 0)
             throw new RuleEngineUnavailableException(KundaliRuleEngineUnavailableReasons.CatalogUnavailable, (int)HttpStatusCode.OK);
 
-        await TryCacheSetAsync(PoliciesKey, new CachedPolicies(ids), clock.GetUtcNow() + options.PolicyCacheDuration, token);
-        return ids;
+        if (page.ReleaseId != activeRelease)
+            return (ids, false);
+
+        await TryCacheSetAsync(key, new CachedPolicies(ids), clock.GetUtcNow() + options.PolicyCacheDuration, token);
+        return (ids, true);
     }
 
-    private async Task<WireEvaluationResponse> EvaluatePolicyAsync(WireEvaluationRequest request, CancellationToken token)
+    private async Task<WireEvaluationResponse> EvaluatePolicyAsync(WireEvaluationRequest request, string policiesKey,
+        CancellationToken token)
     {
         try
         {
@@ -155,7 +170,7 @@ internal sealed partial class RuleEngineClient(
         catch (RuleEngineUnavailableException exception) when (exception.Status == (int)HttpStatusCode.BadRequest)
         {
             // Most likely a policy the cached list still names but a newly activated release dropped.
-            await TryCacheRemoveAsync(PoliciesKey, token);
+            await TryCacheRemoveAsync(policiesKey, token);
             throw;
         }
     }
@@ -219,8 +234,8 @@ internal sealed partial class RuleEngineClient(
     private static partial void LogCacheFailure(ILogger logger, string operation, Exception exception);
 
     [LoggerMessage(EventId = 7301, Level = LogLevel.Information,
-        Message = "Rule engine evaluated Kundali yogas with release {Release}: {Findings} findings, {Present} present, {DurationMs} ms")]
-    private static partial void LogEvaluated(ILogger logger, string? release, int findings, int present, double durationMs);
+        Message = "Rule engine {Outcome} Kundali yogas with release {Release}: {Findings} findings, {Present} present, {DurationMs} ms")]
+    private static partial void LogAnswered(ILogger logger, string outcome, string? release, int findings, int present, double durationMs);
 
     [LoggerMessage(EventId = 7302, Level = LogLevel.Warning,
         Message = "Rule engine unavailable ({Reason}, status {Status}, {DurationMs} ms); Kundali yogas fall back to Star's own rules")]

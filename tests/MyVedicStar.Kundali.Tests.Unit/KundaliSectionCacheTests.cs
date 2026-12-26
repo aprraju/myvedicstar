@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using MyVedicStar.Caching;
 using MyVedicStar.Kundali.Business;
 using MyVedicStar.Kundali.Integration;
+using MyVedicStar.Kundali.Integration.RuleEngine;
 using MyVedicStar.Kundali.Shared;
 using MyVedicStar.Kundali.Tests.Unit.RuleEngine;
 using MyVedicStar.VedicProfiles.Shared;
@@ -24,6 +25,7 @@ public sealed class KundaliSectionCacheTests : IDisposable
     private readonly IApplicationCache cache;
     private readonly IKundaliCalculationEngine engine = Substitute.For<IKundaliCalculationEngine>();
     private double? moon = 95;
+    private string gap = KundaliEngineReasons.RequiresExactBirthTime;
 
     public KundaliSectionCacheTests()
     {
@@ -37,12 +39,12 @@ public sealed class KundaliSectionCacheTests : IDisposable
 
     public void Dispose() => services.Dispose();
 
-    private static KundaliEngineTransits Transits(DateTimeOffset at) => new(
+    private KundaliEngineTransits Transits(DateTimeOffset at) => new(
         "Pisces", [new("Pisces", at.AddDays(-300), at.AddDays(200)), new("Aries", at.AddDays(200), at.AddDays(730))],
         "Gemini", [new("Gemini", at.AddDays(-90), at.AddDays(120))],
         new KundaliEngineSadeSati("Cancer", at.AddYears(-3), at.AddYears(4), false,
             [new KundaliEngineSadeSatiPhase("peak", "Cancer", at.AddYears(-1), at.AddYears(1))]),
-        [new KundaliEngineGap("Jupiter", KundaliEngineReasons.UnvalidatedReference)], 345.123456789, true, 75.5, false);
+        [new KundaliEngineGap("SadeSati", gap)], 345.123456789, true, 75.5, false);
 
     /// <summary>One read by a new account of a new profile.</summary>
     private Task<KundaliTransitsSection> Read(string ayanamsa = "Lahiri", DateTimeOffset? at = null)
@@ -98,6 +100,15 @@ public sealed class KundaliSectionCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task An_answer_with_a_withheld_position_is_not_kept()
+    {
+        gap = KundaliEngineReasons.UnvalidatedReference;
+        await Read();
+        await Read();
+        Calculated(2);
+    }
+
+    [Fact]
     public async Task An_asked_for_instant_is_always_calculated_and_never_kept()
     {
         var asked = clock.Now.AddYears(1);
@@ -130,6 +141,49 @@ public sealed class KundaliSectionCacheTests : IDisposable
         fake.ActiveRelease = "MVS-KB-NEXT";
         Assert.Equal("MVS-KB-NEXT", (await client.EvaluateNatalAsync(Chart(), Token)).Release);
         Assert.Equal(9, fake.EvaluationRequests.Count);
+    }
+
+    [Fact]
+    public async Task A_new_release_is_evaluated_with_its_own_policies()
+    {
+        var fake = new FakeRuleEngine { Policies = [FakeRuleEngine.Lunar, FakeRuleEngine.Mahapurusha] };
+        var client = fake.Client(cache: cache);
+        await client.EvaluateNatalAsync(Chart(), Token);
+
+        fake.ActiveRelease = "MVS-KB-NEXT";
+        fake.Policies = [.. fake.Policies, FakeRuleEngine.Modern];
+        var next = await client.EvaluateNatalAsync(Chart(), Token);
+
+        Assert.Equal(2 + 3, fake.EvaluationRequests.Count);
+        Assert.Contains(next.Findings, finding => finding.RuleId == "DOSHA_KAAL_SARP");
+    }
+
+    [Fact]
+    public async Task Findings_from_another_releases_policy_list_are_not_kept()
+    {
+        var fake = new FakeRuleEngine { CatalogRelease = "MVS-KB-NEXT" };
+        var client = fake.Client(cache: cache);
+        await client.EvaluateNatalAsync(Chart(), Token);
+        fake.CatalogRelease = null;
+        await client.EvaluateNatalAsync(Chart(), Token);
+
+        Assert.Equal(2, fake.Requests.Count(request => request.EndsWith("/catalog", StringComparison.Ordinal)));
+        Assert.Equal(6, fake.EvaluationRequests.Count);
+    }
+
+    [Fact]
+    public async Task Findings_are_kept_per_language()
+    {
+        var fake = new FakeRuleEngine();
+        foreach (var locale in new[] { "en", "te", "te" })
+        {
+            await fake.Client(new RuleEngineOptions
+            {
+                BaseUrl = new Uri("https://rule-engine.test/"), Scope = "api://test/.default", Locale = locale,
+            }, cache: cache).EvaluateNatalAsync(Chart(), Token);
+        }
+
+        Assert.Equal(6, fake.EvaluationRequests.Count);
     }
 
     [Fact]

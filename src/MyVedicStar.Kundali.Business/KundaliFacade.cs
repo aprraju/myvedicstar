@@ -1466,7 +1466,9 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
             return (cached.ComputedAt, cached.Transits);
 
         var transits = calculationEngine.CalculateTransits(new KundaliTransitQuery(input, now, displayTimezone));
-        await WriteCacheAsync(key, new CachedTransits(now, transits), now + TransitFreshnessFor, token);
+        // An answer with a withheld position is not kept, so one bad moment is not shown to everyone for half an hour.
+        if (transits.Gaps.All(gap => gap.Reason != KundaliEngineReasons.UnvalidatedReference))
+            await WriteCacheAsync(key, new CachedTransits(now, transits), now + TransitFreshnessFor, token);
         return (now, transits);
     }
 

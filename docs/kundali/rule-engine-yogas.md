@@ -16,11 +16,11 @@ whole answer whenever the engine is off or gives no answer.
    without an exact birth time). No name, date, time, place or profile id is sent.
 3. `IKundaliRuleEngine` (Business port) is implemented by `RuleEngineClient` (Integration):
    - `GET api/v1/knowledge/releases/active` on every read. Findings of the same chart, locale and release
-     (id and manifest hash) are reused for up to 12 hours, so a warm read is this one call. A withdrawn
+     (id and manifest hash) are reused for up to 2 hours, so a warm read is this one call. A withdrawn
      release stops being served at once, because the engine then no longer names it as active. A fix to
-     the engine's own code under the same release can take up to 12 hours to show.
+     the engine's own code under the same release can take up to 2 hours to show.
    - `GET api/v1/knowledge/catalog?type=Policy` lists the active release's tradition policies
-     (cached 5 minutes); the engine evaluates one policy per call.
+     (cached 5 minutes per release); the engine evaluates one policy per call.
    - `POST api/v1/evaluations` once per policy, in parallel (contract version `1.0`, scope `Natal`).
    - Nothing else. The per-rule catalog entries (`knowledge/catalog/Rule/{id}`: sources, citations,
      category) are not read, and the findings' `sourceIds` are ignored. A cold read is therefore one
