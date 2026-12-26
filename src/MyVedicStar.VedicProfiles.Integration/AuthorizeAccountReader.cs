@@ -26,6 +26,7 @@ public static class VedicProfilesIntegrationRegistration
     public static IServiceCollection AddVedicProfilesIntegration(this IServiceCollection services)
     {
         services.AddScoped<IVedicProfileAccountReader, AuthorizeAccountReader>();
+        services.AddScoped<IAccountDataParticipant, VedicProfilesAccountData>();
         return services;
     }
 }

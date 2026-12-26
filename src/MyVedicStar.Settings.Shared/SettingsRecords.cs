@@ -12,4 +12,6 @@ public interface ISettingsRepository
     Task<IReadOnlyList<SavedLocationData>> LocationsAsync(Guid userId, CancellationToken token);
     Task<SavedLocationData> AddAsync(SavedLocationData location, CancellationToken token);
     Task<SettingsData> DeleteAsync(Guid userId, Guid locationId, CancellationToken token);
+    /// <summary>Removes the settings and every saved location of the account.</summary>
+    Task DeleteAllAsync(Guid userId, CancellationToken token);
 }

@@ -66,6 +66,7 @@ public static class KundaliIntegrationRegistration
     public static IServiceCollection AddKundaliIntegration(this IServiceCollection services)
     {
         services.AddScoped<IKundaliProfileReader, KundaliProfileReader>();
+        services.AddScoped<IAccountDataParticipant, KundaliAccountData>();
         services.AddKundaliAstronomyMetadata();
         services.AddKundaliCalculationEngine();
         services.AddKundaliDivisionalMapper();

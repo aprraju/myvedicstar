@@ -68,6 +68,8 @@ public sealed partial class SharedHostTests
             "GET api/v1/auth/profile",
             "PATCH api/v1/auth/profile",
             "POST api/v1/auth/profile/sync",
+            "GET api/v1/auth/account/export",
+            "DELETE api/v1/auth/account",
             "GET api/v1/settings",
             "PUT api/v1/settings",
             "GET api/v1/settings/locations",

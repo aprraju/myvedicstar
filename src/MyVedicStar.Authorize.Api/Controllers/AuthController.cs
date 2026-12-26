@@ -88,4 +88,37 @@ public sealed class AuthController : ControllerBase
         await _authorizeFacade.LogoutAsync(User, _clientIpResolver.Resolve(HttpContext), sessionId, cancellationToken);
         return NoContent();
     }
+
+    /// <summary>Everything kept for the signed-in user: account, sign-ins, settings, places, Vedic profiles and Kundali
+    /// choices. Charts are not included, because they are calculated from the profiles.</summary>
+    [HttpGet("account/export")]
+    [EnableRateLimiting(RateLimitPolicyNames.AstrologyExpensive)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType<IReadOnlyDictionary<string, object>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
+    public async Task<ActionResult<IReadOnlyDictionary<string, object>>> ExportAccount(
+        [FromServices] IAccountDataFacade accountData, CancellationToken token)
+    {
+        var export = await accountData.ExportAsync(User, token);
+        Response.Headers.ContentDisposition = "attachment; filename=\"myvedicstar-data.json\"";
+        return Ok(export);
+    }
+
+    /// <summary>Deletes the signed-in user's account and everything kept for it, for good. After an error the account is
+    /// still there, and the request can be repeated. The identity at the sign-in provider is not touched, so signing in
+    /// again starts a new, empty account.</summary>
+    [HttpDelete("account")]
+    [EnableRateLimiting(RateLimitPolicyNames.AstrologyExpensive)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
+    public async Task<IActionResult> DeleteAccount([FromServices] IAccountDataFacade accountData, CancellationToken token)
+    {
+        await accountData.DeleteAsync(User, token);
+        return NoContent();
+    }
 }

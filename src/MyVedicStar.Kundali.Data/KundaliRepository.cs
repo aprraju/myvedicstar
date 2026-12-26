@@ -219,6 +219,22 @@ internal sealed class KundaliRepository(KundaliDbContext context, TimeProvider c
     }
 
 
+    public async Task<IReadOnlyList<Guid>> ProfilesWithDataAsync(Guid accountId, CancellationToken token) =>
+        await context.Aggregates.Where(x => x.UserId == accountId).Select(x => x.ProfileId)
+            .Union(context.Revisions.Where(x => x.UserId == accountId).Select(x => x.ProfileId))
+            .Union(context.InputSnapshots.Where(x => x.UserId == accountId).Select(x => x.ProfileId))
+            .Union(context.Preferences.Where(x => x.UserId == accountId).Select(x => x.ProfileId))
+            .Union(context.AlertPreferences.Where(x => x.UserId == accountId).Select(x => x.ProfileId))
+            .Union(context.Comparisons.Where(x => x.UserId == accountId).Select(x => x.ProfileAId))
+            .Union(context.Comparisons.Where(x => x.UserId == accountId).Select(x => x.ProfileBId))
+            .Union(context.Reports.Where(x => x.UserId == accountId).Select(x => x.ProfileId))
+            .Union(context.Varshaphal.Where(x => x.UserId == accountId).Select(x => x.ProfileId))
+            .Union(context.Interpretations.Where(x => x.UserId == accountId).Select(x => x.ProfileId))
+            .ToListAsync(token);
+
+    public Task DeleteChangeLogAsync(Guid accountId, CancellationToken token) =>
+        context.ProfileInvalidations.Where(x => x.UserId == accountId).ExecuteDeleteAsync(token);
+
     public async Task<int> DeleteForProfileAsync(Guid accountId, Guid profileId, CancellationToken token)
     {
         // The context retries transient failures, and such a context refuses a transaction that the caller opens on its

@@ -20,6 +20,8 @@ const kundali = '/kundali/{profileId}';
 
 /** Every business route. `contract.spec.ts` compares this list with the API's own OpenAPI document. */
 export const routes: readonly Route[] = [
+  route('DELETE', 'write', EXPENSIVE)('/auth/account'),
+  calculate('/auth/account/export'),
   post('/auth/login'),
   post('/auth/logout'),
   read('/auth/profile'),

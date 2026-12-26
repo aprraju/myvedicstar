@@ -101,6 +101,13 @@ public interface IKundaliRepository
     /// </summary>
     Task StoreComparisonAsync(Guid accountId, KundaliStoredComparison comparison, CancellationToken token);
 
+    /// <summary>The ids of every profile this module keeps data of, whether or not the profile still exists. The log of
+    /// profile changes does not count.</summary>
+    Task<IReadOnlyList<Guid>> ProfilesWithDataAsync(Guid accountId, CancellationToken token);
+
+    /// <summary>Removes the log of profile changes. It holds only ids and outlives a profile, but not the account.</summary>
+    Task DeleteChangeLogAsync(Guid accountId, CancellationToken token);
+
     /// <summary>
     /// Applies one profile revision change to this module's state atomically (KUN-22): the aggregate's
     /// <c>ProfileRevision</c> is advanced (compare-and-swap on the previous value), the aggregate revision is bumped and

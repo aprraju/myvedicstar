@@ -1,3 +1,4 @@
+using MyVedicStar.Authorize.Business;
 using Microsoft.Extensions.Configuration;
 using MyVedicStar.Authorize.Business.Users;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,7 @@ public static class SettingsBusinessRegistration
         { services.AddScoped<ISettingsFacade, DisabledSettingsFacade>(); return services; }
         services.AddSettingsData(); services.AddSettingsIntegration(configuration);
         services.AddScoped<IAccountSignInHandler, AccountSettingsSignInHandler>();
+        services.AddScoped<IAccountDataParticipant, SettingsAccountData>();
         services.AddScoped<ISettingsFacade, SettingsFacade>(); return services;
     }
 }
