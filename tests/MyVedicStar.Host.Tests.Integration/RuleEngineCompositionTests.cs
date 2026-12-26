@@ -52,7 +52,7 @@ public sealed class RuleEngineCompositionTests
         Assert.False(outcome.IsAvailable);
         Assert.Equal(KundaliRuleEngineUnavailableReasons.CatalogUnavailable, outcome.UnavailableReason);
         var request = Assert.Single(handler.Requests);
-        Assert.Equal("https://rule-engine.test/api/v1/knowledge/catalog?type=Policy&pageSize=100", request.Uri);
+        Assert.Equal("https://rule-engine.test/api/v1/knowledge/releases/active", request.Uri);
         Assert.Equal("Bearer fake-token", request.Authorization);
         Assert.Equal([Scope], credential.Scopes);
     }

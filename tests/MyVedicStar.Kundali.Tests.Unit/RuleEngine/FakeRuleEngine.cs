@@ -28,6 +28,12 @@ internal sealed class FakeRuleEngine : HttpMessageHandler
     /// <summary>Delay before answering, to exercise the client's time budget.</summary>
     public TimeSpan Delay { get; set; } = TimeSpan.Zero;
 
+    /// <summary>The release the engine says is active.</summary>
+    public string ActiveRelease { get; set; } = Release;
+
+    /// <summary>The release evaluations answer under; the active one unless a test makes them differ.</summary>
+    public string? EvaluatedRelease { get; set; }
+
     public int Calls { get; private set; }
 
     public List<JsonNode> EvaluationRequests { get; } = [];
@@ -59,6 +65,8 @@ internal sealed class FakeRuleEngine : HttpMessageHandler
             return Json(status, new JsonObject { ["title"] = "Catalog unavailable" });
 
         var path = request.RequestUri!.AbsolutePath;
+        if (request.Method == HttpMethod.Get && path == "/api/v1/knowledge/releases/active")
+            return Json(HttpStatusCode.OK, new JsonObject { ["releaseId"] = ActiveRelease, ["manifestSha256"] = "m", ["status"] = "Active" });
         if (request.Method == HttpMethod.Get && path == "/api/v1/knowledge/catalog")
             return Json(HttpStatusCode.OK, PolicyPage());
         if (request.Method == HttpMethod.Post && path == "/api/v1/evaluations")
@@ -82,7 +90,7 @@ internal sealed class FakeRuleEngine : HttpMessageHandler
         ["releaseId"] = Release,
     };
 
-    private static JsonObject Evaluation(string policy)
+    private JsonObject Evaluation(string policy)
     {
         var findings = new JsonArray();
         var evidence = new JsonArray();
@@ -145,7 +153,7 @@ internal sealed class FakeRuleEngine : HttpMessageHandler
             ["evaluationId"] = "e1",
             ["inputFactsHash"] = "h",
             ["calculationEngineVersion"] = "v",
-            ["knowledgeBaseRelease"] = Release,
+            ["knowledgeBaseRelease"] = EvaluatedRelease ?? ActiveRelease,
             ["manifestSha256"] = "m",
             ["rulesRuntimeVersion"] = "0.1.0",
             ["scope"] = "Natal",
@@ -185,8 +193,9 @@ internal sealed class FakeRuleEngine : HttpMessageHandler
         Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
     };
 
-    /// <summary>The real client over this fake, with a no-op cache and a short time budget.</summary>
-    public RuleEngineClient Client(RuleEngineOptions? options = null, RuleEngineCircuit? circuit = null)
+    /// <summary>The real client over this fake, with a no-op cache unless one is given, and a short time budget.</summary>
+    public RuleEngineClient Client(RuleEngineOptions? options = null, RuleEngineCircuit? circuit = null,
+        IApplicationCache? cache = null)
     {
         var settings = Options.Create(options ?? new RuleEngineOptions
         {
@@ -198,7 +207,7 @@ internal sealed class FakeRuleEngine : HttpMessageHandler
             new HttpClient(this) { BaseAddress = settings.Value.BaseUrl },
             settings,
             circuit ?? new RuleEngineCircuit(settings, TimeProvider.System),
-            Substitute.For<IApplicationCache>(),
+            cache ?? Substitute.For<IApplicationCache>(),
             TimeProvider.System,
             NullLogger<RuleEngineClient>.Instance);
     }

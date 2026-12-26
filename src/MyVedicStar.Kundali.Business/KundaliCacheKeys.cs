@@ -47,6 +47,20 @@ public static class KundaliCacheKeys
     public static string Section(string revisionKey, Guid profileId, string section) =>
         Hash(Category, "section", [("revision", revisionKey), ("profile", profileId.ToString("N")), ("section", section)]);
 
+    /// <summary>
+    /// The transits of "now". Shared by every account on purpose: they depend only on the versions, the ayanamsa and
+    /// the natal Moon's sign (null when it is withheld), so the entry holds nothing personal.
+    /// </summary>
+    public static string CurrentTransits(KundaliProvenance provenance, int? moonSign) =>
+        Hash(Category, "transits", [
+            ("engine", provenance.EngineVersion),
+            ("ephemeris", provenance.EphemerisVersion),
+            ("rules", provenance.RuleSetVersion),
+            ("tzdb", provenance.TimezoneDataVersion),
+            ("ayanamsa", provenance.Ayanamsa),
+            ("moon", moonSign?.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        ]);
+
     /// <summary>The revision-summary envelope returned with the aggregate.</summary>
     public static string View(string revisionKey, Guid profileId) =>
         Hash(Category, "view", [("revision", revisionKey), ("profile", profileId.ToString("N"))]);

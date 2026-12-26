@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -13,12 +14,15 @@ namespace MyVedicStar.Kundali.Integration.RuleEngine;
 /// <summary>
 /// The Rule Engine adapter for <see cref="IKundaliRuleEngine"/>. For one chart it:
 /// <list type="number">
+/// <item>asks the engine for its active release, on every read, so a withdrawn release is never served from a cache;</item>
+/// <item>reuses the findings of the same chart and release when they are cached; otherwise:</item>
 /// <item>reads the tradition policies of the active release (cached briefly);</item>
 /// <item>evaluates the chart once per policy, in parallel (the engine evaluates one policy per call);</item>
 /// <item>joins each finding with its rendered template text.</item>
 /// </list>
 /// Only content is read: the rules' sources and citations are never fetched or forwarded (the engine keeps its
-/// provenance for audit), so a cold read costs one catalog call (cached) plus one evaluation per policy.
+/// provenance for audit), so a warm read costs one release call, and a cold one adds the catalog call (cached) and one
+/// evaluation per policy.
 /// Every failure becomes <see cref="KundaliRuleEngineOutcome.Unavailable"/>, logged once here as a warning, and opens a
 /// short cooldown so an outage does not slow every page. Only the caller's own cancellation propagates.
 /// </summary>
@@ -32,6 +36,9 @@ internal sealed partial class RuleEngineClient(
     ILogger<RuleEngineClient> logger) : IKundaliRuleEngine
 {
     private const string PoliciesKey = "kundali:rule-engine:policies:v1";
+
+    /// <summary>Backstop only: the key holds every input of an evaluation, so a changed chart or release is a new key.</summary>
+    private static readonly TimeSpan FindingsLifetime = TimeSpan.FromHours(12);
 
     public async Task<KundaliRuleEngineOutcome> EvaluateNatalAsync(KundaliRuleEngineChart chart, CancellationToken token)
     {
@@ -76,6 +83,15 @@ internal sealed partial class RuleEngineClient(
     private async Task<KundaliRuleEngineOutcome> EvaluateAsync(KundaliRuleEngineChart chart, RuleEngineOptions options,
         CancellationToken token)
     {
+        var active = await SendAsync<WireActiveRelease>(
+            new HttpRequestMessage(HttpMethod.Get, "api/v1/knowledge/releases/active"), token);
+        if (active.ReleaseId is not { Length: > 0 } activeRelease)
+            throw new RuleEngineUnavailableException(KundaliRuleEngineUnavailableReasons.CatalogUnavailable, (int)HttpStatusCode.OK);
+
+        var key = FindingsKey(active, chart, options.Locale);
+        if (await TryCacheGetAsync<CachedFindings>(key, token) is { } cached)
+            return KundaliRuleEngineOutcome.From(activeRelease, cached.Findings);
+
         var policies = await PoliciesAsync(options, token);
         var responses = await Task.WhenAll(policies.Select(policy =>
             EvaluatePolicyAsync(RuleEngineMapper.ToRequest(chart, policy, options.Locale), token)));
@@ -98,8 +114,17 @@ internal sealed partial class RuleEngineClient(
                      .Select(f => f.RuleId).Distinct(StringComparer.Ordinal))
             LogUnmapped(logger, unmapped);
 
+        // A release activated between the calls answers under another id; such findings are shown but not kept.
+        if (responses.All(response => response.KnowledgeBaseRelease == activeRelease))
+            await TryCacheSetAsync(key, new CachedFindings(findings), clock.GetUtcNow() + FindingsLifetime, token);
+
         return KundaliRuleEngineOutcome.From(release, findings);
     }
+
+    /// <summary>Hashed, so no chart fact appears in a key. The chart holds no name, date, place or profile id.</summary>
+    private static string FindingsKey(WireActiveRelease active, KundaliRuleEngineChart chart, string locale) =>
+        "kundali:rule-engine:findings:v1:" + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
+            new { active.ReleaseId, active.ManifestSha256, locale, chart })));
 
     /// <summary>The policy ids of the active release. An empty catalog means no eligible release.</summary>
     private async Task<string[]> PoliciesAsync(RuleEngineOptions options, CancellationToken token)
@@ -234,3 +259,6 @@ internal sealed class RuleEngineCircuit(IOptions<RuleEngineOptions> settings, Ti
 
 /// <summary>Cached policy ids of the active release.</summary>
 internal sealed record CachedPolicies(IReadOnlyList<string> Ids);
+
+/// <summary>Cached findings of one chart under one release.</summary>
+internal sealed record CachedFindings(IReadOnlyList<KundaliRuleEngineFinding> Findings);
