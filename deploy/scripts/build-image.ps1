@@ -49,10 +49,14 @@ else {
     New-Item -ItemType Directory -Path $publishDir | Out-Null
 
     try {
+        # Compiled ahead of time for the image's platform, so the first requests after a start do not wait for it.
         Write-Host "Publishing $Api ($ImageTag)..."
         & dotnet publish (Join-Path $RepositoryRoot "src/$ApiProject/$ApiProject.csproj") `
             --configuration Release `
             --output $publishDir `
+            --runtime linux-x64 `
+            --self-contained false `
+            -p:PublishReadyToRun=true `
             -p:UseAppHost=false `
             "-p:SourceRevisionId=$ImageTag" | Out-Host
         if ($LASTEXITCODE -ne 0) {

@@ -199,7 +199,8 @@ internal sealed class FakeRuleEngine : HttpMessageHandler
         Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
     };
 
-    /// <summary>The real client over this fake, with a no-op cache unless one is given, and a short time budget.</summary>
+    /// <summary>The real client over this fake, with a no-op cache unless one is given. The time budget is long, so a busy
+    /// machine cannot end it early; a test of the budget passes its own.</summary>
     public RuleEngineClient Client(RuleEngineOptions? options = null, RuleEngineCircuit? circuit = null,
         IApplicationCache? cache = null)
     {
@@ -207,7 +208,7 @@ internal sealed class FakeRuleEngine : HttpMessageHandler
         {
             BaseUrl = new Uri("https://rule-engine.test/"),
             Scope = "api://test/.default",
-            Timeout = TimeSpan.FromSeconds(2),
+            Timeout = TimeSpan.FromSeconds(30),
         });
         return new RuleEngineClient(
             new HttpClient(this) { BaseAddress = settings.Value.BaseUrl },

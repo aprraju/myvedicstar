@@ -73,6 +73,8 @@ public static class MyVedicStarApiModule
         services.AddOpenTelemetry().WithMetrics(metrics => metrics.AddMeter(MyVedicStar.Shared.Caching.CacheMetrics.MeterName, MyVedicStar.Caching.ApplicationCacheMetrics.MeterName, "Npgsql"))
             .WithTracing(tracing => tracing.AddSource("Npgsql"));
         services.AddHostedService<TokenValidationWarmupService>();
+        services.AddOptions<WarmupOptions>().Bind(configuration.GetSection(WarmupOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddHostedService<StartupWarmupService>();
         return services;
     }
 }

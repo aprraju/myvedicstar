@@ -8,10 +8,11 @@ namespace MyVedicStar.Authorize.Data.Persistence;
 
 /// <summary>
 /// Pays the one-off database costs of a new replica in the background instead of in the first sign-in: acquiring the
-/// managed-identity token, opening a TLS connection into the pool, building the EF model and compiling the query
+/// managed-identity token, opening the pool's TLS connections, building the EF model and compiling the query
 /// pipeline. Runs alongside startup, never delays it, and failures only log (the readiness check reports real outages).
 /// </summary>
-internal sealed partial class DatabaseWarmupHostedService(IServiceScopeFactory scopeFactory, ILogger<DatabaseWarmupHostedService> logger)
+internal sealed partial class DatabaseWarmupHostedService(IServiceScopeFactory scopeFactory, AuthorizeDatabaseDataSource dataSource,
+    ILogger<DatabaseWarmupHostedService> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -25,6 +26,10 @@ internal sealed partial class DatabaseWarmupHostedService(IServiceScopeFactory s
                 .Where(user => user.Issuer == string.Empty && user.ExternalId == string.Empty)
                 .Select(user => user.Id)
                 .FirstOrDefaultAsync(stoppingToken);
+            // Every module's EF model, so its first request does not build it.
+            foreach (var module in scope.ServiceProvider.GetServices<DbContextOptions>())
+                _ = ((DbContext)scope.ServiceProvider.GetRequiredService(module.ContextType)).Model;
+            await dataSource.OpenMinimumAsync(stoppingToken);
             var duration = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             LogWarmedUp(logger, duration);
         }
