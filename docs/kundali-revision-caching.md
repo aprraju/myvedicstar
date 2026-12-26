@@ -31,6 +31,17 @@ A cache read, write or remove failure is a miss, never an error. After computing
 revision moved while the payload was being built, the payload is discarded as 409 `ProfileChanged` and not cached.
 That is the compare-and-swap for read paths.
 
+## Transits of "now"
+
+`GET .../sections/transits` without `at` reuses the engine's answer for the 30 minutes that the response already states
+in `expiresAt`. The Saturn and Jupiter ingress search is the slowest calculation of the module, and its answer depends
+only on the versions, the ayanamsa and the natal Moon's sign. The entry is therefore shared by every account and holds
+nothing personal. `referenceInstant` and `computedAt` are those of the calculation, not of the read. A request with `at`
+is always calculated, and an answer in which a position is withheld is not kept. Ownership is checked on every read.
+
+Rule engine findings are cached too, see `kundali/rule-engine-yogas.md`. The other sections are not cached: the
+calculation is a small part of their time, most of which is the ownership and settings reads that a cache cannot skip.
+
 ## Freshness on the envelope
 
 Every section payload and the aggregate view carry:

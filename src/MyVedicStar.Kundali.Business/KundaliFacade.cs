@@ -1388,17 +1388,16 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
         if (!ZoneIsResolvable(displayTimezone))
             throw new ValidationException(KundaliErrors.InvalidTimezone);
 
-        var computedAt = clock.GetUtcNow();
-        var referenceInstant = at ?? computedAt;
-
         var unsupported = new List<KundaliUnsupportedField>();
 
         // Transit positions are computed for the reference instant, not for the birth instant. Reusing the natal
         // engine call would answer a different question.
-        var transits = calculationEngine.CalculateTransits(new KundaliTransitQuery(
-            new KundaliEngineInput(display.BirthDate, display.BirthTimeMode, display.BirthTime, display.Latitude,
-                display.Longitude, display.TimezoneId, metadata.Ayanamsa),
-            referenceInstant, displayTimezone));
+        var input = new KundaliEngineInput(display.BirthDate, display.BirthTimeMode, display.BirthTime,
+            display.Latitude, display.Longitude, display.TimezoneId, metadata.Ayanamsa);
+        var (computedAt, transits) = at is { } asked
+            ? (clock.GetUtcNow(), calculationEngine.CalculateTransits(new KundaliTransitQuery(input, asked, displayTimezone)))
+            : await CurrentTransitsAsync(input, metadata.Ayanamsa, displayTimezone, token);
+        var referenceInstant = at ?? computedAt;
 
         foreach (var gap in transits.Gaps)
             AddUnsupported(unsupported, gap.Path, gap.Reason);
@@ -1448,6 +1447,32 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
         return new KundaliTransitsSection(referenceInstant, displayTimezone, computedAt,
             computedAt.Add(TransitFreshnessFor), saturn, jupiter, sadeSati, dated, unsupported);
     }
+
+    /// <summary>
+    /// The transits of "now", reused for as long as the response says they are valid. The ingress search is by far the
+    /// slowest calculation of the module and its answer is the same for everyone with the same ayanamsa and Moon sign.
+    /// The instant is kept with the answer, so a reused one still states when it was computed.
+    /// </summary>
+    private async Task<(DateTimeOffset ComputedAt, KundaliEngineTransits Transits)> CurrentTransitsAsync(
+        KundaliEngineInput input, string ayanamsa, string displayTimezone, CancellationToken token)
+    {
+        var now = clock.GetUtcNow();
+        var moon = calculationEngine.Calculate(input).SiderealMoonLongitude;
+        var key = KundaliCacheKeys.CurrentTransits(new KundaliProvenance(versions.Engine, versions.Ephemeris,
+                $"{versions.RuleSet},{AyanamsaRulesVersion}", versions.TimezoneData, ayanamsa),
+            moon is { } longitude ? (int)Math.Floor((longitude % 360 + 360) % 360 / 30) % 12 : null);
+
+        if (await ReadCacheAsync<CachedTransits>(key, token) is { } cached && now < cached.ComputedAt + TransitFreshnessFor)
+            return (cached.ComputedAt, cached.Transits);
+
+        var transits = calculationEngine.CalculateTransits(new KundaliTransitQuery(input, now, displayTimezone));
+        // An answer with a withheld position is not kept, so one bad moment is not shown to everyone for half an hour.
+        if (transits.Gaps.All(gap => gap.Reason != KundaliEngineReasons.UnvalidatedReference))
+            await WriteCacheAsync(key, new CachedTransits(now, transits), now + TransitFreshnessFor, token);
+        return (now, transits);
+    }
+
+    internal sealed record CachedTransits(DateTimeOffset ComputedAt, KundaliEngineTransits Transits);
 
     public async Task<IReadOnlyList<KundaliAlertPreference>> GetAlertsAsync(ClaimsPrincipal user, Guid profileId,
         CancellationToken token)

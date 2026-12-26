@@ -110,7 +110,7 @@ public sealed class RuleEngineYogasIntegrationTests
         foreach (var provenance in new[] { "\"source\"", "citation", "locator", "\"basis\"", "classical texts", "MVS-KB",
                      "ruleId", "\"release\"", "SRC-", "BJ1885", "BS1884" })
             Assert.DoesNotContain(provenance, json, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(1 + 3, fake.Requests.Count);
+        Assert.Equal(1 + 1 + 3, fake.Requests.Count);
         Assert.DoesNotContain(fake.Requests, r => r.Contains("/knowledge/catalog/Rule/", StringComparison.Ordinal));
     }
 
