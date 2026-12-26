@@ -38,6 +38,25 @@ public sealed class ManagedIdentityDatabaseTests
     }
 
     [Theory]
+    [InlineData("", 6)]
+    [InlineData(";Minimum Pool Size=2", 2)]
+    [InlineData(";Maximum Pool Size=3", 3)]
+    [InlineData(";Pooling=false", 0)]
+    public void Pool_KeepsTheMinimumOpen_UnlessTheConnectionStringSaysOtherwise(string extra, int expected)
+    {
+        var options = new DatabaseOptions { ConnectionString = "Host=localhost;Database=test;Username=test" + extra };
+        using var pool = new AuthorizeDatabaseDataSource(options);
+        Assert.Equal(expected, pool.MinimumConnections);
+    }
+
+    [Fact]
+    public void ManagedIdentity_KeepsTheMinimumOpen()
+    {
+        using var pool = new AuthorizeDatabaseDataSource(ValidOptions());
+        Assert.Equal(6, new NpgsqlConnectionStringBuilder(pool.Source.ConnectionString).MinPoolSize);
+    }
+
+    [Theory]
     [InlineData(SslMode.Disable)]
     [InlineData(SslMode.Allow)]
     [InlineData(SslMode.Prefer)]

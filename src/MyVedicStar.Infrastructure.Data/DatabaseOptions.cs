@@ -42,6 +42,14 @@ public sealed class DatabaseOptions : IValidatableObject
             GssEncryptionMode = Npgsql.GssEncryptionMode.Disable,
         }.ConnectionString;
 
+    /// <summary>
+    /// Connections kept open while the API is idle. Opening one costs a TLS handshake and, with managed identity, an
+    /// Entra sign-in at the server, and one page asks for several things at once. Keep the total of all replicas well
+    /// under the server's limit. Ignored when the connection string sets its own minimum.
+    /// </summary>
+    [Range(0, 20)]
+    public int MinimumConnections { get; set; } = 6;
+
     /// <summary>Maximum time a single database command may run.</summary>
     [Range(typeof(TimeSpan), "00:00:01", "00:10:00")]
     public TimeSpan CommandTimeout { get; set; }
