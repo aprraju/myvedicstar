@@ -28,6 +28,7 @@
     "ApiProtection__TrustedProxies__0": "10.2.0.0/23",
     "Observability__ServiceName": "myvedicstar-api",
     "ApiDocumentation__Published": "false",
+    "Security__GatewayCheck": "Report",
     "Caching__L2__Enabled": "true",
     "Warmup__Enabled": "true",
     "EmailSettings__Enabled": "true",
@@ -42,7 +43,8 @@
   ],
   "secrets": {
     "Integrations__MicrosoftGraph__ClientSecret": "microsoft-graph-client-secret",
-    "EmailSettings__Password": "EmailSettingsPassword"
+    "EmailSettings__Password": "EmailSettingsPassword",
+    "Security__OriginVerifySecret": "apim-origin-verify"
   },
   "probes": {
     "$comment": "Paths come from HealthChecks in src/MyVedicStar.API/appsettings.json; port matches ASPNETCORE_HTTP_PORTS.",
