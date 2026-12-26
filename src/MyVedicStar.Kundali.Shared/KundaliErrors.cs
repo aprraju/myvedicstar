@@ -7,6 +7,8 @@ public static class KundaliErrors
     public const string NotFound = "Kundali was not found.";
     public const string ProfileNotFound = "Vedic profile was not found.";
     public const string AlreadyRunning = "A Kundali generation is already running for this profile.";
+    public const string NotRetryable = "Only a failed Kundali generation can be retried.";
+    public const string StalePreferences = "The preferences were changed elsewhere. Reload and try again.";
     public const string StaleSnapshot = "The profile's birth details changed. Regenerate the Kundali.";
     public const string InvalidConfig = "The calculation settings are invalid or unsupported.";
     public const string InvalidBirthDate = "The birth date is outside the supported range for Kundali calculations.";
