@@ -25,6 +25,18 @@ test('retrying while a generation is waiting is a conflict', async ({ user }) =>
   });
 });
 
+test('transits of now are reused for 30 minutes, also for another profile with the same Moon sign', async ({
+  user,
+}) => {
+  type Transits = { computedAt: string; expiresAt: string };
+  const read = async (query = {}) =>
+    ok<Transits>(user.api.get(`${KUNDALI}/${(await user.profile()).id}/sections/transits`, { query }));
+  const first = await read();
+  expect(Date.parse(first.expiresAt) - Date.parse(first.computedAt)).toBe(30 * 60_000);
+  expect(await read()).toEqual(first);
+  expect((await read({ at: '2030-01-01T00:00:00Z' })).computedAt).not.toBe(first.computedAt);
+});
+
 test.describe('periods', () => {
   for (const system of ['vimshottari', 'yogini', 'chara'])
     test(`${system}: periods follow each other, and their parts fill them`, async ({ user }) => {

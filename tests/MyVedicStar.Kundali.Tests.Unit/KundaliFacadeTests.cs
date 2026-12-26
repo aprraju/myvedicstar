@@ -107,8 +107,8 @@ public sealed class KundaliFacadeTests : IDisposable
         internal const double JupiterLongitude = 200.25;
         internal const bool JupiterRetrograde = false;
 
-        public KundaliEngineResult Calculate(KundaliEngineInput input) =>
-            throw new NotSupportedException("This test only exercises transits.");
+        // Read for the natal Moon's sign only; the transit answer below does not depend on it.
+        public KundaliEngineResult Calculate(KundaliEngineInput input) => new(null, null, null, null, null, null, null, []);
 
         public KundaliEngineDashaTimeline CalculateDashaTimeline(KundaliDashaQuery query) =>
             throw new NotSupportedException("This test only exercises transits.");

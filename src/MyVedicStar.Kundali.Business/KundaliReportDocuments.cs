@@ -82,7 +82,7 @@ public sealed class KundaliStoredPdfReportBytes : KundaliReportPdfBytes
     /// The layout generation, carried in every document name. Raised whenever the document's content or design changes,
     /// so documents written by an earlier layout are recognised and rendered again.
     /// </summary>
-    internal const string LayoutVersion = "v2";
+    internal const string LayoutVersion = "v3";
 
     /// <inheritdoc />
     public override bool CanProduceBytes => _documents.IsAvailable;
@@ -150,6 +150,9 @@ public sealed record KundaliReportRenderContext(
     string? ProfileName,
     IReadOnlyDictionary<string, KundaliReportSectionContent> Sections)
 {
+    /// <summary>The account's chart style, in which every chart of the report is drawn.</summary>
+    public string ChartStyle { get; init; } = KundaliReportChartLayout.SouthIndian;
+
     /// <summary>True when the section has printable content.</summary>
     public bool HasContent(string section) =>
         Sections.TryGetValue(section, out var content) && content.HasContent;

@@ -78,6 +78,8 @@ internal sealed record WireEvidence(string EvidenceId, string Role, string? Clau
 
 internal sealed record WireRendered(string SectionKey, string Text);
 
+internal sealed record WireActiveRelease(string? ReleaseId, string? ManifestSha256);
+
 internal sealed record WireCatalogPage(IReadOnlyList<WireCatalogItem>? Items, string? ReleaseId);
 
 internal sealed record WireCatalogItem(string Type, string ItemId);

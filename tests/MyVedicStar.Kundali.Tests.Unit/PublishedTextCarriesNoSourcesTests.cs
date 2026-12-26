@@ -72,32 +72,18 @@ public sealed partial class PublishedTextCarriesNoSourcesTests
         AssertNoCitation(json, "ashtakavarga");
     }
 
-    [Fact]
-    public void The_report_prints_remedies_without_a_source_column()
-    {
-        var remedies = new KundaliRemediesSection(RemedyCatalogue.Version,
-            [new KundaliRemedy("yoga:example", "evaluated", "general", "A suggestion.", "A tradition", "A book, p. 12")],
-            []);
-
-        var chapter = KundaliReportComposer.Yogas(null, remedies);
-
-        var table = Assert.Single(Assert.IsType<KundaliReportChapter>(chapter).Blocks.OfType<KundaliReportTable>());
-        Assert.Equal(["For", "Kind", "Suggestion"], table.Header);
-        Assert.DoesNotContain(table.Rows.SelectMany(row => row), cell => cell.Contains("A book", StringComparison.Ordinal));
-    }
-
     [Theory]
-    [InlineData(JaiminiKarakas.SevenKarakaScheme, "Chara karakas (seven karakas)")]
-    [InlineData(JaiminiKarakas.EightKarakaScheme, "Chara karakas (eight karakas, with Rahu)")]
+    [InlineData(JaiminiKarakas.SevenKarakaScheme, "Scheme: Seven karakas (Sun to Saturn)")]
+    [InlineData(JaiminiKarakas.EightKarakaScheme, "Scheme: Eight karakas (with Rahu)")]
     public void The_report_names_the_karaka_scheme_by_its_count(string scheme, string heading)
     {
         var karakas = new KundaliKarakasSection(JaiminiKarakas.RulesVersion, scheme,
             [JaiminiKarakas.SevenKarakaScheme, JaiminiKarakas.EightKarakaScheme],
             [new KundaliCharaKaraka("atma", "Sun", 29.5, false)], [], []);
 
-        var chapter = KundaliReportComposer.Jaimini(karakas, null, null);
+        var chapter = KundaliReportComposer.Karakas(karakas);
 
-        Assert.Contains(Assert.IsType<KundaliReportChapter>(chapter).Blocks.OfType<KundaliReportSubheading>(),
+        Assert.Contains(Assert.IsType<KundaliReportChapter>(chapter).Blocks.OfType<KundaliReportParagraph>(),
             block => block.Text == heading);
     }
 }

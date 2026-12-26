@@ -30,10 +30,11 @@ internal sealed class KundaliAstronomyMetadataReader(
         // comes from the existing Settings store, which stays the single source of truth (no Kundali override).
         var provider = ProviderSelectionParser.ToKey(selection.Selection);
         // Published as the ayanamsa the sections are actually calculated in (true-chitra is calculated as Lahiri).
-        var ayanamsa = KundaliAyanamsas.Effective((await settings.GetAsync(user, token)).Ayanamsa);
+        var account = await settings.GetAsync(user, token);
+        var ayanamsa = KundaliAyanamsas.Effective(account.Ayanamsa);
 
         return new KundaliAstronomyMetadata(provider, EphemerisVersionFor(selection.Selection), ayanamsa,
-            HouseSystem, NodeType, Zodiac);
+            HouseSystem, NodeType, Zodiac, ChartStyle: account.ChartStyle);
     }
 
     /// <summary>

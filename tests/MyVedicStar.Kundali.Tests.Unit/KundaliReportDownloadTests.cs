@@ -224,9 +224,9 @@ public sealed class KundaliReportDownloadTests
         reportRenderer.IsAvailable.Returns(true);
         reportRenderer.IsCurrent(previous).Returns(false);
         reportRenderer.RenderAsync(default, default, default!, default, default, default).ReturnsForAnyArgs(
-            new KundaliReportRenderResult(true, "kundali-reports/new.v2.pdf", [], null));
+            new KundaliReportRenderResult(true, "kundali-reports/new.v3.pdf", [], null));
         reportStore.SettleAsync(default, default, default, default!, default, default, default!, default!, default)
-            .ReturnsForAnyArgs(ready with { DownloadUrl = "kundali-reports/new.v2.pdf" });
+            .ReturnsForAnyArgs(ready with { DownloadUrl = "kundali-reports/new.v3.pdf" });
 
         await Facade().RequestReportAsync(user, profileId,
             new KundaliReportRequest(KundaliReportVariants.Short, [KundaliSections.Overview]), Token);
@@ -274,13 +274,13 @@ public sealed class KundaliReportDownloadTests
         // No record points at the second one, as after a cancelled request or a failed second attempt.
         var folder = $"kundali-reports/{accountId:N}/{profileId:N}/";
         var other = $"kundali-reports/{accountId:N}/{Guid.NewGuid():N}/a.pdf";
-        documents.Put(folder + "a.v2.pdf", "%PDF");
+        documents.Put(folder + "a.v3.pdf", "%PDF");
         documents.Put(folder + "forgotten.pdf", "%PDF");
         documents.Put(other, "%PDF");
 
         await Facade().DeleteForProfileAsync(user, profileId, Token);
 
-        Assert.False(documents.Contains(folder + "a.v2.pdf"));
+        Assert.False(documents.Contains(folder + "a.v3.pdf"));
         Assert.False(documents.Contains(folder + "forgotten.pdf"));
         Assert.True(documents.Contains(other));
         await reportStore.Received(1).DeleteForProfileAsync(accountId, profileId, Token);
@@ -295,9 +295,9 @@ public sealed class KundaliReportDownloadTests
     public async Task A_report_whose_profile_was_deleted_meanwhile_leaves_no_document(bool cancelled, bool renderFails)
     {
         var reportId = Guid.NewGuid();
-        var saved = $"kundali-reports/{accountId:N}/{profileId:N}/{reportId:N}.v2.pdf";
+        var saved = $"kundali-reports/{accountId:N}/{profileId:N}/{reportId:N}.v3.pdf";
         using var request = new CancellationTokenSource();
-        var newer = $"kundali-reports/{accountId:N}/{profileId:N}/{Guid.NewGuid():N}.v2.pdf";
+        var newer = $"kundali-reports/{accountId:N}/{profileId:N}/{Guid.NewGuid():N}.v3.pdf";
         documents.Put(newer, "%PDF");
         var wasSaved = false;
         ArrangeReport(reportId, () =>
@@ -324,7 +324,7 @@ public sealed class KundaliReportDownloadTests
     public async Task A_failure_while_the_record_still_exists_keeps_the_document_and_the_error()
     {
         var reportId = Guid.NewGuid();
-        var saved = $"kundali-reports/{accountId:N}/{profileId:N}/{reportId:N}.v2.pdf";
+        var saved = $"kundali-reports/{accountId:N}/{profileId:N}/{reportId:N}.v3.pdf";
         ArrangeReport(reportId, () =>
         {
             documents.Put(saved, "%PDF");
@@ -375,7 +375,7 @@ public sealed class KundaliReportDownloadTests
 
         var reference = await producer.ProduceAsync(plan, Token);
 
-        Assert.Equal($"kundali-reports/{accountId:N}/{profileId:N}/{reportId:N}.v2.pdf", reference);
+        Assert.Equal($"kundali-reports/{accountId:N}/{profileId:N}/{reportId:N}.v3.pdf", reference);
         Assert.True(producer.IsCurrent(reference));
         Assert.False(producer.IsCurrent($"kundali-reports/{accountId:N}/{profileId:N}/{reportId:N}.pdf"));
         Assert.StartsWith("%PDF-1.4", documents.Text(reference), StringComparison.Ordinal);

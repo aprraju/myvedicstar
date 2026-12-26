@@ -160,5 +160,9 @@ public sealed class KundaliVarshaphalStoreTests(PostgresDatabaseFixture database
         await Assert.ThrowsAnyAsync<DbUpdateException>(() => store.SaveAsync(account, profile,
             Ready(2026) with { Status = KundaliVarshaphalStatuses.Withheld, Reason = null,
                 ReturnInstantUtc = null }, default));
+
+        // The context belongs to the whole request: a refused row must not be written again by its next save.
+        await context.SaveChangesAsync();
+        Assert.NotNull(await store.SaveAsync(account, profile, Ready(2026), default));
     }
 }
