@@ -65,6 +65,10 @@ public sealed record KundaliReportChart(
     /// <summary>Prints the house number beside each sign.</summary>
     public bool Numbered { get; init; }
 
+    /// <summary>Draws the chart by fixed signs (South Indian) whatever the account's chart style is, as the page does:
+    /// the values belong to signs and there is no first house to count from.</summary>
+    public bool FixedSigns { get; init; }
+
     /// <summary>When set, the chart is drawn by house 1 to 12, always in the North Indian layout, and the sign labels
     /// are not used: a house here is not a whole sign.</summary>
     public IReadOnlyList<KundaliReportChartHouse>? Houses { get; init; }

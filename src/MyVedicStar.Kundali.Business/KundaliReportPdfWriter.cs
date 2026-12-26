@@ -378,7 +378,8 @@ public static class KundaliReportPdfWriter
         var signs = KundaliSigns.All.ToList();
         var first = chart.AscendantSign is { } ascendant ? signs.IndexOf(ascendant) : -1;
         var byHouse = chart.Houses is not null;
-        var layout = byHouse ? KundaliReportChartLayout.NorthIndian : style;
+        var layout = byHouse ? KundaliReportChartLayout.NorthIndian
+            : chart.FixedSigns ? KundaliReportChartLayout.SouthIndian : style;
         foreach (var cell in KundaliReportChartLayout.For(layout))
         {
             string heading;

@@ -67,14 +67,15 @@ internal static class KundaliReportComposer
             Stated("Zone offset", basic.Birth.ZoneOffsetMinutes is { } offset ? Offset(offset) : null),
             Stated("Local time correction", basic.Birth.LocalMeanTimeCorrectionMinutes is { } correction
                 ? SignedMinutes(correction) : null),
-            Stated("LMT at birth", basic.Birth.LocalMeanTime?.ToString("HH:mm:ss", CultureInfo.InvariantCulture)),
+            Stated("LMT at birth", basic.Birth.LocalMeanTime?.ToString("MMM d, yyyy, HH:mm:ss",
+                CultureInfo.InvariantCulture)),
             Stated("UTC at birth", basic.Birth.Utc?.UtcDateTime.ToString("MMM d, yyyy, HH:mm:ss",
                 CultureInfo.InvariantCulture)),
         ]);
 
+        yield return new KundaliReportSubheading("Birth Panchang");
         if (basic.Panchang is { } p)
         {
-            yield return new KundaliReportSubheading("Birth Panchang");
             yield return new KundaliReportFacts([
                 Stated("Tithi", p.Tithi),
                 Stated("Paksha", p.Paksha),
@@ -93,9 +94,14 @@ internal static class KundaliReportComposer
                     + "sunrise-based values do not exist.", Muted: true);
         }
 
+        else
+        {
+            yield return Withheld(basic.Unsupported, "Panchang");
+        }
+
+        yield return new KundaliReportSubheading("Astronomical data");
         if (basic.Astronomy is { } a)
         {
-            yield return new KundaliReportSubheading("Astronomical data");
             yield return new KundaliReportFacts([
                 Stated("Ayanamsa", $"{Ayanamsa(a.Ayanamsa)} {Dms(a.AyanamsaDegrees)}"),
                 Stated("Julian day", a.JulianDayUt.ToString("0.00000", CultureInfo.InvariantCulture)),
@@ -103,7 +109,16 @@ internal static class KundaliReportComposer
                 Stated("Sidereal time", Hms(a.LocalSiderealTimeDegrees)),
             ]);
         }
+        else
+        {
+            yield return Withheld(basic.Unsupported, "Astronomy");
+        }
     }
+
+    /// <summary>Stands where a withheld part would be and says why it is missing, as the page does.</summary>
+    private static KundaliReportParagraph Withheld(IReadOnlyList<KundaliUnsupportedField> unsupported, string path) =>
+        new("Not available: " + FieldReason(unsupported.FirstOrDefault(gap => gap.Path == path)?.Reason
+            ?? KundaliUnsupportedReasons.EngineUnavailable) + ".", Muted: true);
 
     private static KundaliReportChapter AstrologicalOverview(KundaliOverview overview, string? tz)
     {
@@ -229,7 +244,11 @@ internal static class KundaliReportComposer
         widths.AddRange(vargas.Vargas.Select(_ => 1f));
         var notes = new List<KundaliReportBlock>();
         var charts = new List<KundaliReportChart>();
-        foreach (var varga in vargas.Vargas)
+        // One missing birth time withholds every chart for the same reason; it is said once, not sixteen times.
+        if (vargas.Vargas.Count > 1 && !vargas.Vargas.Any(Drawable)
+            && vargas.Vargas.Select(NotDrawn).Distinct(StringComparer.Ordinal).Count() == 1)
+            notes.Add(new KundaliReportParagraph("All divisional charts: " + NotDrawn(vargas.Vargas[0])));
+        else foreach (var varga in vargas.Vargas)
             AddChart(charts, notes, VargaTitle(varga), varga, degrees: false, planets: null, VargaArea(varga.Divisional));
 
         var blocks = new List<KundaliReportBlock>
@@ -354,8 +373,8 @@ internal static class KundaliReportComposer
             blocks.Add(new KundaliReportSubheading("Significators by planet"));
             blocks.Add(new KundaliReportParagraph("Houses each planet signifies: where its star lord sits, where it "
                 + "sits, what its star lord owns, what it owns."));
-            blocks.Add(new KundaliReportTable(["Planet", "Level 1", "Level 2", "Level 3", "Level 4"],
-                kp.PlanetSignificators.Select(planet => Row(planet.Planet, Numbers(planet.StarLordOccupies),
+            blocks.Add(new KundaliReportTable(["Planet", "Star lord", "Level 1", "Level 2", "Level 3", "Level 4"],
+                kp.PlanetSignificators.Select(planet => Row(planet.Planet, planet.StarLord, Numbers(planet.StarLordOccupies),
                     Numbers(planet.Occupies), Numbers(planet.StarLordOwns), Numbers(planet.Owns))).ToArray()));
         }
 
@@ -371,9 +390,13 @@ internal static class KundaliReportComposer
             new KundaliReportParagraph("Chara karakas rank the planets by degrees travelled in their sign; Sthira "
                 + "karakas are fixed."),
         };
-        if (karakas.Chara.Count > 0)
+        blocks.Add(new KundaliReportSubheading("Chara karakas"));
+        if (karakas.Chara.Count == 0)
         {
-            blocks.Add(new KundaliReportSubheading("Chara karakas"));
+            blocks.Add(Withheld(karakas.Unsupported, "Chara"));
+        }
+        else
+        {
             blocks.Add(new KundaliReportParagraph("Scheme: " + KarakaScheme(karakas.Scheme), Muted: true));
             blocks.Add(new KundaliReportTable(["Karaka", "Planet"], karakas.Chara.Select(k => Row(KarakaRole(k.Role),
                 $"{k.Graha} {DmsFloor(k.DegreesInSign)}" + (k.TiedWithPrevious ? " (tied with the karaka above)" : "")))
@@ -437,9 +460,11 @@ internal static class KundaliReportComposer
         if (upagrahas.TimeBasedReason is not null)
             blocks.Add(new KundaliReportParagraph("Gulika and Mandi are not shown: they need a validated ascendant and "
                 + "a sunrise and sunset on the birth day.", Muted: true));
-        blocks.Add(new KundaliReportTable(["Upagraha", "From", "Sign", "Degree in sign", "Nakshatra"],
+        blocks.Add(new KundaliReportSubheading("Upagraha positions"));
+        blocks.Add(new KundaliReportTable(["Upagraha", "From", "Longitude", "Sign", "Degree in sign", "Nakshatra"],
             upagrahas.Upagrahas.Select(u => Row(Humanize(u.Name),
-                string.Equals(u.Basis, "sun", StringComparison.OrdinalIgnoreCase) ? "Sun" : "Birth time", u.Sign,
+                string.Equals(u.Basis, "sun", StringComparison.OrdinalIgnoreCase) ? "Sun" : "Birth time",
+                DmsFloor(u.Longitude), u.Sign,
                 DmsFloor((double)u.DegreeWithinSign), $"{u.Nakshatra} (pada {Int(u.Pada)})")).ToArray()));
         if (upagrahas.Chart is { } chart)
             blocks.Add(new KundaliReportCharts([SignChart("Rashi chart with upagrahas", chart)]));
@@ -487,7 +512,7 @@ internal static class KundaliReportComposer
         if (planet.Combust is not { } combust) return NotAvailable;
         var state = combust ? "Combust" : "Not combust";
         if (planet.SunDistance is not { } distance) return state;
-        var basis = $"{state}: {Number(distance, "0.##")}\u00B0 from the Sun; ";
+        var basis = $"{state}: {Number(distance, "0.0")}\u00B0 from the Sun; ";
         return planet.CombustionOrb is { } orb
             ? basis + $"limit {Number(orb, "0.##")}\u00B0"
             : basis + "the nodes have no combustion limit";
@@ -769,7 +794,7 @@ internal static class KundaliReportComposer
                 KundaliSigns.All.Select((sign, index) => (sign, index)).ToDictionary(pair => pair.sign,
                     pair => (IReadOnlyList<KundaliReportChartLabel>)
                         [new KundaliReportChartLabel(Int(ashtakavarga.Sarva[pair.index]))], StringComparer.Ordinal),
-                null) { Caption = "Sarvashtakavarga: total bindus in each sign." }]));
+                null) { Caption = "Sarvashtakavarga: total bindus in each sign.", FixedSigns = true }]));
         }
 
         blocks.Add(new KundaliReportTable(["Planet", .. SignShort, "Total"], rows, widths));
@@ -818,11 +843,11 @@ internal static class KundaliReportComposer
                 + "bindus are the birth Ashtakavarga points of the sign being transited."),
             new KundaliReportParagraph($"Positions for {DateAndTime(gochar.At, tz)} ({tz})", Muted: true),
             new KundaliReportFacts([
-                new KundaliReportFact("Tarabala", gochar.Tara is { } tara
+                new KundaliReportFact("Tarabala (Moon\u2019s star)", gochar.Tara is { } tara
                     ? $"{Int(tara.Position)} \u00B7 {tara.Name}. {Humanize(tara.Quality)} \u00B7 from "
                         + $"{tara.JanmaNakshatra} to {tara.TransitNakshatra}"
                     : "Not available for this profile."),
-                new KundaliReportFact("Chandrabala", gochar.ChandraBala is { } chandra
+                new KundaliReportFact("Chandrabala (Moon\u2019s sign)", gochar.ChandraBala is { } chandra
                     ? $"House {Int(chandra.HouseFromMoon)} from the birth Moon. "
                         + (chandra.Favourable ? "Favourable" : "Unfavourable")
                     : "Not available for this profile."),
@@ -1179,16 +1204,17 @@ internal static class KundaliReportComposer
         chart.Precision.Status is "validated" or "provisional"
         && chart.Houses.Any(house => house.Placements.Count > 0);
 
+    private static string NotDrawn(KundaliChartsSection chart) =>
+        "This chart cannot be drawn yet, because its planetary positions have not been calculated."
+        + (chart.Precision.Status == "unvalidated-reference" ? " These positions have not been validated yet." : "")
+        + (chart.Precision.Reason is { } reason ? " " + ChartReason(reason) : "");
+
     private static void AddChart(List<KundaliReportChart> charts, List<KundaliReportBlock> notes, string title,
         KundaliChartsSection chart, bool degrees, KundaliPlanetsSection? planets, string? subtitle = null)
     {
         if (!Drawable(chart))
         {
-            notes.Add(new KundaliReportParagraph($"{title}: This chart cannot be drawn yet, because its planetary "
-                + "positions have not been calculated."
-                + (chart.Precision.Status == "unvalidated-reference"
-                    ? " These positions have not been validated yet." : "")
-                + (chart.Precision.Reason is { } reason ? " " + ChartReason(reason) : "")));
+            notes.Add(new KundaliReportParagraph($"{title}: {NotDrawn(chart)}"));
             return;
         }
 

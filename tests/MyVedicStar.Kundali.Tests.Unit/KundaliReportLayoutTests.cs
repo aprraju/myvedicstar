@@ -153,6 +153,20 @@ public sealed class KundaliReportLayoutTests
     public void Codes_are_printed_as_words(string code, string expected) =>
         Assert.Equal(expected, KundaliReportComposer.Humanize(code));
 
+    /// <summary>Counted from a first house, Aries' total would read as the first house's; the page fixes the signs.</summary>
+    [Fact]
+    public void The_sarva_chart_is_drawn_by_fixed_signs_in_every_chart_style()
+    {
+        var chapter = KundaliReportComposer.Ashtakavarga(new KundaliAshtakavargaSection("v",
+            new Dictionary<string, IReadOnlyList<int>>(), Enumerable.Range(21, 12).ToArray(),
+            new KundaliAshtakavargaTotals(new Dictionary<string, int>(), 318), []));
+        var chart = Assert.Single(Assert.Single(chapter!.Blocks.OfType<KundaliReportCharts>()).Charts);
+
+        Assert.Equal(Drawn("south-indian", chart), Drawn("north-indian", chart));
+        Assert.Equal(Drawn("south-indian", chart), Drawn("east-indian", chart));
+        Assert.NotEqual(Drawn("south-indian", SampleChart), Drawn("north-indian", SampleChart));
+    }
+
     [Fact]
     public void Divisional_charts_get_a_sign_table_and_a_drawn_chart_each()
     {

@@ -158,4 +158,51 @@ public sealed class KundaliReportWordingTests
         Assert.StartsWith("The annual chart is not available yet. ",
             Words(KundaliReportComposer.Varshaphal(KundaliVarshaphalSection.NotAvailable)), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Withheld_birth_values_and_chara_karakas_keep_their_heading_and_say_why()
+    {
+        var birth = new KundaliBirthData(new DateOnly(1990, 1, 15), null, "Unknown", "Monday", "Pune", 18.5m, 73.8m,
+            "Asia/Kolkata", null, null, null, new DateTime(1990, 1, 14, 23, 50, 0));
+        var words = string.Join("\n", KundaliReportComposer.Overview(null, new KundaliBasicDetailsSection("v", birth, null,
+            null, [Gap("Panchang", "birth-time-unknown"), Gap("Astronomy", "requires-exact-birth-time")]), null)
+            .Select(Words));
+
+        Assert.Contains("Birth Panchang\nNot available: no birth time was recorded.", words, StringComparison.Ordinal);
+        Assert.Contains("Astronomical data\nNot available: an exact birth time is required.", words,
+            StringComparison.Ordinal);
+        // Local mean time can fall on the day before, so it carries its date.
+        Assert.Contains("LMT at birth: Jan 14, 1990, 23:50:00", words, StringComparison.Ordinal);
+        Assert.Contains("Chara karakas\nNot available: no birth time was recorded.", Words(KundaliReportComposer.Karakas(
+            new KundaliKarakasSection("v", "bphs-7", [], [], [new KundaliSthiraKaraka("Sun", "father", null)],
+                [Gap("Chara", "birth-time-unknown")]))), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Divisional_charts_withheld_for_one_reason_say_it_once()
+    {
+        static KundaliChartsSection Varga(int division) => new(division, "Varga", [new KundaliChartHouse("Aries", [])],
+            new KundaliChartPrecision("unvalidated-reference", "birth-time-unknown"));
+
+        var words = Words(KundaliReportComposer.Divisional(new KundaliVargasSection([Varga(1), Varga(9), Varga(10)])));
+
+        Assert.Equal(1, words.Split("cannot be drawn yet").Length - 1);
+        Assert.Contains("A birth time is needed to calculate this chart.", words, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_kp_and_upagraha_tables_have_the_columns_of_the_page()
+    {
+        var kp = Words(KundaliReportComposer.Kp(new KundaliKpSection("KP", 23.9, "Placidus", "Mean", [],
+            [new KundaliKpCusp(1, 10, "Aries", "Ashwini", 4, new KundaliKpLords("Mars", "Ketu", "Moon", "Sun"))], [],
+            [new KundaliKpPlanetSignificators("Venus", "Rahu", [3], [5], [], [2, 7])], [])));
+        var upagrahas = Words(KundaliReportComposer.Upagrahas(new KundaliUpagrahasSection("v",
+            [new KundaliUpagraha("dhuma", "sun", 45.5, "Taurus", 15.5m, "Rohini", 2)], null, null, [])));
+
+        Assert.Contains("Planet | Star lord | Level 1 | Level 2 | Level 3 | Level 4\nVenus | Rahu | 3 | 5", kp,
+            StringComparison.Ordinal);
+        Assert.Contains("Upagraha positions\nUpagraha | From | Longitude | Sign", upagrahas, StringComparison.Ordinal);
+        Assert.Contains("Dhuma | Sun | 45\u00B030\u203200\u2033 | Taurus | 15\u00B030\u203200\u2033", upagrahas,
+            StringComparison.Ordinal);
+    }
 }
