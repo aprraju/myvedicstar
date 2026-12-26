@@ -7,11 +7,15 @@ namespace MyVedicStar.Kundali.Business;
 
 /// <summary>The Kundali sections for one request that reads several of them. They are the same sections with the same
 /// ownership checks; only the profile and settings behind them are read once instead of once per section.</summary>
-/// <remarks>A later section may show the profile as it was for the first one. The snapshot is the exception: it is read
-/// anew each time, because the overview uses it to notice a profile that was changed or deleted meanwhile.</remarks>
+/// <remarks>A later section may show the profile as it was for the first one. That is why a section that saves its result
+/// must come from <see cref="SavingSections"/>: old birth details must never be saved under a newer revision.</remarks>
 public interface IKundaliPageReads
 {
     IKundaliFacade Sections { get; }
+
+    /// <summary>The ordinary sections, which read everything themselves: for the overview and varshaphal.</summary>
+    IKundaliFacade SavingSections { get; }
+
     IKundaliDetailsFacade Details { get; }
     IKundaliSystemsFacade Systems { get; }
 }
@@ -20,8 +24,9 @@ public interface IKundaliPageReads
 internal sealed class KundaliPageReads : IKundaliPageReads
 {
     public KundaliPageReads(IServiceProvider services, IKundaliProfileReader profiles,
-        IKundaliAstronomyMetadataReader metadata)
+        IKundaliAstronomyMetadataReader metadata, IKundaliFacade savingSections)
     {
+        SavingSections = savingSections;
         var profilesOnce = new ProfilesOnce(profiles);
         var metadataOnce = new MetadataOnce(metadata);
         Details = ActivatorUtilities.CreateInstance<KundaliDetailsFacade>(services, profilesOnce, metadataOnce);
@@ -30,6 +35,7 @@ internal sealed class KundaliPageReads : IKundaliPageReads
     }
 
     public IKundaliFacade Sections { get; }
+    public IKundaliFacade SavingSections { get; }
     public IKundaliDetailsFacade Details { get; }
     public IKundaliSystemsFacade Systems { get; }
 

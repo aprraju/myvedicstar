@@ -34,7 +34,7 @@ public sealed partial class KundaliSectionBundleController(IKundaliPageReads rea
     // Interpretations are left out: they may wait for a language model and would hold up every other section.
     private static readonly Dictionary<string, Section> Known = new(StringComparer.Ordinal)
     {
-        ["overview"] = new(async (r, u, p, _, t) => KundaliOverviewResponse.From(await r.Sections.GetOverviewAsync(u, p, t))),
+        ["overview"] = new(async (r, u, p, _, t) => KundaliOverviewResponse.From(await r.SavingSections.GetOverviewAsync(u, p, t))),
         ["planets"] = new(async (r, u, p, _, t) => KundaliPlanetsSectionResponse.From(await r.Sections.GetPlanetsAsync(u, p, t))),
         ["charts"] = new(async (r, u, p, o, t) => KundaliChartsSectionResponse.From(await r.Sections.GetChartsAsync(u, p, Division(o), t)), true),
         ["vargas"] = new(async (r, u, p, _, t) => KundaliVargasResponse.From(await r.Sections.GetVargasAsync(u, p, t))),
@@ -46,7 +46,7 @@ public sealed partial class KundaliSectionBundleController(IKundaliPageReads rea
         ["remedies"] = new(async (r, u, p, _, t) => KundaliRemediesResponse.From(await r.Sections.GetRemediesAsync(u, p, t))),
         ["transits"] = new(async (r, u, p, _, t) => KundaliTransitsSectionResponse.From(await r.Sections.GetTransitsAsync(u, p, null, null, t))),
         ["gochar"] = new(async (r, u, p, _, t) => KundaliGocharResponse.From(await r.Sections.GetGocharAsync(u, p, null, t))),
-        ["varshaphal"] = new(async (r, u, p, _, t) => KundaliVarshaphalResponse.From(await r.Sections.GetVarshaphalAsync(u, p, null, t))),
+        ["varshaphal"] = new(async (r, u, p, _, t) => KundaliVarshaphalResponse.From(await r.SavingSections.GetVarshaphalAsync(u, p, null, t))),
         ["basic-details"] = new(async (r, u, p, _, t) => KundaliBasicDetailsResponse.From(await r.Details.GetBasicDetailsAsync(u, p, t))),
         ["avakhada"] = new(async (r, u, p, _, t) => KundaliAvakhadaResponse.From(await r.Details.GetAvakhadaAsync(u, p, t))),
         ["friendship"] = new(async (r, u, p, _, t) => KundaliFriendshipResponse.From(await r.Details.GetFriendshipAsync(u, p, t))),

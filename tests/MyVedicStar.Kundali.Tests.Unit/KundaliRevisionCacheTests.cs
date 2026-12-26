@@ -322,7 +322,7 @@ public sealed class KundaliRevisionCacheTests
         });
 
         var facade = combined
-            ? Provider().Build().CreateScope().ServiceProvider.GetRequiredService<IKundaliPageReads>().Sections
+            ? Provider().Build().CreateScope().ServiceProvider.GetRequiredService<IKundaliPageReads>().SavingSections
             : Facade();
 
         await Assert.ThrowsAsync(deleted ? typeof(ResourceNotFoundException) : typeof(KundaliConflictException),
@@ -330,6 +330,27 @@ public sealed class KundaliRevisionCacheTests
         // Nothing computed for the abandoned revision is written.
         await cache.DidNotReceive().SetAsync(Arg.Any<string>(), Arg.Any<KundaliOverview>(), Arg.Any<DateTimeOffset>(),
             Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_profile_edited_between_two_sections_of_one_request_is_not_cached_with_its_old_birth_details()
+    {
+        var edited = new DateOnly(1985, 7, 1);
+        var before = (await profiles.GetDisplayAsync(user, profileId, Token))!;
+        var reads = 0;
+        profiles.GetDisplayAsync(user, profileId, Token)
+            .Returns(_ => Task.FromResult<KundaliProfileDisplay?>(++reads == 1 ? before : before with { BirthDate = edited }));
+        var controller = new API.Controllers.KundaliSectionBundleController(
+            Provider().Build().CreateScope().ServiceProvider.GetRequiredService<IKundaliPageReads>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<API.Controllers.KundaliSectionBundleController>.Instance)
+        {
+            ControllerContext = new() { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = user } },
+        };
+
+        await controller.Sections(profileId, "planets,overview", Token);
+
+        await cache.Received(1).SetAsync(Arg.Any<string>(), Arg.Is<KundaliOverview>(saved => saved.BirthDetails.BirthDate == edited),
+            Arg.Any<DateTimeOffset>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     private static KundaliBirthDetails KundaliBirthDetailsStub() =>
