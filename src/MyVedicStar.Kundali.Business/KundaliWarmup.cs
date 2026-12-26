@@ -10,12 +10,13 @@ namespace MyVedicStar.Kundali.Business;
 /// reference data to load.</summary>
 public interface IKundaliWarmup
 {
-    /// <summary>Reads only. A section that fails is logged and skipped; only cancellation is thrown.</summary>
+    /// <summary>Reads no account and saves no account data; shared results may enter the cache.
+    /// A section that fails is logged and skipped; only cancellation is thrown.</summary>
     Task RunAsync(CancellationToken token);
 }
 
-/// <summary>Uses the real sections with a made-up birth in place of a saved profile: no account is read and nothing is
-/// saved.</summary>
+/// <summary>Uses the real sections with a made-up birth in place of a saved profile: no account is read or
+/// changed. Transits and rule findings may enter the shared cache, which holds nothing personal.</summary>
 internal sealed partial class KundaliWarmup(IServiceProvider services, ILogger<KundaliWarmup> logger) : IKundaliWarmup
 {
     private static readonly Guid SampleProfile = new("00000000-0000-0000-0000-000000000001");
