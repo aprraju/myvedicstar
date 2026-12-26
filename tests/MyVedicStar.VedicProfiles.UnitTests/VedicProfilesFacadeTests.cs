@@ -251,12 +251,14 @@ public sealed class VedicProfilesFacadeTests : IDisposable
         await repository.DidNotReceive().CreateAsync(Arg.Any<Guid>(), Arg.Any<VedicProfileDetails>(), Token);
     }
 
-    [Fact]
-    public async Task Occupation_is_optional()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task Occupation_is_optional(string? occupation)
     {
-        var result = await facade.CreateAsync(user, Valid() with { Occupation = "" }, Token);
+        var result = await facade.CreateAsync(user, Valid() with { Occupation = occupation }, Token);
         await repository.Received(1).CreateAsync(Arg.Any<Guid>(), Arg.Any<VedicProfileDetails>(), Token);
-        Assert.Empty(result.Details.Occupation);
+        Assert.Equal(occupation, result.Details.Occupation);
     }
 
     public void Dispose() => provider.Dispose();

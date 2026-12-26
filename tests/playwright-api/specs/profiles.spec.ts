@@ -11,6 +11,18 @@ test('what you save is what you read back', async ({ user }) => {
   expect(await ok(user.api.get(`${PROFILES}/${created.id}`))).toEqual(created);
 });
 
+test('a profile can be saved, changed and used without an occupation', async ({ user }) => {
+  const created = await user.profile({ occupation: null });
+  expect(created.occupation).toBeNull();
+  const change = (occupation: string | null, revision: number) =>
+    ok<Profile>(
+      user.api.request('PUT', `${PROFILES}/${created.id}`, { body: { ...birth({ occupation }), revision } }),
+    );
+  expect(await change('Teacher', 1)).toMatchObject({ occupation: 'Teacher' });
+  expect(await change(null, 2)).toMatchObject({ occupation: null });
+  await answer(202, user.api.request('POST', `/api/v1/kundali/${created.id}/generations`));
+});
+
 test('a change makes the Kundali out of date until it is generated again', async ({ user }) => {
   const { id } = await user.kundali();
   const view = () => ok<View>(user.api.get(`/api/v1/kundali/${id}`));

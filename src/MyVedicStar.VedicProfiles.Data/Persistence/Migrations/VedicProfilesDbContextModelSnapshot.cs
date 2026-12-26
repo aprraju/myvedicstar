@@ -85,7 +85,6 @@ namespace MyVedicStar.VedicProfiles.Data.Persistence.Migrations
                         .HasColumnType("character varying(256)");
 
                     b.Property<string>("Occupation")
-                        .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
