@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MyVedicStar.Caching;
@@ -31,6 +32,7 @@ internal sealed partial class RuleEngineClient(
     HttpClient http,
     IOptions<RuleEngineOptions> settings,
     RuleEngineCircuit circuit,
+    RuleEngineAccountBudget accounts,
     IApplicationCache cache,
     TimeProvider clock,
     ILogger<RuleEngineClient> logger) : IKundaliRuleEngine
@@ -41,7 +43,7 @@ internal sealed partial class RuleEngineClient(
     /// </summary>
     private static readonly TimeSpan FindingsLifetime = TimeSpan.FromHours(2);
 
-    public async Task<KundaliRuleEngineOutcome> EvaluateNatalAsync(KundaliRuleEngineChart chart, CancellationToken token)
+    public async Task<KundaliRuleEngineOutcome> EvaluateNatalAsync(Guid accountId, KundaliRuleEngineChart chart, CancellationToken token)
     {
         var options = settings.Value;
         if (!options.Enabled)
@@ -54,7 +56,13 @@ internal sealed partial class RuleEngineClient(
         budget.CancelAfter(options.Timeout);
         try
         {
-            var (outcome, reused) = await EvaluateAsync(chart, options, budget.Token);
+            var (outcome, reused) = await EvaluateAsync(accountId, chart, options, budget.Token);
+            if (outcome is null)
+            {
+                LogAccountLimit(logger);
+                return KundaliRuleEngineOutcome.Unavailable(KundaliRuleEngineUnavailableReasons.AccountLimit);
+            }
+
             circuit.Close();
             LogAnswered(logger, reused ? "reused" : "evaluated", outcome.Release, outcome.Findings.Count,
                 outcome.Findings.Count(f => f.State == "Present"), Stopwatch.GetElapsedTime(started).TotalMilliseconds);
@@ -81,8 +89,9 @@ internal sealed partial class RuleEngineClient(
         return KundaliRuleEngineOutcome.Unavailable(reason);
     }
 
-    private async Task<(KundaliRuleEngineOutcome Outcome, bool Reused)> EvaluateAsync(KundaliRuleEngineChart chart, RuleEngineOptions options,
-        CancellationToken token)
+    /// <summary>The outcome is null when the account has used its allowance of new charts.</summary>
+    private async Task<(KundaliRuleEngineOutcome? Outcome, bool Reused)> EvaluateAsync(Guid accountId,
+        KundaliRuleEngineChart chart, RuleEngineOptions options, CancellationToken token)
     {
         var active = await SendAsync<WireActiveRelease>(
             new HttpRequestMessage(HttpMethod.Get, "api/v1/knowledge/releases/active"), token);
@@ -92,6 +101,9 @@ internal sealed partial class RuleEngineClient(
         var key = FindingsKey(active, chart, options.Locale);
         if (await TryCacheGetAsync<CachedFindings>(key, token) is { } cached)
             return (KundaliRuleEngineOutcome.From(activeRelease, cached.Findings), true);
+
+        if (!accounts.TryTake(accountId))
+            return (null, false);
 
         var policiesKey = PoliciesKey(active);
         var (policies, policiesAreCurrent) = await PoliciesAsync(policiesKey, activeRelease, options, token);
@@ -241,6 +253,10 @@ internal sealed partial class RuleEngineClient(
         Message = "Rule engine unavailable ({Reason}, status {Status}, {DurationMs} ms); Kundali yogas fall back to Star's own rules")]
     private static partial void LogUnavailable(ILogger logger, string reason, int? status, double durationMs);
 
+    [LoggerMessage(EventId = 7305, Level = LogLevel.Information,
+        Message = "An account used its allowance of new charts; its Kundali yogas fall back to Star's own rules")]
+    private static partial void LogAccountLimit(ILogger logger);
+
     [LoggerMessage(EventId = 7303, Level = LogLevel.Warning, Message = "Rule engine call failed with {ExceptionType}")]
     private static partial void LogException(ILogger logger, string exceptionType);
 
@@ -270,6 +286,24 @@ internal sealed class RuleEngineCircuit(IOptions<RuleEngineOptions> settings, Ti
     public void Open() => Interlocked.Exchange(ref _openUntilTicks, (clock.GetUtcNow() + settings.Value.FailureCooldown).UtcTicks);
 
     public void Close() => Interlocked.Exchange(ref _openUntilTicks, 0);
+}
+
+/// <summary>How many new charts each account may still have evaluated this minute, per process.</summary>
+internal sealed class RuleEngineAccountBudget(IOptions<RuleEngineOptions> settings) : IDisposable
+{
+    private readonly PartitionedRateLimiter<Guid> _limiter = PartitionedRateLimiter.Create<Guid, Guid>(account =>
+        RateLimitPartition.GetSlidingWindowLimiter(account, _ => new SlidingWindowRateLimiterOptions
+        {
+            PermitLimit = settings.Value.NewChartsPerAccountPerMinute, Window = TimeSpan.FromMinutes(1), SegmentsPerWindow = 6,
+        }));
+
+    public bool TryTake(Guid accountId)
+    {
+        using var lease = _limiter.AttemptAcquire(accountId);
+        return lease.IsAcquired;
+    }
+
+    public void Dispose() => _limiter.Dispose();
 }
 
 /// <summary>Cached policy ids of the active release.</summary>

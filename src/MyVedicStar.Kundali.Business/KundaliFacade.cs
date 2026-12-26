@@ -230,6 +230,8 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
         // The Rule Engine's verdict replaces Star's for every yoga it decides; Star's own verdicts stay for the rest, and
         // are the whole answer when the engine is off or unavailable.
         var (evaluated, notEvaluated) = await yogaSourcing.ResolveAsync(
+            // The start-up warm-up reads this section as nobody.
+            user.Identity is null ? Guid.Empty : await profiles.GetRegisteredAccountIdAsync(user, token),
             evaluation.Evaluated.Select(MapYoga).ToArray(), evaluation.NotEvaluated.Select(MapYoga).ToArray(),
             engine, metadata, display.BirthTimeMode, token);
 

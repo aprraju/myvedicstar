@@ -127,19 +127,19 @@ public sealed class KundaliSectionCacheTests : IDisposable
     {
         var fake = new FakeRuleEngine();
         var client = fake.Client(cache: cache);
-        var first = await client.EvaluateNatalAsync(Chart(), Token);
+        var first = await client.EvaluateNatalAsync(Guid.Empty, Chart(), Token);
         fake.Requests.Clear();
-        var second = await client.EvaluateNatalAsync(Chart(), Token);
+        var second = await client.EvaluateNatalAsync(Guid.Empty, Chart(), Token);
 
         Assert.Equal(["GET /api/v1/knowledge/releases/active"], fake.Requests);
         Assert.NotEmpty(second.Findings);
         Assert.Equivalent(first, second, strict: true);
 
-        await client.EvaluateNatalAsync(Chart(sun: 11), Token);
+        await client.EvaluateNatalAsync(Guid.Empty, Chart(sun: 11), Token);
         Assert.Equal(6, fake.EvaluationRequests.Count);
 
         fake.ActiveRelease = "MVS-KB-NEXT";
-        Assert.Equal("MVS-KB-NEXT", (await client.EvaluateNatalAsync(Chart(), Token)).Release);
+        Assert.Equal("MVS-KB-NEXT", (await client.EvaluateNatalAsync(Guid.Empty, Chart(), Token)).Release);
         Assert.Equal(9, fake.EvaluationRequests.Count);
     }
 
@@ -148,11 +148,11 @@ public sealed class KundaliSectionCacheTests : IDisposable
     {
         var fake = new FakeRuleEngine { Policies = [FakeRuleEngine.Lunar, FakeRuleEngine.Mahapurusha] };
         var client = fake.Client(cache: cache);
-        await client.EvaluateNatalAsync(Chart(), Token);
+        await client.EvaluateNatalAsync(Guid.Empty, Chart(), Token);
 
         fake.ActiveRelease = "MVS-KB-NEXT";
         fake.Policies = [.. fake.Policies, FakeRuleEngine.Modern];
-        var next = await client.EvaluateNatalAsync(Chart(), Token);
+        var next = await client.EvaluateNatalAsync(Guid.Empty, Chart(), Token);
 
         Assert.Equal(2 + 3, fake.EvaluationRequests.Count);
         Assert.Contains(next.Findings, finding => finding.RuleId == "DOSHA_KAAL_SARP");
@@ -163,9 +163,9 @@ public sealed class KundaliSectionCacheTests : IDisposable
     {
         var fake = new FakeRuleEngine { CatalogRelease = "MVS-KB-NEXT" };
         var client = fake.Client(cache: cache);
-        await client.EvaluateNatalAsync(Chart(), Token);
+        await client.EvaluateNatalAsync(Guid.Empty, Chart(), Token);
         fake.CatalogRelease = null;
-        await client.EvaluateNatalAsync(Chart(), Token);
+        await client.EvaluateNatalAsync(Guid.Empty, Chart(), Token);
 
         Assert.Equal(2, fake.Requests.Count(request => request.EndsWith("/catalog", StringComparison.Ordinal)));
         Assert.Equal(6, fake.EvaluationRequests.Count);
@@ -180,7 +180,7 @@ public sealed class KundaliSectionCacheTests : IDisposable
             await fake.Client(new RuleEngineOptions
             {
                 BaseUrl = new Uri("https://rule-engine.test/"), Scope = "api://test/.default", Locale = locale,
-            }, cache: cache).EvaluateNatalAsync(Chart(), Token);
+            }, cache: cache).EvaluateNatalAsync(Guid.Empty, Chart(), Token);
         }
 
         Assert.Equal(6, fake.EvaluationRequests.Count);
@@ -191,10 +191,10 @@ public sealed class KundaliSectionCacheTests : IDisposable
     {
         var fake = new FakeRuleEngine();
         var client = fake.Client(cache: cache);
-        await client.EvaluateNatalAsync(Chart(), Token);
+        await client.EvaluateNatalAsync(Guid.Empty, Chart(), Token);
 
         fake.FailWith = HttpStatusCode.ServiceUnavailable;
-        var outcome = await client.EvaluateNatalAsync(Chart(), Token);
+        var outcome = await client.EvaluateNatalAsync(Guid.Empty, Chart(), Token);
 
         Assert.False(outcome.IsAvailable);
         Assert.Equal(KundaliRuleEngineUnavailableReasons.CatalogUnavailable, outcome.UnavailableReason);
@@ -205,8 +205,8 @@ public sealed class KundaliSectionCacheTests : IDisposable
     {
         var fake = new FakeRuleEngine { EvaluatedRelease = "MVS-KB-NEXT" };
         var client = fake.Client(cache: cache);
-        await client.EvaluateNatalAsync(Chart(), Token);
-        await client.EvaluateNatalAsync(Chart(), Token);
+        await client.EvaluateNatalAsync(Guid.Empty, Chart(), Token);
+        await client.EvaluateNatalAsync(Guid.Empty, Chart(), Token);
 
         Assert.Equal(6, fake.EvaluationRequests.Count);
     }

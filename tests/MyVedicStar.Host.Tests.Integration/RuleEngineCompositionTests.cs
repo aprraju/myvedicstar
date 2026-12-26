@@ -45,7 +45,7 @@ public sealed class RuleEngineCompositionTests
         using var scope = configured.Services.CreateScope();
         var engine = scope.ServiceProvider.GetRequiredService<IKundaliRuleEngine>();
 
-        var outcome = await engine.EvaluateNatalAsync(new KundaliRuleEngineChart("v", "Exact", "Lahiri", "WholeSign",
+        var outcome = await engine.EvaluateNatalAsync(Guid.Empty, new KundaliRuleEngineChart("v", "Exact", "Lahiri", "WholeSign",
             "MeanNode", "Parashari-WholeSign", null, "birth-time-unknown", []), CancellationToken.None);
 
         Assert.IsType<RuleEngineClient>(engine);

@@ -214,6 +214,7 @@ internal sealed class FakeRuleEngine : HttpMessageHandler
             new HttpClient(this) { BaseAddress = settings.Value.BaseUrl },
             settings,
             circuit ?? new RuleEngineCircuit(settings, TimeProvider.System),
+            new RuleEngineAccountBudget(settings),
             cache ?? Substitute.For<IApplicationCache>(),
             TimeProvider.System,
             NullLogger<RuleEngineClient>.Instance);
