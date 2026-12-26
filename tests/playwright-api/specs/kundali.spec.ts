@@ -52,7 +52,7 @@ test.describe('several sections in one request', () => {
       'bala',
     ],
     ...['yogas', 'remedies', 'transits', 'varshaphal', 'basic-details', 'avakhada', 'friendship'],
-    ...['karakas:bphs-8', 'avasthas', 'jaimini:bphs-8', 'upagrahas'],
+    ...['karakas:bphs-8', 'avasthas', 'jaimini:bphs-8', 'upagrahas', 'kp'],
   ];
   const options: Record<string, string> = {
     charts: 'divisional',
@@ -72,8 +72,13 @@ test.describe('several sections in one request', () => {
       const query = option ? { [options[section]!]: option } : {};
       separate[name] = await ok(user.api.get(`${KUNDALI}/${id}/${path}`, { query }));
     }
-    const together = await ok<Bundle>(bundle(user, id, names));
-    expect(together.failed).toEqual([]);
+    // More names than one request may have, so two requests.
+    const together: Record<string, unknown> = {};
+    for (const part of [names.slice(0, 11), names.slice(11)]) {
+      const { sections, failed } = await ok<Bundle>(bundle(user, id, part));
+      expect(failed).toEqual([]);
+      Object.assign(together, sections);
+    }
     // The times of the calculation itself differ between any two requests.
     const steady = (value: unknown) =>
       JSON.parse(
@@ -81,7 +86,17 @@ test.describe('several sections in one request', () => {
           ['at', 'asOf', 'computedAt', 'generatedAt', 'calculatedAt'].includes(key) ? 'now' : inner,
         ),
       ) as unknown;
-    expect(steady(together.sections)).toEqual(steady(separate));
+    expect(steady(together)).toEqual(steady(separate));
+  });
+
+  test('includes gochar, whose planets move between two requests', async ({ user }) => {
+    type Gochar = { grahas: { graha: string }[] };
+    const { id } = await user.profile();
+    const { sections } = await ok<Bundle>(bundle(user, id, ['gochar', 'planets']));
+    const alone = await ok<Gochar>(user.api.get(`${KUNDALI}/${id}/sections/gochar`));
+    const together = sections.gochar as Gochar;
+    expect(Object.keys(together)).toEqual(Object.keys(alone));
+    expect(together.grahas.map(({ graha }) => graha)).toEqual(alone.grahas.map(({ graha }) => graha));
   });
 
   for (const [what, include] of [

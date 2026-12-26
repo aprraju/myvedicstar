@@ -9,7 +9,6 @@ using MyVedicStar.API.Contracts;
 using MyVedicStar.API.Controllers;
 using MyVedicStar.ApiProtection.RateLimiting;
 using MyVedicStar.Kundali.Business;
-using MyVedicStar.Kundali.Shared;
 using MyVedicStar.Shared.Exceptions;
 using MyVedicStar.VedicProfiles.Shared;
 using NSubstitute;
@@ -69,6 +68,17 @@ public sealed class KundaliSectionBundleTests
     public async Task A_section_that_fails_is_named_and_the_others_still_answer()
     {
         rules.BirthMoment(Arg.Any<KundaliEngineInput>()).Throws(new InvalidOperationException("broken"));
+
+        var bundle = await Read(Controller(rules), profileId, default, "basic-details", "friendship");
+
+        Assert.Equal(["basic-details"], bundle.Failed);
+        Assert.Equal(["friendship"], bundle.Sections.Keys);
+    }
+
+    [Fact]
+    public async Task Birth_details_that_one_section_refuses_do_not_stop_the_others()
+    {
+        rules.BirthMoment(Arg.Any<KundaliEngineInput>()).Throws(new ValidationException("out of range"));
 
         var bundle = await Read(Controller(rules), profileId, default, "basic-details", "friendship");
 

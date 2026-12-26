@@ -83,7 +83,7 @@ public sealed partial class KundaliSectionBundleController(IKundaliPageReads rea
             {
                 sections[name] = await section.Read(reads, User, profileId, option, token);
             }
-            catch (Exception exception) when (!token.IsCancellationRequested && !RefusesRequest(exception))
+            catch (Exception exception) when (!token.IsCancellationRequested && !RefusesRequest(exception, option))
             {
                 LogSectionFailed(logger, name, exception.GetType().Name);
                 failed.Add(name);
@@ -111,9 +111,11 @@ public sealed partial class KundaliSectionBundleController(IKundaliPageReads rea
             : throw new ValidationException("A chart division must be a positive whole number.");
     }
 
-    // These are about the caller or the request, so they are true for every section.
-    private static bool RefusesRequest(Exception exception) => exception is ValidationException
-        or AuthenticationFailedException or AccountInactiveException or ResourceNotFoundException;
+    // These are about the caller, the profile or the option in the request. A section that refuses the birth details
+    // themselves, like varshaphal for a birth over 150 years ago, fails alone.
+    private static bool RefusesRequest(Exception exception, string? option) =>
+        exception is AuthenticationFailedException or AccountInactiveException or ResourceNotFoundException
+        || (exception is ValidationException && option is not null);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Kundali section {Section} failed in a combined read ({ErrorType}); the caller reads it separately")]
     private static partial void LogSectionFailed(ILogger logger, string section, string errorType);

@@ -7,7 +7,8 @@ namespace MyVedicStar.Kundali.Business;
 
 /// <summary>The Kundali sections for one request that reads several of them. They are the same sections with the same
 /// ownership checks; only the profile and settings behind them are read once instead of once per section.</summary>
-/// <remarks>For read-only requests: a later section does not see a profile change made after the first one.</remarks>
+/// <remarks>A later section may show the profile as it was for the first one. The snapshot is the exception: it is read
+/// anew each time, because the overview uses it to notice a profile that was changed or deleted meanwhile.</remarks>
 public interface IKundaliPageReads
 {
     IKundaliFacade Sections { get; }
@@ -49,7 +50,7 @@ internal sealed class KundaliPageReads : IKundaliPageReads
             _once.Get(user, Guid.Empty, "account", () => inner.GetRegisteredAccountIdAsync(user, token));
 
         public Task<KundaliInputSnapshot?> GetSnapshotAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token) =>
-            _once.Get(user, profileId, "snapshot", () => inner.GetSnapshotAsync(user, profileId, token));
+            inner.GetSnapshotAsync(user, profileId, token);
 
         public Task<KundaliProfileDisplay?> GetDisplayAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token) =>
             _once.Get(user, profileId, "display", () => inner.GetDisplayAsync(user, profileId, token));
