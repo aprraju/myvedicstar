@@ -69,6 +69,8 @@ export const routes: readonly Route[] = [
     'yogas',
   ].map((section) => calculate(`${kundali}/sections/${section}`)),
   store(`${kundali}/sections/varshaphal`),
+  // Can include varshaphal, which is saved.
+  store(`${kundali}/sections`),
 
   read('/settings'),
   put('/settings'),

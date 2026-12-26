@@ -111,6 +111,9 @@ export const samples: Readonly<Record<string, Make>> = {
       ofProfile(`/sections/${section}`),
     ]),
   ),
+  'GET /api/v1/kundali/{profileId}/sections': ofProfile('/sections', {
+    query: { include: 'planets,charts:9,varshaphal' },
+  }),
   'GET /api/v1/settings': plain('/api/v1/settings'),
   'PUT /api/v1/settings': plain('/api/v1/settings', {
     body: { defaultTradition: 'telugu', defaultLocationId: null, revision: 0 },
