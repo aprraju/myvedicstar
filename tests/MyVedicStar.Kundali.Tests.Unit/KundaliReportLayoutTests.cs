@@ -6,7 +6,7 @@ using Xunit;
 namespace MyVedicStar.Kundali.Tests.Unit;
 
 /// <summary>
-/// The laid-out report: chapters with a contents page, tables, and South Indian charts. Synthetic values only; the
+/// The laid-out report: chapters with a contents page, tables, and charts in each chart style. Synthetic values only; the
 /// composed host test (KundaliReportContentCompositionTests) checks the same layout over a real chart.
 /// </summary>
 public sealed class KundaliReportLayoutTests
@@ -47,21 +47,87 @@ public sealed class KundaliReportLayoutTests
         Assert.True(text.Split("(Period)").Length - 1 >= 2);
     }
 
-    [Fact]
-    public void A_chart_places_each_label_in_its_sign_and_marks_the_lagna()
-    {
-        var text = Text(Plan((KundaliSections.Charts, [new KundaliReportChapter("Lagna and Navamsa charts",
-        [
-            new KundaliReportCharts([new KundaliReportChart("Rashi (D1)",
-                new Dictionary<string, IReadOnlyList<string>> { ["Leo"] = ["Su 12\u00B0"], ["Cancer"] = ["Mo"] },
-                "Aries")])
-        ])])));
+    private static readonly KundaliReportChart SampleChart = new("Lagna chart (D1)",
+        new Dictionary<string, IReadOnlyList<KundaliReportChartLabel>>
+        {
+            ["Leo"] = [new("Su", "12R")], ["Cancer"] = [new("Mo")],
+        }, "Aries") { Caption = "Lagna (ascendant) in Aries; houses are counted from it." };
 
-        Assert.Contains("(Rashi \\(D1\\))", text, StringComparison.Ordinal);
-        Assert.Contains("(Su 12\\260)", text, StringComparison.Ordinal);
-        Assert.Contains("(Asc)", text, StringComparison.Ordinal);
-        foreach (var sign in new[] { "Ar", "Ta", "Ge", "Cn", "Le", "Vi", "Li", "Sc", "Sg", "Cp", "Aq", "Pi" })
-            Assert.Contains($"({sign})", text, StringComparison.Ordinal);
+    private static string Drawn(string style, KundaliReportChart chart)
+    {
+        var plan = Plan((KundaliSections.Charts,
+            [new KundaliReportChapter("Birth charts", [new KundaliReportCharts([chart])])]));
+        return Text(plan with { Context = plan.Context! with { ChartStyle = style } });
+    }
+
+    /// <summary>Where a text was drawn on the page, in points.</summary>
+    private static (float X, float Y) At(string text, string label)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(text,
+            @"1 0 0 1 ([\d.]+) ([\d.]+) Tm \(" + System.Text.RegularExpressions.Regex.Escape(label) + @"\) Tj");
+        Assert.True(match.Success, $"'{label}' was not drawn.");
+        return (float.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture),
+            float.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData("south-indian")]
+    [InlineData("north-indian")]
+    [InlineData("east-indian")]
+    public void A_chart_names_every_sign_and_places_each_planet_under_its_own(string style)
+    {
+        var text = Drawn(style, SampleChart);
+
+        Assert.Contains("(Lagna chart \\(D1\\))", text, StringComparison.Ordinal);
+        Assert.Contains("(Lagna \\(ascendant\\) in Aries; houses are counted from it.)", text, StringComparison.Ordinal);
+        foreach (var sign in KundaliSigns.All) Assert.Contains($"({sign})", text, StringComparison.Ordinal);
+        foreach (var (planet, sign) in new[] { ("Su", "Leo"), ("Mo", "Cancer") })
+        {
+            var (planetAt, signAt) = (At(text, planet), At(text, sign));
+            Assert.InRange(signAt.Y - planetAt.Y, 4f, 14f);
+            Assert.InRange(Math.Abs(signAt.X - planetAt.X), 0f, 20f);
+        }
+
+        Assert.InRange(At(text, "Asc").Y - At(text, "Aries").Y, 4f, 14f);
+        Assert.Contains("(12R)", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Each_style_puts_the_signs_where_the_pages_do()
+    {
+        // North: the first house is the top centre and the next is to its left. South: Aries is second in the top row.
+        // East: Aries is the top centre and Capricorn the right.
+        var north = Drawn("north-indian", SampleChart with { AscendantSign = "Libra" });
+        Assert.True(At(north, "Libra").Y > At(north, "Aries").Y);
+        Assert.True(At(north, "Scorpio").X < At(north, "Libra").X);
+
+        var south = Drawn("south-indian", SampleChart);
+        Assert.True(At(south, "Pisces").X < At(south, "Aries").X);
+        Assert.Equal(At(south, "Pisces").Y, At(south, "Taurus").Y, 0.5f);
+
+        var east = Drawn("east-indian", SampleChart);
+        Assert.True(At(east, "Taurus").X < At(east, "Aries").X);
+        Assert.True(At(east, "Capricorn").X > At(east, "Aries").X);
+    }
+
+    [Theory]
+    [InlineData("south-indian")]
+    [InlineData("north-indian")]
+    [InlineData("east-indian")]
+    public void A_crowded_sign_still_prints_every_planet(string style)
+    {
+        string[] planets = ["Su", "Mo", "Ma", "Me", "Ju", "Ve", "Sa", "Ra", "Ke"];
+        foreach (var sign in KundaliSigns.All)
+        {
+            var text = Drawn(style, SampleChart with
+            {
+                Labels = new Dictionary<string, IReadOnlyList<KundaliReportChartLabel>>
+                {
+                    [sign] = planets.Select(planet => new KundaliReportChartLabel(planet, "29R")).ToArray(),
+                },
+            });
+            Assert.All(planets, planet => Assert.Contains($"({planet})", text, StringComparison.Ordinal));
+        }
     }
 
     [Fact]
@@ -74,11 +140,11 @@ public sealed class KundaliReportLayoutTests
     }
 
     [Theory]
-    [InlineData(0.0, "Ar 0\u00B000'")]
-    [InlineData(135.5, "Le 15\u00B030'")]
-    [InlineData(359.99, "Pi 29\u00B059'")]
-    public void A_longitude_is_printed_as_sign_and_degree(double longitude, string expected) =>
-        Assert.Equal(expected, KundaliReportComposer.Position(longitude));
+    [InlineData(0.0, "0\u00B000\u2032")]
+    [InlineData(135.5, "15\u00B030\u2032")]
+    [InlineData(359.999, "29\u00B059\u2032")]
+    public void A_degree_in_its_sign_is_cut_to_the_minute_as_on_the_pages(double longitude, string expected) =>
+        Assert.Equal(expected, KundaliReportComposer.DegreeInSign(longitude));
 
     [Theory]
     [InlineData("bphs-7", "Bphs 7")]
@@ -90,7 +156,7 @@ public sealed class KundaliReportLayoutTests
     [Fact]
     public void Divisional_charts_get_a_sign_table_and_a_drawn_chart_each()
     {
-        KundaliChartsSection Varga(int division, string sunSign) => new(division, "classical",
+        KundaliChartsSection Varga(int division, string sunSign) => new(division, division == 1 ? "Rasi" : "Navamsa",
             [new KundaliChartHouse(sunSign, [new KundaliChartPlacement("Sun", sunSign, 3m)])],
             new KundaliChartPrecision("validated", null), "Aries");
 
@@ -98,10 +164,10 @@ public sealed class KundaliReportLayoutTests
 
         Assert.NotNull(chapter);
         var table = Assert.Single(chapter.Blocks.OfType<KundaliReportTable>());
-        Assert.Equal(["Graha", "D1", "D9"], table.Header);
-        Assert.Contains(table.Rows, row => row.SequenceEqual(["Sun", "Le", "Li"]));
-        Assert.Contains(table.Rows, row => row.SequenceEqual(["Lagna", "Ar", "Ar"]));
-        Assert.Equal(["Rashi (D1)", "Navamsa (D9)"],
+        Assert.Equal(["Planet", "D1", "D9"], table.Header);
+        Assert.Contains(table.Rows, row => row.SequenceEqual(["Sun", "Leo", "Lib"]));
+        Assert.Contains(table.Rows, row => row.SequenceEqual(["Lagna", "Ari", "Ari"]));
+        Assert.Equal(["D1 Rasi", "D9 Navamsa"],
             Assert.Single(chapter.Blocks.OfType<KundaliReportCharts>()).Charts.Select(chart => chart.Title));
     }
 }

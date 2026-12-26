@@ -56,10 +56,12 @@ public sealed class KundaliReportContentCompositionTests
         Assert.Contains("(Contents)", text, StringComparison.Ordinal);
         foreach (var chapter in new[]
                  {
-                     "Birth details", "Astrological summary", "Avakhada chakra", "Lagna and Navamsa charts",
-                     "Divisional charts \\(Shodashvarga\\)", "Bhava Chalit", "KP system", "Jaimini and special points",
-                     "Planetary positions", "Planetary relationships", "Avasthas", "Vimshottari dasha",
-                     "Yogas and doshas", "Ashtakavarga", "Shadbala", "Bhava Bala", "Transits", "Interpretations",
+                     "Birth details", "Astrological overview", "Avakhada chakra", "Birth charts",
+                     "Divisional charts \\(Shodashvarga\\)", "Bhava Chalit", "KP system", "Jaimini karakas", "Jaimini",
+                     "Upagrahas", "Planetary positions", "Planetary friendship", "Avasthas", "Vimshottari dasha",
+                     "Yogas and doshas", "Ashtakavarga", "Shadbala and Bhava Bala",
+                     "Gochar - transits against your birth chart", "Transits, Sade Sati and alerts",
+                     "Annual chart \\(Varshaphal\\)", "AI predictions and remedies",
                  })
         {
             // Once in the contents and once as the chapter's own title.
@@ -69,8 +71,17 @@ public sealed class KundaliReportContentCompositionTests
 
         Assert.Contains("(Sample Chart)", text, StringComparison.Ordinal);
         Assert.Contains("(Navamsa \\(D9\\))", text, StringComparison.Ordinal);
-        Assert.Contains("(Shashtiamsa \\(D60\\))", text, StringComparison.Ordinal);
+        Assert.Contains("(D60 Shashtiamsa)", text, StringComparison.Ordinal);
         Assert.Contains("(Sarva)", text, StringComparison.Ordinal);
+
+        // The report speaks like the pages: no internal field names or reason codes, and predictions are announced.
+        Assert.Contains("(AI predictions and remedies are coming soon.)", text, StringComparison.Ordinal);
+        foreach (var unwanted in new[]
+                 {
+                     "Not available here", "Engine unavailable", "engine-unavailable", "Key placements",
+                     "No interval in span", "Written interpretations", "Traditional remedies", "No content was available",
+                 })
+            Assert.DoesNotContain(unwanted, text, StringComparison.OrdinalIgnoreCase);
     }
 
     private static void Replace(IServiceCollection services, Dictionary<string, byte[]> documents)

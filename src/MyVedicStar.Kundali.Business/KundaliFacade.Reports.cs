@@ -200,7 +200,9 @@ internal sealed partial class KundaliFacade
             sections[section] = new KundaliReportSectionContent(section, []) { Chapters = chapters };
         }
 
-        return new KundaliReportRenderContext(report.ReportId, display.Name, sections);
+        var conventions = await TryReadAsync(() => metadataReader.GetAsync(user, token), token);
+        var context = new KundaliReportRenderContext(report.ReportId, display.Name, sections);
+        return conventions is null ? context : context with { ChartStyle = conventions.ChartStyle };
     }
 
     /// <summary>The chapters one section contributes, from the same reads the Kundali pages are served by.</summary>
@@ -225,15 +227,18 @@ internal sealed partial class KundaliFacade
 
                 return
                 [
-                    KundaliReportComposer.MainCharts(main),
+                    KundaliReportComposer.MainCharts(main,
+                        await TryReadAsync(() => GetPlanetsAsync(user, profileId, token), token)),
                     KundaliReportComposer.Divisional(
                         await TryReadAsync(() => GetVargasAsync(user, profileId, token), token)),
                     KundaliReportComposer.Bhavas(
                         await TryReadAsync(() => GetBhavasAsync(user, profileId, token), token)),
                     KundaliReportComposer.Kp(await TryReadAsync(() => systems.GetKpAsync(user, profileId, token), token)),
+                    KundaliReportComposer.Karakas(
+                        await TryReadAsync(() => details.GetKarakasAsync(user, profileId, null, token), token)),
                     KundaliReportComposer.Jaimini(
-                        await TryReadAsync(() => details.GetKarakasAsync(user, profileId, null, token), token),
-                        await TryReadAsync(() => systems.GetJaiminiAsync(user, profileId, null, token), token),
+                        await TryReadAsync(() => systems.GetJaiminiAsync(user, profileId, null, token), token)),
+                    KundaliReportComposer.Upagrahas(
                         await TryReadAsync(() => systems.GetUpagrahasAsync(user, profileId, token), token)),
                 ];
 
@@ -267,8 +272,7 @@ internal sealed partial class KundaliFacade
                 return
                 [
                     KundaliReportComposer.Yogas(
-                        await TryReadAsync(() => GetYogasAsync(user, profileId, token), token),
-                        await TryReadAsync(() => GetRemediesAsync(user, profileId, token), token)),
+                        await TryReadAsync(() => GetYogasAsync(user, profileId, token), token)),
                 ];
 
             case KundaliSections.Ashtakavarga:
@@ -279,19 +283,26 @@ internal sealed partial class KundaliFacade
                 ];
 
             case KundaliSections.Bala:
-                return KundaliReportComposer.Bala(await TryReadAsync(() => GetBalaAsync(user, profileId, token), token));
+                return
+                [
+                    KundaliReportComposer.Bala(await TryReadAsync(() => GetBalaAsync(user, profileId, token), token)),
+                ];
 
             case KundaliSections.Transits:
                 return
                 [
-                    KundaliReportComposer.Transits(
+                    KundaliReportComposer.Gochar(
                         await TryReadAsync(() => GetGocharAsync(user, profileId, null, token), token),
+                        await TryReadAsync(() => GetChartsAsync(user, profileId, 1, token), token)),
+                    KundaliReportComposer.Transits(
                         await TryReadAsync(() => GetTransitsAsync(user, profileId, null, null, token), token)),
+                    KundaliReportComposer.Varshaphal(
+                        await TryReadAsync(() => GetVarshaphalAsync(user, profileId, null, token), token)),
                 ];
 
             case KundaliSections.Interpretations:
-                return [InterpretationsChapter(
-                    await TryReadAsync(() => ReadInterpretationsForReportAsync(user, profileId, token), token))];
+                // As on the pages: not offered yet, so nothing is requested from the narration service.
+                return [KundaliReportComposer.ComingSoon()];
 
             default:
                 return [];
@@ -316,39 +327,6 @@ internal sealed partial class KundaliFacade
         {
             return null;
         }
-    }
-
-    /// <summary>The written readings by domain, or one sentence when none could be written.</summary>
-    private static KundaliReportChapter? InterpretationsChapter(IReadOnlyList<KundaliInterpretationEntry>? entries)
-    {
-        if (entries is null) return null;
-        var written = entries.Where(entry => !string.IsNullOrWhiteSpace(entry.Text)).ToArray();
-        if (written.Length == 0)
-            return new KundaliReportChapter("Interpretations",
-                [new KundaliReportParagraph("Written interpretations are not available for this report yet.")]);
-
-        var blocks = new List<KundaliReportBlock>();
-        foreach (var entry in written)
-        {
-            blocks.Add(new KundaliReportSubheading(KundaliReportComposer.Humanize(entry.Domain)));
-            blocks.Add(new KundaliReportParagraph(entry.Text!));
-        }
-
-        return new KundaliReportChapter("Interpretations", blocks);
-    }
-
-    /// <summary>One entry per domain, each narrated (or refused with its reason) as the domain route would answer.</summary>
-    private async Task<IReadOnlyList<KundaliInterpretationEntry>> ReadInterpretationsForReportAsync(
-        ClaimsPrincipal user, Guid profileId, CancellationToken token)
-    {
-        var entries = new List<KundaliInterpretationEntry>(KundaliInterpretationDomains.All.Count);
-        foreach (var domain in KundaliInterpretationDomains.All)
-        {
-            var section = await GetInterpretationsAsync(user, profileId, domain, token);
-            entries.AddRange(section.Sections.Where(entry => entry.Domain == domain));
-        }
-
-        return entries;
     }
 
     /// <summary>A ready report with a document gets a fresh lease; anything else is returned without one.</summary>
