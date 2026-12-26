@@ -122,7 +122,10 @@ public sealed class KundaliProfileDeletionTests(PostgresDatabaseFixture database
     {
         var owner = await AccountAsync();
         var stranger = await AccountAsync();
-        var (first, second, compared, logged) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        // Fixed, because a pair of profiles is stored in sorted order.
+        var first = Guid.Parse("10000000-0000-4000-8000-000000000002");
+        var compared = Guid.Parse("50000000-0000-4000-8000-000000000002");
+        var (second, logged) = (Guid.NewGuid(), Guid.NewGuid());
         await using (var db = await ContextAsync())
         {
             await SeedAsync(owner, first, db);
