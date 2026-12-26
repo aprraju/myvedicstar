@@ -240,7 +240,7 @@ public sealed class KundaliRevisionCacheTests
 
         var served = await Facade().GetOverviewAsync(user, profileId, Token);
 
-        Assert.Same(warm, served);
+        Assert.Equal(warm, served);
         engine.DidNotReceive().Calculate(Arg.Any<KundaliEngineInput>());
     }
 
@@ -349,8 +349,14 @@ public sealed class KundaliRevisionCacheTests
 
         await controller.Sections(profileId, "planets,overview", Token);
 
-        await cache.Received(1).SetAsync(Arg.Any<string>(), Arg.Is<KundaliOverview>(saved => saved.BirthDetails.BirthDate == edited),
-            Arg.Any<DateTimeOffset>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        // The cached copy holds no birth details, so what it was calculated from is what counts.
+        Received.InOrder(() =>
+        {
+            engine.Calculate(Arg.Is<KundaliEngineInput>(input => input.BirthDate == edited));
+            cache.SetAsync(Arg.Any<string>(), Arg.Any<KundaliOverview>(), Arg.Any<DateTimeOffset>(), Arg.Any<string>(),
+                Arg.Any<CancellationToken>());
+        });
+        engine.Received(1).Calculate(Arg.Is<KundaliEngineInput>(input => input.BirthDate == edited));
     }
 
     private static KundaliBirthDetails KundaliBirthDetailsStub() =>

@@ -45,7 +45,7 @@ internal sealed partial class KundaliFacade
             && reportRenderer.IsCurrent(reference)
             ? queued
             : await ProduceAsync(user, accountId, queued, token);
-        return WithDownloadLease(settled);
+        return WithDownloadLease(await UnlessDeletedAsync(user, accountId, settled, profileId));
     }
 
     /// <summary>

@@ -41,6 +41,26 @@ public sealed class UserPersistenceTests : IClassFixture<PostgresDatabaseFixture
     }
 
     [SkippableFact]
+    public async Task Only_ip_addresses_past_the_retention_period_are_cleared()
+    {
+        SkipIfUnavailable();
+        var userId = await UpsertInNewScopeAsync(CreateProfile());
+        await using var scope = _database.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthorizeDbContext>();
+        var logins = scope.ServiceProvider.GetRequiredService<IUserLoginRepository>();
+        await logins.AddAsync(new(userId, IPAddress.Parse("203.0.113.1"), "old"), default);
+        await logins.AddAsync(new(userId, IPAddress.Parse("203.0.113.2"), "new"), default);
+        await context.UserLogins.Where(x => x.UserId == userId && x.SessionKey == "old")
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.LoginTimeUtc, DateTime.UtcNow.AddDays(-91)));
+
+        await LoginAuditRetentionService.ClearAsync(context, DateTime.UtcNow.AddDays(-90), default);
+
+        var kept = await context.UserLogins.AsNoTracking().Where(x => x.UserId == userId)
+            .ToDictionaryAsync(x => x.SessionKey!, x => x.IpAddress?.ToString());
+        Assert.Equal(new Dictionary<string, string?> { ["old"] = null, ["new"] = "203.0.113.2" }, kept);
+    }
+
+    [SkippableFact]
     public async Task Upsert_NewUser_InsertsProfile()
     {
         SkipIfUnavailable();
