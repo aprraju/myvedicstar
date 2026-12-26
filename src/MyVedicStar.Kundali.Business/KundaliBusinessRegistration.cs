@@ -18,6 +18,7 @@ public static class KundaliBusinessRegistration
         services.AddScoped<IKundaliWarmup, KundaliWarmup>();
         services.AddScoped<IKundaliSystemsFacade, KundaliSystemsFacade>();
         services.AddScoped<IKundaliDetailsFacade, KundaliDetailsFacade>();
+        services.AddScoped<IKundaliPageReads, KundaliPageReads>();
         services.TryAddScoped<IKundaliDetailsRules, UnconfiguredDetailsRules>();
 
         // Composition supplies the real reader; this default keeps the facade constructible in isolation so a test

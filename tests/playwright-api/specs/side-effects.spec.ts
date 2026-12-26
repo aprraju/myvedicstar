@@ -33,6 +33,7 @@ test('a route saves data only if the manifest says so', async () => {
     '/api/v1/kundali/comparisons/{profileA}/{profileB}': [
       'myvedicstarkundali."KundaliAshtakootaComparisons"',
     ],
+    '/api/v1/kundali/{profileId}/sections': ['myvedicstarkundali."KundaliVarshaphal"'],
     '/api/v1/kundali/{profileId}/sections/varshaphal': ['myvedicstarkundali."KundaliVarshaphal"'],
   });
   expect(Object.keys(saved)).toEqual(

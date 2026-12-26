@@ -75,7 +75,8 @@ test.describe("another user's data", () => {
         .replace('{profileB}', (await stranger.profile()).id)
         .replace('{reportId}', reportId)
         .replace('{locationId}', location.locationId);
-      const response = await stranger.api.request(method, url, { body: bodies[`${method} ${path}`] });
+      const query = path.endsWith('/sections') ? { include: 'planets,overview' } : {};
+      const response = await stranger.api.request(method, url, { query, body: bodies[`${method} ${path}`] });
 
       // The owner's data is untouched, whatever the answer was.
       expect(await ok<Profile>(user.api.get(`/api/v1/vedic-profiles/${profile.id}`))).toMatchObject({

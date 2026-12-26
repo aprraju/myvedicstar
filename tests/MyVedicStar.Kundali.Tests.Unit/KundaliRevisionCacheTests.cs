@@ -52,7 +52,9 @@ public sealed class KundaliRevisionCacheTests
     /// api#124: built from the container rather than by enumerating the facade's constructor, so an added parameter is
     /// one registration in <see cref="KundaliTestProvider"/> instead of an edit in every test file.
     /// </summary>
-    private IKundaliFacade Facade() => KundaliTestProvider.Create()
+    private IKundaliFacade Facade() => Provider().BuildFacade();
+
+    private KundaliTestProvider Provider() => KundaliTestProvider.Create()
         .With(profiles)
         .With(repository)
         .With(alerts)
@@ -66,8 +68,7 @@ public sealed class KundaliRevisionCacheTests
         .With<IKundaliDignityRules>(new NoDignityRules2())
         .With<IKundaliAshtakavargaRules>(new NoAshtakavargaRules())
         .With<IKundaliShadbalaRules>(new NoShadbalaRules())
-        .With<IKundaliYogaRules>(new NoYogaRules())
-        .BuildFacade();
+        .With<IKundaliYogaRules>(new NoYogaRules());
 
     private static KundaliInputSnapshot Snapshot(long profileRevision = 1) =>
         new(new DateOnly(1990, 4, 12), BirthTimeMode.Known, new TimeOnly(6, 15, 0), new TimeOnly(6, 15, 0),
@@ -305,21 +306,51 @@ public sealed class KundaliRevisionCacheTests
         Assert.Equal(profileId, overview.ProfileId);
     }
 
-    [Fact]
-    public async Task A_profile_edit_during_computation_discards_the_payload()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task A_profile_edited_or_deleted_during_computation_discards_the_payload(bool combined, bool deleted)
     {
-        // First read sees revision 7; the re-read after computing sees 8.
+        // First read sees revision 7; the re-read after computing sees 8, or no profile.
         var reads = 0;
         profiles.GetSnapshotAsync(user, profileId, Token).Returns(_ =>
         {
             reads++;
-            return Task.FromResult<KundaliInputSnapshot?>(Snapshot(profileRevision: reads == 1 ? 7 : 8));
+            return Task.FromResult(reads > 1 && deleted ? null : Snapshot(profileRevision: reads == 1 ? 7 : 8));
         });
 
-        await Assert.ThrowsAsync<KundaliConflictException>(() => Facade().GetOverviewAsync(user, profileId, Token));
+        var facade = combined
+            ? Provider().Build().CreateScope().ServiceProvider.GetRequiredService<IKundaliPageReads>().SavingSections
+            : Facade();
+
+        await Assert.ThrowsAsync(deleted ? typeof(ResourceNotFoundException) : typeof(KundaliConflictException),
+            () => facade.GetOverviewAsync(user, profileId, Token));
         // Nothing computed for the abandoned revision is written.
         await cache.DidNotReceive().SetAsync(Arg.Any<string>(), Arg.Any<KundaliOverview>(), Arg.Any<DateTimeOffset>(),
             Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_profile_edited_between_two_sections_of_one_request_is_not_cached_with_its_old_birth_details()
+    {
+        var edited = new DateOnly(1985, 7, 1);
+        var before = (await profiles.GetDisplayAsync(user, profileId, Token))!;
+        var reads = 0;
+        profiles.GetDisplayAsync(user, profileId, Token)
+            .Returns(_ => Task.FromResult<KundaliProfileDisplay?>(++reads == 1 ? before : before with { BirthDate = edited }));
+        var controller = new API.Controllers.KundaliSectionBundleController(
+            Provider().Build().CreateScope().ServiceProvider.GetRequiredService<IKundaliPageReads>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<API.Controllers.KundaliSectionBundleController>.Instance)
+        {
+            ControllerContext = new() { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = user } },
+        };
+
+        await controller.Sections(profileId, "planets,overview", Token);
+
+        await cache.Received(1).SetAsync(Arg.Any<string>(), Arg.Is<KundaliOverview>(saved => saved.BirthDetails.BirthDate == edited),
+            Arg.Any<DateTimeOffset>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     private static KundaliBirthDetails KundaliBirthDetailsStub() =>

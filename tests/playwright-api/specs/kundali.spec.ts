@@ -37,6 +37,81 @@ test('transits of now are reused for 30 minutes, also for another profile with t
   expect((await read({ at: '2030-01-01T00:00:00Z' })).computedAt).not.toBe(first.computedAt);
 });
 
+test.describe('several sections in one request', () => {
+  type Bundle = { sections: Record<string, unknown>; failed: string[] };
+  const names = [
+    ...[
+      'overview',
+      'planets',
+      'charts',
+      'charts:9',
+      'vargas',
+      'bhavas',
+      'dashas:yogini',
+      'ashtakavarga',
+      'bala',
+    ],
+    ...['yogas', 'remedies', 'transits', 'varshaphal', 'basic-details', 'avakhada', 'friendship'],
+    ...['karakas:bphs-8', 'avasthas', 'jaimini:bphs-8', 'upagrahas', 'kp'],
+  ];
+  const options: Record<string, string> = {
+    charts: 'divisional',
+    dashas: 'system',
+    karakas: 'scheme',
+    jaimini: 'scheme',
+  };
+  const bundle = (user: User, id: string, include: readonly string[]) =>
+    user.api.get(`${KUNDALI}/${id}/sections`, { query: { include: include.join(',') } });
+
+  test('gives exactly what the separate requests give', async ({ user }) => {
+    const { id } = await user.kundali();
+    const separate: Record<string, unknown> = {};
+    for (const name of names) {
+      const [section = '', option] = name.split(':');
+      const path = section === 'overview' ? 'overview' : `sections/${section}`;
+      const query = option ? { [options[section]!]: option } : {};
+      separate[name] = await ok(user.api.get(`${KUNDALI}/${id}/${path}`, { query }));
+    }
+    // More names than one request may have, so two requests.
+    const together: Record<string, unknown> = {};
+    for (const part of [names.slice(0, 11), names.slice(11)]) {
+      const { sections, failed } = await ok<Bundle>(bundle(user, id, part));
+      expect(failed).toEqual([]);
+      Object.assign(together, sections);
+    }
+    // The times of the calculation itself differ between any two requests.
+    const steady = (value: unknown) =>
+      JSON.parse(
+        JSON.stringify(value, (key, inner: unknown) =>
+          ['at', 'asOf', 'computedAt', 'generatedAt', 'calculatedAt'].includes(key) ? 'now' : inner,
+        ),
+      ) as unknown;
+    expect(steady(together)).toEqual(steady(separate));
+  });
+
+  test('includes gochar, whose planets move between two requests', async ({ user }) => {
+    type Gochar = { grahas: { graha: string }[] };
+    const { id } = await user.profile();
+    const { sections } = await ok<Bundle>(bundle(user, id, ['gochar', 'planets']));
+    const alone = await ok<Gochar>(user.api.get(`${KUNDALI}/${id}/sections/gochar`));
+    const together = sections.gochar as Gochar;
+    expect(Object.keys(together)).toEqual(Object.keys(alone));
+    expect(together.grahas.map(({ graha }) => graha)).toEqual(alone.grahas.map(({ graha }) => graha));
+  });
+
+  for (const [what, include] of [
+    ['no name', []],
+    ['an unknown name', ['planets', 'moods']],
+    ['an option where there is none', ['planets:1']],
+    ['a division that is not a number', ['charts:nine']],
+    ['a system that does not exist', ['dashas:other']],
+    ['more than 20 names', Array.from({ length: 21 }, (_, index) => `charts:${index + 1}`)],
+  ] as const)
+    test(`refuses ${what}`, async ({ user }) => {
+      await answer(400, bundle(user, (await user.profile()).id, include));
+    });
+});
+
 test.describe('periods', () => {
   for (const system of ['vimshottari', 'yogini', 'chara'])
     test(`${system}: periods follow each other, and their parts fill them`, async ({ user }) => {
