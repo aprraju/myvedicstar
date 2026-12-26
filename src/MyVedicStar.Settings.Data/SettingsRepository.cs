@@ -80,6 +80,12 @@ internal sealed class SettingsRepository(SettingsDbContext db) : ISettingsReposi
         db.ChangeTracker.Clear();
         return await ReadAsync(userId, token);
     }
+    public async Task DeleteAllAsync(Guid userId, CancellationToken token)
+    {
+        // The settings first: they point at the default location. Safe to repeat, so no transaction is needed.
+        await db.Settings.Where(x => x.UserId == userId).ExecuteDeleteAsync(token);
+        await db.Locations.Where(x => x.UserId == userId).ExecuteDeleteAsync(token);
+    }
     private static ValidationException Conflict() => new("Settings changed in another session. Reload before saving.");
     private static SettingsData ToSettings(SettingsEntity row) => new(row.UserId, row.DefaultTradition, row.DefaultLocationId, row.Revision, row.DefaultLocation is null ? null : ToLocation(row.DefaultLocation), row.ChartStyle, row.Ayanamsa, row.DashaSystem);
     private static SavedLocationData ToLocation(SavedLocationEntity row) => new(row.LocationId, row.UserId, row.City, row.State, row.Country, row.CountryCode, row.PostalCode, row.Latitude, row.Longitude, row.TimeZone);

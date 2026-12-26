@@ -87,4 +87,29 @@ public sealed class SettingsPersistenceTests(PostgresDatabaseFixture database) :
         await Assert.ThrowsAsync<ValidationException>(() => repo.SaveAsync(user, "tamil", null, 0, default));
         Assert.Equal("telugu", (await repo.ReadAsync(user, default)).DefaultTradition);
     }
+    /// <summary>The database itself keeps an account that still has data, so a half-finished deletion can be repeated.</summary>
+    [SkippableFact]
+    public async Task An_account_goes_only_after_its_settings()
+    {
+        await using var db = await Context(); var user = await Account(); var stranger = await Account(); var repo = new SettingsRepository(db);
+        foreach (var account in new[] { user, stranger })
+        {
+            var place = await repo.AddAsync(new(Guid.Empty, account, "Austin", null, null, null, null, 30.2672, -97.7431, "America/Chicago"), default);
+            await repo.SaveAsync(account, "telugu", place.LocationId, 0, default);
+        }
+        await using var scope = database.Services.CreateAsyncScope();
+        var accounts = scope.ServiceProvider.GetRequiredService<IAccountRepository>();
+        await scope.ServiceProvider.GetRequiredService<IUserLoginRepository>().AddAsync(new(user, System.Net.IPAddress.Loopback, "s"), default);
+
+        await Assert.ThrowsAsync<DataAccessException>(() => accounts.DeleteAsync(user, default));
+        var signIn = Assert.Single(await accounts.SignInsAsync(user, default)); // Rolled back with the rest.
+        Assert.Equal((true, "127.0.0.1"), (signIn.SignedIn, signIn.IpAddress));
+
+        await repo.DeleteAllAsync(user, default);
+        await accounts.DeleteAsync(user, default);
+        await accounts.DeleteAsync(user, default); // Safe to repeat.
+        Assert.Empty(await accounts.SignInsAsync(user, default));
+        Assert.Empty(await repo.LocationsAsync(user, default));
+        Assert.Single(await repo.LocationsAsync(stranger, default));
+    }
 }

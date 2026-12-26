@@ -34,6 +34,7 @@ public static class AuthorizeDataServiceCollectionExtensions
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IProfileRepository, ProfileRepository>();
         services.AddScoped<IUserLoginRepository, UserLoginRepository>();
+        services.AddScoped<IAccountRepository, AccountRepository>();
         services.AddScoped<IAuthorizeUnitOfWork, AuthorizeUnitOfWork>();
 
         services.AddHostedService<DatabaseMigrationHostedService>();

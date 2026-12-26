@@ -115,4 +115,37 @@ public sealed class KundaliProfileDeletionTests(PostgresDatabaseFixture database
         Assert.Equal((low, high), (kept.ProfileAId, kept.ProfileBId));
         Assert.Equal(1, await check.Comparisons.CountAsync(x => x.UserId == stranger));
     }
+
+    /// <summary>Profiles that were deleted before their data was: what is left of them must not keep the account.</summary>
+    [SkippableFact]
+    public async Task Everything_left_of_an_account_is_found_and_removed()
+    {
+        var owner = await AccountAsync();
+        var stranger = await AccountAsync();
+        var (first, second, compared, logged) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await using (var db = await ContextAsync())
+        {
+            await SeedAsync(owner, first, db);
+            await SeedAsync(stranger, second, db);
+            await CompareAsync(owner, first, compared, db);
+            foreach (var account in new[] { owner, stranger })
+                db.ProfileInvalidations.Add(new() { Id = Guid.NewGuid(), UserId = account, ProfileId = logged, OldRevision = 1, NewRevision = 2, ChangeKind = "display", PublishedAtUtc = Now });
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = await ContextAsync())
+        {
+            var repository = new KundaliRepository(db, TimeProvider.System);
+            var found = await repository.ProfilesWithDataAsync(owner, default);
+            Assert.Equal(new[] { first, compared }.Order(), found.Order());
+            foreach (var profile in found) await repository.DeleteForProfileAsync(owner, profile, default);
+            await repository.DeleteChangeLogAsync(owner, default);
+            Assert.Empty(await repository.ProfilesWithDataAsync(owner, default));
+        }
+
+        await using var check = await ContextAsync();
+        Assert.Equal(0, await check.ProfileInvalidations.CountAsync(x => x.UserId == owner));
+        Assert.Equal(1, await check.ProfileInvalidations.CountAsync(x => x.UserId == stranger));
+        Assert.All(await CountAsync(stranger, second, check), count => Assert.Equal(1, count));
+    }
 }

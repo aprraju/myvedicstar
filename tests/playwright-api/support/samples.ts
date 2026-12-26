@@ -54,6 +54,8 @@ const ofProfile =
 
 /** One request for each route, with the data it needs. The key is the route's method and path. */
 export const samples: Readonly<Record<string, Make>> = {
+  'DELETE /api/v1/auth/account': plain('/api/v1/auth/account', { status: 204 }),
+  'GET /api/v1/auth/account/export': plain('/api/v1/auth/account/export'),
   'POST /api/v1/auth/login': plain('/api/v1/auth/login'),
   'POST /api/v1/auth/logout': plain('/api/v1/auth/logout', { status: 204 }),
   'GET /api/v1/auth/profile': plain('/api/v1/auth/profile'),

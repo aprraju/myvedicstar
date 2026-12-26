@@ -10,3 +10,10 @@ internal sealed class DisabledProfileRepository : IProfileRepository
     public Task<ManagedProfile> SynchronizeAsync(string issuer, string id, Func<ProfileSyncWork, CancellationToken, Task> synchronize, CancellationToken token) => throw Disabled();
     public Task<bool> MarkSynchronizedAsync(string issuer, string id, long revision, CancellationToken token) => throw Disabled();
 }
+
+internal sealed class DisabledAccountRepository : IAccountRepository
+{
+    private static IntegrationException Disabled() => new("Account management is unavailable.");
+    public Task<IReadOnlyList<AccountSignIn>> SignInsAsync(Guid accountId, CancellationToken token) => throw Disabled();
+    public Task DeleteAsync(Guid accountId, CancellationToken token) => throw Disabled();
+}

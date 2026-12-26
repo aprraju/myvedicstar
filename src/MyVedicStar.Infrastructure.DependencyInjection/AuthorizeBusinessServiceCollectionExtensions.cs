@@ -36,11 +36,13 @@ public static class AuthorizeBusinessServiceCollectionExtensions
         {
             services.AddScoped<IUserSignInRecorder, DisabledUserSignInRecorder>();
             services.AddScoped<MyVedicStar.Authorize.Data.Users.IProfileRepository, DisabledProfileRepository>();
+            services.AddScoped<MyVedicStar.Authorize.Data.Users.IAccountRepository, DisabledAccountRepository>();
         }
 
         services.AddSingleton<SignedInUserReader>();
         services.AddScoped<UserSignInService>();
         services.AddScoped<IAuthorizeFacade, AuthorizeFacade>();
+        services.AddScoped<IAccountDataFacade, AccountDataFacade>();
         services.AddGraphProfileIntegration(configuration);
         services.AddScoped<IProfileService, ProfileService>();
 

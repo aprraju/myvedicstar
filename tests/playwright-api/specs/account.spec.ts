@@ -1,7 +1,7 @@
 import type { Problem, Settings } from '../support/answers.ts';
 import { DAY_FAILS_AT } from '../support/helper-server.ts';
-import { answer, expect, ok, test } from '../support/fixtures.ts';
-import { addLocation, place } from '../support/samples.ts';
+import { answer, expect, helper, ok, test, User } from '../support/fixtures.ts';
+import { addLocation, place, report } from '../support/samples.ts';
 
 interface Account {
   displayName: string;
@@ -96,4 +96,89 @@ test.describe('settings', () => {
       expect(problem.title).not.toContain('Exception');
       expect(await ok(user.api.get(`${SETTINGS}/locations`))).toEqual([]);
     });
+});
+
+test.describe("a user's own data", () => {
+  const ACCOUNT = '/api/v1/auth/account';
+  const alerts = { eventTypes: ['saturn-ingress'], channel: 'email' };
+
+  /** An account with a row in every table that the API writes for a user. */
+  const fill = async (user: User) => {
+    const profile = await user.kundali({ name: 'Mine' });
+    const other = await user.profile({ dateOfBirth: '1988-03-04' });
+    const { locationId } = await addLocation(user);
+    const settings = { defaultTradition: 'telugu', defaultLocationId: locationId, revision: 0 };
+    await ok(user.api.request('PUT', '/api/v1/settings', { body: settings }));
+    const kundali = `/api/v1/kundali/${profile.id}`;
+    await ok(user.api.request('PUT', `${kundali}/alerts`, { body: alerts }));
+    await ok(
+      user.api.request('PUT', `${kundali}/preferences`, { body: { chartStyle: 'East', revision: 0 } }),
+    );
+    await ok(user.api.get(`${kundali}/sections/varshaphal`));
+    await ok(user.api.get(`/api/v1/kundali/comparisons/${profile.id}/${other.id}`));
+    await report(user, profile);
+    // An edit, so that the log of profile changes has a row too.
+    const { birthTimeMode, birthTime, birthTimeFrom, birthTimeTo, ...same } = profile as never as Record<
+      string,
+      unknown
+    >;
+    const body = { ...same, birthTimeMode, birthTime, birthTimeFrom, birthTimeTo, name: 'Mine, edited' };
+    await ok(user.api.request('PUT', `/api/v1/vedic-profiles/${profile.id}`, { body }));
+    const { id } = await ok<{ id: string }>(user.api.get('/api/v1/auth/profile'));
+    return { id, profile };
+  };
+
+  test('the export has everything the user entered, and nothing of anyone else', async ({ user }) => {
+    const { id, profile } = await fill(user);
+    const stranger = await fill(await User.create());
+    const response = await user.api.get(`${ACCOUNT}/export`);
+    expect(response.status, response.text.slice(0, 300)).toBe(200);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    expect(response.headers.get('content-disposition')).toContain('myvedicstar-data.json');
+    expect(response.json()).toMatchObject({
+      account: { id },
+      signIns: [{ signedIn: true }],
+      settings: { defaultTradition: 'telugu', locations: [{ city: 'Hyderabad' }] },
+      vedicProfiles: expect.arrayContaining([
+        expect.objectContaining({
+          id: profile.id,
+          details: expect.objectContaining({ name: 'Mine, edited', dateOfBirth: '1990-01-15' }),
+        }),
+      ]),
+      kundali: expect.arrayContaining([
+        {
+          profileId: profile.id,
+          preferences: expect.objectContaining({ chartStyle: 'East' }),
+          alerts: [expect.objectContaining({ eventType: 'saturn-ingress' })],
+        },
+        // Never saved, so there is nothing to export.
+        { profileId: expect.not.stringContaining(profile.id), preferences: null, alerts: [] },
+      ]),
+    });
+    expect(response.text).not.toContain(stranger.id);
+    expect(response.text).not.toContain(stranger.profile.id);
+  });
+
+  test('a deleted account leaves nothing behind, and other accounts are untouched', async ({ user }) => {
+    const { id, profile } = await fill(user);
+    const stranger = await User.create();
+    const kept = await fill(stranger);
+    const mentions = (of: string) => helper<string[]>(`/qa/mentions?id=${of}`);
+    const before = await mentions(kept.id);
+    // Every kind of row is there first, so an empty answer afterwards means something.
+    expect(await mentions(id)).toEqual(before);
+    expect(before.length).toBeGreaterThanOrEqual(12);
+
+    await answer(204, user.api.request('DELETE', ACCOUNT));
+
+    expect([await mentions(id), await mentions(profile.id)]).toEqual([[], []]);
+    expect(await mentions(kept.id)).toEqual(before);
+    await answer(404, user.api.get('/api/v1/auth/profile'));
+    await answer(404, user.api.request('DELETE', ACCOUNT));
+
+    // Signing in again starts a new account.
+    await ok(user.api.request('POST', '/api/v1/auth/login'));
+    expect((await ok<{ id: string }>(user.api.get('/api/v1/auth/profile'))).id).not.toBe(id);
+    expect(await ok(user.api.get('/api/v1/vedic-profiles'))).toEqual([]);
+  });
 });
