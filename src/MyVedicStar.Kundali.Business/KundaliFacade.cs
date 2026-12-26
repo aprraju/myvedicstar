@@ -54,8 +54,8 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
 
         var existing = await repository.GetAsync(accountId, profileId, snapshot.ProfileRevision, token);
         if (existing is null)
-            return Stamped(await repository.EnsureAggregateWithRevisionAsync(accountId, profileId, snapshot,
-                provenance, token), accountId, snapshot.ProfileRevision, ashtakavargaRules.RulesVersion, shadbalaRules.RulesVersion, yogaRules.RulesVersion);
+            return Stamped(await UnlessDeletedAsync(user, accountId, await repository.EnsureAggregateWithRevisionAsync(
+                accountId, profileId, snapshot, provenance, token), profileId), accountId, snapshot.ProfileRevision, ashtakavargaRules.RulesVersion, shadbalaRules.RulesVersion, yogaRules.RulesVersion);
 
         // Repeated clicks for identical inputs must not enqueue twice: return the running revision untouched.
         if (existing.CurrentRevision is { Status: KundaliGenerationStatus.Pending or KundaliGenerationStatus.Running }
@@ -63,8 +63,8 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
             && existing.CurrentRevision.Provenance == provenance)
             return Stamped(existing, accountId, snapshot.ProfileRevision, ashtakavargaRules.RulesVersion, shadbalaRules.RulesVersion, yogaRules.RulesVersion);
 
-        return Stamped(await repository.AddRevisionAsync(accountId, profileId, existing.Aggregate.Revision,
-            snapshot, provenance, token), accountId, snapshot.ProfileRevision, ashtakavargaRules.RulesVersion, shadbalaRules.RulesVersion, yogaRules.RulesVersion);
+        return Stamped(await UnlessDeletedAsync(user, accountId, await repository.AddRevisionAsync(accountId, profileId,
+            existing.Aggregate.Revision, snapshot, provenance, token), profileId), accountId, snapshot.ProfileRevision, ashtakavargaRules.RulesVersion, shadbalaRules.RulesVersion, yogaRules.RulesVersion);
     }
 
     public async Task<KundaliView> RetryAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token)
@@ -80,8 +80,8 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
         if (current.CurrentRevision is not { Status: KundaliGenerationStatus.Failed })
             throw new KundaliConflictException(KundaliErrors.NotRetryable);
 
-        return Stamped(await repository.AddRevisionAsync(accountId, profileId, current.Aggregate.Revision, snapshot,
-            provenance, token), accountId, snapshot.ProfileRevision, ashtakavargaRules.RulesVersion, shadbalaRules.RulesVersion, yogaRules.RulesVersion);
+        return Stamped(await UnlessDeletedAsync(user, accountId, await repository.AddRevisionAsync(accountId, profileId,
+            current.Aggregate.Revision, snapshot, provenance, token), profileId), accountId, snapshot.ProfileRevision, ashtakavargaRules.RulesVersion, shadbalaRules.RulesVersion, yogaRules.RulesVersion);
     }
 
     public async Task<KundaliPreferences> GetPreferencesAsync(ClaimsPrincipal user, Guid profileId,
@@ -99,7 +99,26 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
         _ = await ReadOwnedSnapshotAsync(user, profileId, token);
         validator.ValidateChartStyle(chartStyle);
         if (revision < 0) throw new ValidationException(KundaliErrors.InvalidConfig);
-        return await repository.SavePreferencesAsync(accountId, profileId, chartStyle, revision, token);
+        return await UnlessDeletedAsync(user, accountId,
+            await repository.SavePreferencesAsync(accountId, profileId, chartStyle, revision, token), profileId);
+    }
+
+    /// <summary>
+    /// Called after every write for a profile. A deletion that ran since the profile was read has already removed what
+    /// the profile had, so what was just written would stay for good: it is removed here and the profile reported as
+    /// missing. A deletion that is still running removes it itself, after the profile row is gone.
+    /// </summary>
+    /// <remarks>The write is committed, so the caller disconnecting no longer stops the check.</remarks>
+    private async Task<T> UnlessDeletedAsync<T>(ClaimsPrincipal user, Guid accountId, T written,
+        params Guid[] profileIds)
+    {
+        foreach (var profileId in profileIds)
+        {
+            if (await profiles.GetSnapshotAsync(user, profileId, CancellationToken.None) is not null) continue;
+            await deletion.DeleteAsync(accountId, profileId, CancellationToken.None);
+            throw new ResourceNotFoundException(KundaliErrors.ProfileNotFound);
+        }
+        return written;
     }
 
 
@@ -338,9 +357,9 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
             return KundaliVarshaphalSection.Unavailable(VarshaphalGapReason(snapshot));
 
         if (stored is null)
-            await varshaphalStore.SaveAsync(accountId, profileId, new KundaliVarshaphal(profileId,
-                snapshot.ProfileRevision, resolvedYear, KundaliVarshaphalStatuses.Ready, null, returnInstant, natalSun,
-                metadata.Ayanamsa, default, Guid.Empty), token);
+            await UnlessDeletedAsync(user, accountId, await varshaphalStore.SaveAsync(accountId, profileId,
+                new KundaliVarshaphal(profileId, snapshot.ProfileRevision, resolvedYear, KundaliVarshaphalStatuses.Ready,
+                    null, returnInstant, natalSun, metadata.Ayanamsa, default, Guid.Empty), token), profileId);
 
         var grahas = (chart.GrahaPositions ?? [])
             .Where(graha => graha.SiderealLongitude.HasValue && graha.Sign is not null)
@@ -484,7 +503,7 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
         // The key already contains the revision and versions, so a copy under this key cannot be another revision's
         // result; the envelope check additionally rejects a copy whose dasha highlight has crossed its boundary.
         var cached = await ReadCacheAsync<KundaliOverview>(key, token);
-        if (KundaliFreshness.IsServable(cached, now)) return cached!;
+        if (KundaliFreshness.IsServable(cached, now)) return cached! with { BirthDetails = ToBirthDetails(display) };
 
         return await ProjectAndCacheOverviewAsync(user, profileId, snapshot, display, provenance, revisionKey, key,
             token);
@@ -519,9 +538,14 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
 
         // Validity is bounded by the dasha boundary, not by an arbitrary lifetime: the current dasha highlight is the
         // only part of this payload that changes without a revision change.
-        await WriteCacheAsync(key, stamped, boundary ?? now + CacheCeiling, token);
+        // The birth details are left out and added again from the profile on every read: the cache has no way to find the
+        // copies of a deleted profile.
+        await WriteCacheAsync(key, stamped with { BirthDetails = NotCached }, boundary ?? now + CacheCeiling, token);
         return stamped;
     }
+
+    private static readonly KundaliBirthDetails NotCached = new(null, default, KundaliBirthTimeMode.Unknown, null, null,
+        null, "", 0, 0, "");
 
     /// <summary>Backstop lifetime for a payload that carries no boundary of its own. The revision key, not this
     /// lifetime, is what prevents a stale revision being served.</summary>
@@ -1040,7 +1064,7 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
         await repository.StoreComparisonAsync(accountId, new KundaliStoredComparison(pairKey, firstId, secondId,
             first.ProfileRevision, second.ProfileRevision, storedVersion, Serialize(comparison)), token);
 
-        return comparison;
+        return await UnlessDeletedAsync(user, accountId, comparison, firstId, secondId);
     }
 
     /// <summary>The Ashtakoota rule version, taken from the engine so the stored identity tracks the tables.</summary>
@@ -1491,7 +1515,8 @@ internal sealed partial class KundaliFacade(IKundaliProfileReader profiles, IKun
         // would be a queued email about nothing, and the ownership read is what proves the profile is real.
         _ = await ReadOwnedSnapshotAsync(user, profileId, token);
 
-        return await alerts.GrantAsync(accountId, profileId, eventTypes, channel, token);
+        return await UnlessDeletedAsync(user, accountId,
+            await alerts.GrantAsync(accountId, profileId, eventTypes, channel, token), profileId);
     }
 
     public async Task<int> RevokeAlertsAsync(ClaimsPrincipal user, Guid profileId, CancellationToken token)

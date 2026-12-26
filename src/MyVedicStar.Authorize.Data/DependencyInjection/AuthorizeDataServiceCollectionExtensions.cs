@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MyVedicStar.Authorize.Data.Options;
 using MyVedicStar.Authorize.Data.Persistence;
@@ -38,6 +39,10 @@ public static class AuthorizeDataServiceCollectionExtensions
         services.AddHostedService<DatabaseMigrationHostedService>();
         // Registered after migrations, which run to completion first.
         services.AddHostedService<DatabaseWarmupHostedService>();
+        services.AddOptions<LoginAuditOptions>().Bind(configuration.GetSection(LoginAuditOptions.SectionName))
+            .ValidateDataAnnotations().ValidateOnStart();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddHostedService<LoginAuditRetentionService>();
 
         services.AddHealthChecks()
             .AddCheck<AuthorizeDatabaseHealthCheck>(DatabaseHealthCheckName, tags: [HealthCheckTags.Readiness]);
